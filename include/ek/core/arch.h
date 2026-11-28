@@ -125,6 +125,14 @@ __EK_NO_RETURN void ek_arch_sched_start(void);
  */
 int ek_arch_boot_jump(uintptr_t app_addr);
 
+/**
+ * @brief 触发系统重启
+ *
+ * @note Cortex-M 分支调用 NVIC_SystemReset()；RISC-V（默认弱桩）进入死循环等待芯片级复位，
+ *       可通过强定义覆写；host（默认弱桩）调用 abort()，均永不返回。
+ */
+__EK_NO_RETURN void ek_arch_reboot(void);
+
 #    if (defined(__arm__) || defined(__thumb__)) && (EKCFG_ARCH_RAM_VECTOR == 1) && \
         (EKCFG_EXPORT == 1 || EKCFG_STATIC_ALLOC == 1)
 

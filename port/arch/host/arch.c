@@ -54,4 +54,9 @@ __EK_WEAK int ek_arch_boot_jump(uintptr_t app_addr)
     return -ENOSYS;
 }
 
+__EK_WEAK __EK_NO_RETURN void ek_arch_reboot(void)
+{
+    abort();
+}
+
 #endif // EKCFG_ARCH == 1

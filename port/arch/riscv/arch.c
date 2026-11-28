@@ -71,4 +71,13 @@ int ek_arch_boot_jump(uintptr_t app_addr)
     }
 }
 
+__EK_WEAK __EK_NO_RETURN void ek_arch_reboot(void)
+{
+    __EK_UNUSED(ek_arch_irq_lock());
+    while (1)
+    {
+        ek_arch_idle();
+    }
+}
+
 #endif // EKCFG_ARCH == 1

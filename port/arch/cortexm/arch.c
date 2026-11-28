@@ -224,12 +224,15 @@ int ek_arch_boot_jump(uintptr_t app_addr)
              "dsb\n"
              "isb\n"
              "cpsie i\n"
-             "bx %1\n"
-             :
-             : "r"(msp), "r"(reset_pc)
-             : "memory");
+             "bx %1\n" : : "r"(msp),
+             "r"(reset_pc) : "memory");
 
     __builtin_unreachable();
+}
+
+__EK_NO_RETURN void ek_arch_reboot(void)
+{
+    NVIC_SystemReset();
 }
 
 #    if defined(EKCFG_RTOS) && (EKCFG_RTOS == 1)
