@@ -70,7 +70,7 @@ endfunction()
 
 function(ek_platform_configure)
     cmake_parse_arguments(A ""
-        "CONF;BOARD;LINKER;TEMPLATE;SOC;SOC_TARGET"
+        "CONF;BOARD;LINKER;TEMPLATE;SOC;SOC_TARGET;BOOT_ROLE"
         ""
         ${ARGN})
 
@@ -129,6 +129,15 @@ function(ek_platform_configure)
         message(FATAL_ERROR "ek_platform_configure: LINKER must be auto or off (got ${_mode})")
     endif()
     set(EK_LINKER_MODE "${_mode}" CACHE STRING "EK linker mode (auto, off)" FORCE)
+
+    if(DEFINED A_BOOT_ROLE AND NOT A_BOOT_ROLE STREQUAL "")
+        if(NOT A_BOOT_ROLE MATCHES "^(0|1)$")
+            message(FATAL_ERROR "ek_platform_configure: BOOT_ROLE must be 0 (BOOT) or 1 (APP), got '${A_BOOT_ROLE}'")
+        endif()
+        set(EK_BOOT_ROLE "${A_BOOT_ROLE}" CACHE STRING "EK boot image role (0=BOOT, 1=APP)" FORCE)
+    else()
+        set(EK_BOOT_ROLE "" CACHE STRING "EK boot image role (0=BOOT, 1=APP)" FORCE)
+    endif()
 
     if(NOT EK_CONF_PATH)
         message(FATAL_ERROR "ek_platform_configure: CONF is required")
