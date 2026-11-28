@@ -10,114 +10,8 @@
  * 不要直接用 ld 链接本文件。
  */
 
-#ifndef EKLD_FLASH_ORIGIN
-#    error "EKLD_FLASH_ORIGIN is not defined; set EK_BOARD_PATH to your ek_board.h"
-#endif
-#ifndef EKLD_FLASH_LENGTH
-#    error "EKLD_FLASH_LENGTH is not defined"
-#endif
-#ifndef EKLD_RAM_ORIGIN
-#    error "EKLD_RAM_ORIGIN is not defined"
-#endif
-#ifndef EKLD_RAM_LENGTH
-#    error "EKLD_RAM_LENGTH is not defined"
-#endif
-#ifndef EKLD_STACK_SIZE
-#    error "EKLD_STACK_SIZE is not defined"
-#endif
-#ifndef EKLD_MIN_HEAP_SIZE
-#    error "EKLD_MIN_HEAP_SIZE is not defined"
-#endif
-
-#ifndef EKLD_VECTOR_ALIGN
-#    define EKLD_VECTOR_ALIGN 0x200
-#endif
-
-#if ((EKLD_VECTOR_ALIGN) <= 0) || (((EKLD_VECTOR_ALIGN) & ((EKLD_VECTOR_ALIGN) - 1)))
-#   error "EKLD_VECTOR_ALIGN must be a power of 2 (e.g. 0x80, 0x100, 0x200, 0x400)!"
-#endif
-
-#if (EKLD_VECTOR_ALIGN) < 0x80
-#   error "EKLD_VECTOR_ALIGN must be at least 0x80 for Cortex-M VTOR"
-#endif
-
-#if (EKLD_FLASH_LENGTH) <= 0
-#   error "EKLD_FLASH_LENGTH must be > 0"
-#endif
-#if (EKLD_RAM_LENGTH) <= 0
-#   error "EKLD_RAM_LENGTH must be > 0"
-#endif
-#if (EKLD_STACK_SIZE) <= 0
-#   error "EKLD_STACK_SIZE must be > 0"
-#endif
-#if (EKLD_MIN_HEAP_SIZE) < 0
-#   error "EKLD_MIN_HEAP_SIZE must be >= 0"
-#endif
-#if ((EKLD_MIN_HEAP_SIZE) + (EKLD_STACK_SIZE)) > (EKLD_RAM_LENGTH)
-#   error "EKLD_MIN_HEAP_SIZE + EKLD_STACK_SIZE must not exceed EKLD_RAM_LENGTH"
-#endif
-
-#if ((EKLD_FLASH_ORIGIN) & 3) || ((EKLD_FLASH_LENGTH) & 3)
-#   error "EKLD_FLASH_ORIGIN must be 4-byte aligned and EKLD_FLASH_LENGTH a multiple of 4"
-#endif
-#if ((EKLD_RAM_ORIGIN) & 3) || ((EKLD_RAM_LENGTH) & 3)
-#   error "EKLD_RAM_ORIGIN must be 4-byte aligned and EKLD_RAM_LENGTH a multiple of 4"
-#endif
-#if (((EKLD_RAM_ORIGIN) + (EKLD_RAM_LENGTH)) & 7)
-#   error "RAM end (_sp) must be 8-byte aligned"
-#endif
-
-#if ((EKLD_FLASH_ORIGIN) & ((EKLD_VECTOR_ALIGN) - 1))
-#   error "EKLD_FLASH_ORIGIN must be aligned to EKLD_VECTOR_ALIGN"
-#endif
-
-#if defined(EKCFG_ARCH) && (EKCFG_ARCH == 1) && defined(EKCFG_ARCH_IRQ_COUNT)
-#   if ((EKLD_VECTOR_ALIGN) < (64 + 4 * (EKCFG_ARCH_IRQ_COUNT)))
-#       error "EKLD_VECTOR_ALIGN must be >= 64 + 4 * EKCFG_ARCH_IRQ_COUNT"
-#   endif
-#   if ((EKLD_FLASH_LENGTH) < (64 + 4 * (EKCFG_ARCH_IRQ_COUNT)))
-#       error "EKLD_FLASH_LENGTH must be >= 64 + 4 * EKCFG_ARCH_IRQ_COUNT"
-#   endif
-#endif
-
-#if defined(EKLD_TCMRAM_LENGTH) && ((EKLD_TCMRAM_LENGTH) < 0)
-#   error "EKLD_TCMRAM_LENGTH must be >= 0"
-#endif
-#if defined(EKLD_TCMRAM_ORIGIN) && !defined(EKLD_TCMRAM_LENGTH)
-#   error "EKLD_TCMRAM_ORIGIN requires EKLD_TCMRAM_LENGTH"
-#endif
-#if defined(EKLD_TCMRAM_LENGTH) && ((EKLD_TCMRAM_LENGTH) > 0) && !defined(EKLD_TCMRAM_ORIGIN)
-#   error "EKLD_TCMRAM_ORIGIN must be defined when EKLD_TCMRAM_LENGTH > 0"
-#endif
-#if defined(EKLD_TCMRAM_ORIGIN) && ((EKLD_TCMRAM_ORIGIN) & 3)
-#   error "EKLD_TCMRAM_ORIGIN must be 4-byte aligned"
-#endif
-
-#if defined(EKLD_SDRAM0_LENGTH) && ((EKLD_SDRAM0_LENGTH) < 0)
-#   error "EKLD_SDRAM0_LENGTH must be >= 0"
-#endif
-#if defined(EKLD_SDRAM0_ORIGIN) && !defined(EKLD_SDRAM0_LENGTH)
-#   error "EKLD_SDRAM0_ORIGIN requires EKLD_SDRAM0_LENGTH"
-#endif
-#if defined(EKLD_SDRAM0_LENGTH) && ((EKLD_SDRAM0_LENGTH) > 0) && !defined(EKLD_SDRAM0_ORIGIN)
-#   error "EKLD_SDRAM0_ORIGIN must be defined when EKLD_SDRAM0_LENGTH > 0"
-#endif
-#if defined(EKLD_SDRAM0_ORIGIN) && ((EKLD_SDRAM0_ORIGIN) & 3)
-#   error "EKLD_SDRAM0_ORIGIN must be 4-byte aligned"
-#endif
-
-#if defined(EKLD_SDRAM1_LENGTH) && ((EKLD_SDRAM1_LENGTH) < 0)
-#   error "EKLD_SDRAM1_LENGTH must be >= 0"
-#endif
-#if defined(EKLD_SDRAM1_ORIGIN) && !defined(EKLD_SDRAM1_LENGTH)
-#   error "EKLD_SDRAM1_ORIGIN requires EKLD_SDRAM1_LENGTH"
-#endif
-#if defined(EKLD_SDRAM1_LENGTH) && ((EKLD_SDRAM1_LENGTH) > 0) && !defined(EKLD_SDRAM1_ORIGIN)
-#   error "EKLD_SDRAM1_ORIGIN must be defined when EKLD_SDRAM1_LENGTH > 0"
-#endif
-#if defined(EKLD_SDRAM1_ORIGIN) && ((EKLD_SDRAM1_ORIGIN) & 3)
-#   error "EKLD_SDRAM1_ORIGIN must be 4-byte aligned"
-#endif
+#define _EKLD_ARCH_CORTEXM (1)
+#include "ek/board_internal.h"
 
 ENTRY(Reset_Handler)
 
@@ -128,7 +22,17 @@ _Min_Stack_Size = EKLD_STACK_SIZE;
 
 MEMORY
 {
+#if defined(EKCFG_BOOT) && (EKCFG_BOOT == 1)
+    BOOT (rx)   : ORIGIN = EKLD_BOOT_ORIGIN, LENGTH = EKLD_BOOT_LENGTH
+#    if (EKCFG_BOOT_ROLE) == 1
+    SLOT0 (rx)  : ORIGIN = (EKLD_SLOT0_ORIGIN) + (EKLD_BOOT_HDR_SIZE), LENGTH = (EKLD_SLOT0_LENGTH) - (EKLD_BOOT_HDR_SIZE)
+#    else
+    SLOT0 (rx)  : ORIGIN = EKLD_SLOT0_ORIGIN, LENGTH = EKLD_SLOT0_LENGTH
+#    endif
+    SLOT1 (rx)  : ORIGIN = EKLD_SLOT1_ORIGIN, LENGTH = EKLD_SLOT1_LENGTH
+#else
     FLASH (rx)  : ORIGIN = EKLD_FLASH_ORIGIN, LENGTH = EKLD_FLASH_LENGTH
+#endif
     RAM (xrw)   : ORIGIN = EKLD_RAM_ORIGIN, LENGTH = EKLD_RAM_LENGTH
 #if defined(EKLD_TCMRAM_LENGTH) && (EKLD_TCMRAM_LENGTH > 0)
     TCMRAM (rw) : ORIGIN = EKLD_TCMRAM_ORIGIN, LENGTH = EKLD_TCMRAM_LENGTH
@@ -140,6 +44,15 @@ MEMORY
     SDRAM1 (xrw) : ORIGIN = EKLD_SDRAM1_ORIGIN, LENGTH = EKLD_SDRAM1_LENGTH
 #endif
 }
+
+#if defined(EKCFG_BOOT) && (EKCFG_BOOT == 1)
+PROVIDE(_ek_boot_start  = EKLD_BOOT_ORIGIN);
+PROVIDE(_ek_boot_end    = EKLD_BOOT_ORIGIN + EKLD_BOOT_LENGTH);
+PROVIDE(_ek_slot0_start = EKLD_SLOT0_ORIGIN);
+PROVIDE(_ek_slot0_end   = EKLD_SLOT0_ORIGIN + EKLD_SLOT0_LENGTH);
+PROVIDE(_ek_slot1_start = EKLD_SLOT1_ORIGIN);
+PROVIDE(_ek_slot1_end   = EKLD_SLOT1_ORIGIN + EKLD_SLOT1_LENGTH);
+#endif
 
 SECTIONS
 {
@@ -153,8 +66,9 @@ SECTIONS
         KEEP(*(.isr_vectors))
         . = ALIGN(EKLD_VECTOR_ALIGN);
         _flash_vtor_end = .;
-    } >FLASH
+    } > _EKLD_FLASH_REGION
 
+#if defined(EKCFG_ARCH_RAM_VECTOR) && (EKCFG_ARCH_RAM_VECTOR == 1)
     .ram_vector (NOLOAD) :
     {
         . = ALIGN(EKLD_VECTOR_ALIGN);
@@ -162,6 +76,7 @@ SECTIONS
         . = . + SIZEOF(.vectors);
         _sram_vtor_end = .;
     } >RAM
+#endif
 
     .text :
     {
@@ -177,7 +92,7 @@ SECTIONS
 
         . = ALIGN(4);
         _etext = .;        
-    } >FLASH
+    } > _EKLD_FLASH_REGION
 
     .rodata :
     {
@@ -185,14 +100,14 @@ SECTIONS
         *(.rodata)         
         *(.rodata*)        
         . = ALIGN(4);
-    } >FLASH
+    } > _EKLD_FLASH_REGION
 
     .ARM.extab (READONLY) : 
     {
         . = ALIGN(4);
         *(.ARM.extab* .gnu.linkonce.armextab.*)
         . = ALIGN(4);
-    } >FLASH
+    } > _EKLD_FLASH_REGION
 
     .ARM (READONLY) : 
     {
@@ -201,7 +116,7 @@ SECTIONS
         *(.ARM.exidx*)
         __exidx_end = .;
         . = ALIGN(4);
-    } >FLASH
+    } > _EKLD_FLASH_REGION
 
     .preinit_array (READONLY) : 
     {
@@ -211,7 +126,7 @@ SECTIONS
         KEEP (*(.preinit_array*))
         PROVIDE_HIDDEN (__preinit_array_end = .);
         . = ALIGN(4);
-    } >FLASH
+    } > _EKLD_FLASH_REGION
 
     .init_array (READONLY) : 
     {
@@ -222,7 +137,7 @@ SECTIONS
         PROVIDE_HIDDEN (__init_array_end = .);
         PROVIDE_HIDDEN (__bothinit_array_end = .);
         . = ALIGN(4);
-    } >FLASH
+    } > _EKLD_FLASH_REGION
 
     .fini_array (READONLY) : 
     {
@@ -232,7 +147,7 @@ SECTIONS
         KEEP (*(.fini_array*))
         PROVIDE_HIDDEN (__fini_array_end = .);
         . = ALIGN(4);
-    } >FLASH
+    } > _EKLD_FLASH_REGION
 
     
     _sidata = LOADADDR(.data);
@@ -250,7 +165,7 @@ SECTIONS
         . = ALIGN(4);
         _edata = .;        
 
-    } >RAM AT> FLASH
+    } >RAM AT> _EKLD_FLASH_REGION
 
     
     . = ALIGN(4);
@@ -298,7 +213,7 @@ SECTIONS
 
         . = ALIGN(4);
         _etcmram = .;       
-    } >TCMRAM AT> FLASH
+    } >TCMRAM AT> _EKLD_FLASH_REGION
 #endif
 
     
@@ -322,7 +237,7 @@ SECTIONS
         KEEP(*(SORT(.ek_export_fn*)))
         . = ALIGN(4);
         _ek_export_fn_end = .;
-    } > FLASH
+    } > _EKLD_FLASH_REGION
 #endif
 
 #if defined(EKCFG_STATIC_ALLOC) && (EKCFG_STATIC_ALLOC != 0)
@@ -333,7 +248,7 @@ SECTIONS
         KEEP(*(SORT(.ek_static_alloc*)))
         . = ALIGN(4);
         _ek_static_alloc_end = .;
-    } > FLASH
+    } > _EKLD_FLASH_REGION
 #endif
 
 #if defined(EKCFG_SHELL) && (EKCFG_SHELL != 0)
@@ -344,7 +259,7 @@ SECTIONS
         KEEP(*(SORT(.ek_shell_cmd*)))
         . = ALIGN(4);
         _ek_shell_cmd_end = .;
-    } > FLASH
+    } > _EKLD_FLASH_REGION
 #endif
 
 #if defined(EKLD_SDRAM0_LENGTH) && (EKLD_SDRAM0_LENGTH > 0)
