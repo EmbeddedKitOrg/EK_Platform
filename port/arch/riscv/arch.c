@@ -52,4 +52,23 @@ void ek_arch_idle(void)
     __EK_ASM("wfi");
 }
 
+int ek_arch_boot_jump(uintptr_t app_addr)
+{
+    typedef void (*ek_rv_entry_t)(void);
+
+    if (app_addr == 0U || (app_addr & 0x3U) != 0U) return -EINVAL;
+
+    (void)ek_arch_irq_lock();
+    __EK_ASM("csrw mie, zero" :: : "memory");
+    __EK_ASM("csrw mip, zero" :: : "memory");
+    ek_arch_dsb();
+    ek_arch_isb();
+
+    ((ek_rv_entry_t)app_addr)();
+
+    while (1)
+    {
+    }
+}
+
 #endif // EKCFG_ARCH == 1

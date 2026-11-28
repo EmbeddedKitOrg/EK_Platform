@@ -48,4 +48,10 @@ int ek_arch_irq_install(int32_t irq, ek_arch_isr_t handler)
     return -ENOSYS;
 }
 
+__EK_WEAK int ek_arch_boot_jump(uintptr_t app_addr)
+{
+    __EK_UNUSED(app_addr);
+    return -ENOSYS;
+}
+
 #endif // EKCFG_ARCH == 1
