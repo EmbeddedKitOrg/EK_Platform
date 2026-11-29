@@ -153,7 +153,7 @@
 #        define EKCFG_LOG_COLOR (1) /**< 启用 ANSI 彩色日志 */
 #    endif
 #    ifndef EKCFG_LOG_BUF_SIZE
-#        define EKCFG_LOG_BUF_SIZE (256) /**< 日志缓冲区大小（字节） */
+#        define EKCFG_LOG_BUF_SIZE (128) /**< 日志缓冲区大小（字节） */
 #    endif
 #endif
 
