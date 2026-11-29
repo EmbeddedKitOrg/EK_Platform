@@ -23,6 +23,9 @@ extern "C"
 #    define EK_OS_MSEC(ms) \
         ((int64_t)(ms) * (int64_t)(EKCFG_OS_KERNEL_TIMEBASE_HZ) / 1000LL) /**< 毫秒转为内核时间基计数 */
 #    define EK_OS_SEC(s) ((int64_t)(s) * (int64_t)(EKCFG_OS_KERNEL_TIMEBASE_HZ)) /**< 秒转为内核时间基计数 */
+#    define EK_OS_TO_MSEC(t) \
+        (((uint64_t)(t) * 1000ULL) / (uint64_t)(EKCFG_OS_KERNEL_TIMEBASE_HZ)) /**< 内核时间基计数转为毫秒 */
+#    define EK_OS_TO_SEC(t) ((uint64_t)(t) / (uint64_t)(EKCFG_OS_KERNEL_TIMEBASE_HZ)) /**< 内核时间基计数转为秒 */
 
 /**
  * @brief 内核时间源与定时唤醒操作表（由 BSP/Port 实现）
