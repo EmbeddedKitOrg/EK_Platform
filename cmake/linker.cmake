@@ -161,8 +161,18 @@ function(ek_linker_attach target)
     get_target_property(_type ${target} TYPE)
     if(_type STREQUAL "OBJECT_LIBRARY")
         target_link_options(${target} INTERFACE "-T${_ld}")
+        set_property(TARGET ${target} APPEND PROPERTY INTERFACE_LINK_DEPENDS "${_ld}")
+        if(NOT EK_PLATFORM_ARCH MATCHES "^(host|x86_64)$")
+            target_link_options(${target} INTERFACE
+                "-Wl,-Map=$<TARGET_PROPERTY:BINARY_DIR>/$<TARGET_PROPERTY:NAME>.map")
+        endif()
     else()
         target_link_options(${target} PRIVATE "-T${_ld}")
+        set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS "${_ld}")
+        if(NOT EK_PLATFORM_ARCH MATCHES "^(host|x86_64)$")
+            target_link_options(${target} PRIVATE
+                "-Wl,-Map=$<TARGET_PROPERTY:BINARY_DIR>/$<TARGET_PROPERTY:NAME>.map")
+        endif()
     endif()
     set_target_properties(${target} PROPERTIES
         EK_LINKER_APPLIED TRUE

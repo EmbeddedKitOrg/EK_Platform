@@ -69,6 +69,26 @@ function(ek_platform_prepare)
     endif()
 endfunction()
 
+function(_ek_resolve_config_file out_var raw_path label expected_name fallback)
+    if(raw_path)
+        get_filename_component(_resolved "${raw_path}" ABSOLUTE
+            BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+        if(NOT EXISTS "${_resolved}")
+            message(FATAL_ERROR "${label}: file not found: ${_resolved}")
+        endif()
+        if(expected_name)
+            get_filename_component(_fname "${_resolved}" NAME)
+            if(NOT _fname STREQUAL "${expected_name}")
+                message(FATAL_ERROR
+                    "${label}: file must be named '${expected_name}', got '${_fname}'")
+            endif()
+        endif()
+        set(${out_var} "${_resolved}" PARENT_SCOPE)
+    else()
+        set(${out_var} "${fallback}" PARENT_SCOPE)
+    endif()
+endfunction()
+
 function(ek_platform_configure)
     cmake_parse_arguments(A ""
         "CONF;BOARD;LINKER;TEMPLATE;SOC;SOC_TARGET;BOOT_ROLE"
@@ -82,30 +102,18 @@ function(ek_platform_configure)
         message(FATAL_ERROR "ek_platform_configure: call ek_platform_prepare() before project()")
     endif()
 
-    if(A_CONF)
-        get_filename_component(_conf "${A_CONF}" ABSOLUTE
-            BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
-        if(NOT EXISTS "${_conf}")
-            message(FATAL_ERROR "ek_platform_configure: CONF not found: ${_conf}")
-        endif()
+    _ek_resolve_config_file(_conf "${A_CONF}" "ek_platform_configure(CONF)" "ek_conf.h" "")
+    if(_conf)
         set(EK_CONF_PATH "${_conf}" CACHE STRING "Path to ek_conf.h" FORCE)
     endif()
 
-    if(A_BOARD)
-        get_filename_component(_board "${A_BOARD}" ABSOLUTE
-            BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
-        if(NOT EXISTS "${_board}")
-            message(FATAL_ERROR "ek_platform_configure: BOARD not found: ${_board}")
-        endif()
+    _ek_resolve_config_file(_board "${A_BOARD}" "ek_platform_configure(BOARD)" "ek_board.h" "")
+    if(_board)
         set(EK_BOARD_PATH "${_board}" CACHE FILEPATH "Path to ek_board.h" FORCE)
     endif()
 
-    if(A_SOC)
-        get_filename_component(_soc "${A_SOC}" ABSOLUTE
-            BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
-        if(NOT EXISTS "${_soc}")
-            message(FATAL_ERROR "ek_platform_configure: SOC not found: ${_soc}")
-        endif()
+    _ek_resolve_config_file(_soc "${A_SOC}" "ek_platform_configure(SOC)" "ek_soc.h" "")
+    if(_soc)
         set(EK_SOC_PATH "${_soc}" CACHE FILEPATH "Path to ek_soc.h" FORCE)
     endif()
 
@@ -113,12 +121,8 @@ function(ek_platform_configure)
         set(EK_SOC_TARGET "${A_SOC_TARGET}" CACHE STRING "SoC target" FORCE)
     endif()
 
-    if(A_TEMPLATE)
-        get_filename_component(_tpl "${A_TEMPLATE}" ABSOLUTE
-            BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
-        if(NOT EXISTS "${_tpl}")
-            message(FATAL_ERROR "ek_platform_configure: TEMPLATE not found: ${_tpl}")
-        endif()
+    _ek_resolve_config_file(_tpl "${A_TEMPLATE}" "ek_platform_configure(TEMPLATE)" "" "")
+    if(_tpl)
         set(EK_LINKER_TEMPLATE "${_tpl}" CACHE FILEPATH "EK linker template" FORCE)
     endif()
 

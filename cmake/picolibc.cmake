@@ -241,7 +241,15 @@ function(_ek_picolibc_fetch out_var)
     set(${out_var} "${_dest}" PARENT_SCOPE)
 endfunction()
 
-function(ek_picolibc_apply target)
+function(_ek_picolibc_resolve)
+    set(_key "${PLATFORM}|${PICOLIBC_PLATFORM}|${PICOLIBC_ROOT}|${PICOLIBC_SPECS}|${PICOLIBC_FETCH}|${PICOLIBC_BUILD}|${PICOLIBC_VERSION}|${PICOLIBC_URL}")
+    if(DEFINED _EK_PICOLIBC_RESOLVED_KEY AND _EK_PICOLIBC_RESOLVED_KEY STREQUAL _key AND _EK_PICOLIBC_FOUND)
+        if((_EK_PICOLIBC_SPECS AND EXISTS "${_EK_PICOLIBC_SPECS}") OR
+           (_EK_PICOLIBC_LIBC_A AND EXISTS "${_EK_PICOLIBC_LIBC_A}"))
+            return()
+        endif()
+    endif()
+
     set(_found FALSE)
     set(_ek_p_SPECS "")
     set(_ek_p_ROOT "")
@@ -346,13 +354,28 @@ function(ek_picolibc_apply target)
             "  On Debian/Ubuntu: sudo apt install picolibc-arm-none-eabi")
     endif()
 
-    if(_ek_p_SPECS)
+    set(_EK_PICOLIBC_RESOLVED_KEY "${_key}" CACHE INTERNAL "picolibc resolve key")
+    set(_EK_PICOLIBC_FOUND "${_found}" CACHE INTERNAL "picolibc found")
+    set(_EK_PICOLIBC_SPECS "${_ek_p_SPECS}" CACHE INTERNAL "picolibc specs")
+    set(_EK_PICOLIBC_ROOT "${_ek_p_ROOT}" CACHE INTERNAL "picolibc root")
+    set(_EK_PICOLIBC_INCLUDE_DIR "${_ek_p_INCLUDE_DIR}" CACHE INTERNAL "picolibc include dir")
+    set(_EK_PICOLIBC_LIBC_A "${_ek_p_LIBC_A}" CACHE INTERNAL "picolibc libc.a")
+    set(_EK_PICOLIBC_CRT0_A "${_ek_p_CRT0_A}" CACHE INTERNAL "picolibc libcrt0.a")
+    set(_EK_PICOLIBC_LIBM_A "${_ek_p_LIBM_A}" CACHE INTERNAL "picolibc libm.a")
+    set(_EK_PICOLIBC_NOSYS_A "${_ek_p_NOSYS_A}" CACHE INTERNAL "picolibc libnosys.a")
+    set(_EK_PICOLIBC_LD "${_ek_p_LD}" CACHE INTERNAL "picolibc linker script")
+endfunction()
+
+function(ek_picolibc_apply target)
+    _ek_picolibc_resolve()
+
+    if(_EK_PICOLIBC_SPECS)
         set(_prefix "${PICOLIBC_PREFIX}")
         if(NOT _prefix)
-            set(_prefix "${_ek_p_ROOT}")
+            set(_prefix "${_EK_PICOLIBC_ROOT}")
         endif()
-        target_compile_options(${target} PUBLIC "--specs=${_ek_p_SPECS}")
-        target_link_options(${target} INTERFACE "--specs=${_ek_p_SPECS}")
+        target_compile_options(${target} PUBLIC "--specs=${_EK_PICOLIBC_SPECS}")
+        target_link_options(${target} INTERFACE "--specs=${_EK_PICOLIBC_SPECS}")
         if(_prefix)
             target_compile_options(${target} PUBLIC "--picolibc-prefix=${_prefix}")
             target_link_options(${target} INTERFACE "--picolibc-prefix=${_prefix}")
@@ -361,21 +384,21 @@ function(ek_picolibc_apply target)
             target_link_options(${target} INTERFACE -no-pie)
         endif()
     else()
-        if(NOT _ek_p_CRT0_A OR NOT _ek_p_LIBM_A OR NOT _ek_p_NOSYS_A)
+        if(NOT _EK_PICOLIBC_CRT0_A OR NOT _EK_PICOLIBC_LIBM_A OR NOT _EK_PICOLIBC_NOSYS_A)
             message(WARNING
                 "picolibc installation is missing libcrt0.a/libm.a/libnosys.a; linking may fail")
         endif()
-        target_include_directories(${target} PUBLIC "${_ek_p_INCLUDE_DIR}")
+        target_include_directories(${target} PUBLIC "${_EK_PICOLIBC_INCLUDE_DIR}")
         target_link_options(${target} INTERFACE -nostdlib)
-        if(_ek_p_LD AND EK_LINKER_MODE STREQUAL "off")
-            target_link_options(${target} INTERFACE "-T${_ek_p_LD}")
+        if(_EK_PICOLIBC_LD AND EK_LINKER_MODE STREQUAL "off")
+            target_link_options(${target} INTERFACE "-T${_EK_PICOLIBC_LD}")
         endif()
         target_link_libraries(${target} INTERFACE
             -Wl,--start-group
-            "${_ek_p_CRT0_A}"
-            "${_ek_p_LIBC_A}"
-            "${_ek_p_LIBM_A}"
-            "${_ek_p_NOSYS_A}"
+            "${_EK_PICOLIBC_CRT0_A}"
+            "${_EK_PICOLIBC_LIBC_A}"
+            "${_EK_PICOLIBC_LIBM_A}"
+            "${_EK_PICOLIBC_NOSYS_A}"
             gcc
             -Wl,--end-group)
     endif()

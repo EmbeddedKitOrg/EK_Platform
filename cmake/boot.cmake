@@ -94,10 +94,26 @@ function(ek_platform_pack_image)
         endif()
     endif()
 
-    add_custom_command(TARGET ${_target} POST_BUILD
+    set(_pack_cfg "${CMAKE_CURRENT_BINARY_DIR}/${_target}_pack.cfg")
+    set(_pack_cfg_content
+        "VERSION=${_ver}\nOTA=${A_OTA}\nOTA_LAYOUT=${A_OTA_LAYOUT}\nLD=${_ld}\nOUT_DIR=${_out_dir}\nOUT_NAME=${_stem}\n")
+    set(_write_cfg TRUE)
+    if(EXISTS "${_pack_cfg}")
+        file(READ "${_pack_cfg}" _old_cfg)
+        if(_old_cfg STREQUAL _pack_cfg_content)
+            set(_write_cfg FALSE)
+        endif()
+    endif()
+    if(_write_cfg)
+        file(WRITE "${_pack_cfg}" "${_pack_cfg_content}")
+    endif()
+
+    add_custom_command(
+        OUTPUT ${_byproducts}
         COMMAND "${CMAKE_OBJCOPY}" -O binary "$<TARGET_FILE:${_target}>" "${_out_bin}"
         COMMAND "${Python3_EXECUTABLE}" "${_mkimage}" ${_mk_args}
-        BYPRODUCTS ${_byproducts}
+        DEPENDS ${_target} "${_ld}" "${_mkimage}" "${_pack_cfg}"
         COMMENT "Packing ${_target} image with CRC-32 metadata"
         VERBATIM)
+    add_custom_target(${_target}_pack ALL DEPENDS ${_byproducts})
 endfunction()
