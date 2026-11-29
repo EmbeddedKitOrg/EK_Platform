@@ -30,7 +30,7 @@ static char s_log_buffer[EKCFG_LOG_BUF_SIZE];
 
 __EK_WEAK uint32_t ek_port_log_get_tick(void)
 {
-#    if EKCFG_OS == 1
+#    if EKCFG_RTOS == 1
     return (uint32_t)EK_OS_TO_MSEC(ek_os_kernel_time());
 #    endif
 
