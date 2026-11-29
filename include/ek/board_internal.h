@@ -57,6 +57,12 @@
 #    ifndef EKLD_BOOT_HDR_SIZE
 #        define EKLD_BOOT_HDR_SIZE (0)
 #    endif
+#    ifndef EKLD_SLOT1_EXTERNAL
+#        define EKLD_SLOT1_EXTERNAL (0)
+#    endif
+#    if (EKLD_SLOT1_EXTERNAL != 0) && (EKLD_SLOT1_EXTERNAL != 1)
+#        error "EKLD_SLOT1_EXTERNAL must be 0 or 1"
+#    endif
 #    ifndef EKLD_BOOT_ORIGIN
 #        error "EKLD_BOOT_ORIGIN is not defined; set EK_BOARD_PATH to your ek_board.h"
 #    endif
@@ -103,11 +109,13 @@
 #    if !((((EKLD_BOOT_ORIGIN) + (EKLD_BOOT_LENGTH)) <= (EKLD_SLOT0_ORIGIN)) || (((EKLD_SLOT0_ORIGIN) + (EKLD_SLOT0_LENGTH)) <= (EKLD_BOOT_ORIGIN)))
 #        error "BOOT and SLOT0 regions must not overlap"
 #    endif
-#    if !((((EKLD_BOOT_ORIGIN) + (EKLD_BOOT_LENGTH)) <= (EKLD_SLOT1_ORIGIN)) || (((EKLD_SLOT1_ORIGIN) + (EKLD_SLOT1_LENGTH)) <= (EKLD_BOOT_ORIGIN)))
-#        error "BOOT and SLOT1 regions must not overlap"
-#    endif
-#    if !((((EKLD_SLOT0_ORIGIN) + (EKLD_SLOT0_LENGTH)) <= (EKLD_SLOT1_ORIGIN)) || (((EKLD_SLOT1_ORIGIN) + (EKLD_SLOT1_LENGTH)) <= (EKLD_SLOT0_ORIGIN)))
-#        error "SLOT0 and SLOT1 regions must not overlap"
+#    if (EKLD_SLOT1_EXTERNAL) == 0
+#        if !((((EKLD_BOOT_ORIGIN) + (EKLD_BOOT_LENGTH)) <= (EKLD_SLOT1_ORIGIN)) || (((EKLD_SLOT1_ORIGIN) + (EKLD_SLOT1_LENGTH)) <= (EKLD_BOOT_ORIGIN)))
+#            error "BOOT and SLOT1 regions must not overlap"
+#        endif
+#        if !((((EKLD_SLOT0_ORIGIN) + (EKLD_SLOT0_LENGTH)) <= (EKLD_SLOT1_ORIGIN)) || (((EKLD_SLOT1_ORIGIN) + (EKLD_SLOT1_LENGTH)) <= (EKLD_SLOT0_ORIGIN)))
+#            error "SLOT0 and SLOT1 regions must not overlap"
+#        endif
 #    endif
 
 #    if (EKCFG_BOOT_ROLE) == 1

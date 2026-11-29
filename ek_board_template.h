@@ -25,12 +25,14 @@
  * 启用 Bootloader（EKCFG_BOOT=1）时，需改用以下分区宏替换 EKLD_FLASH_*：
  *   #define EKLD_BOOT_ORIGIN   (0x08000000)
  *   #define EKLD_BOOT_LENGTH   (32 * 1024)
- *   #define EKLD_SLOT0_ORIGIN  (0x08008000)
- *   #define EKLD_SLOT0_LENGTH  (480 * 1024)
- *   #define EKLD_SLOT1_ORIGIN  (0x08080000)
- *   #define EKLD_SLOT1_LENGTH  (480 * 1024)
+ *   #define EKLD_SLOT0_ORIGIN   (0x08008000)
+ *   #define EKLD_SLOT0_LENGTH   (480 * 1024)
+ *   // 若 SLOT1 位于独立片外 SPI Flash，设 EKLD_SLOT1_EXTERNAL 为 1（不校验与片内地址重叠）
+ *   // #define EKLD_SLOT1_EXTERNAL (1)
+ *   #define EKLD_SLOT1_ORIGIN   (0x08080000)
+ *   #define EKLD_SLOT1_LENGTH   (480 * 1024)
  *   // 可选：App 镜像头大小（字节，默认 0；与 SLOT0 起始相加后须对齐 EKLD_VECTOR_ALIGN）
- *   // #define EKLD_BOOT_HDR_SIZE (0x200)
+ *   // #define EKLD_BOOT_HDR_SIZE  (0x200)
  */
 
 #define EKLD_FLASH_ORIGIN (0x08000000)
