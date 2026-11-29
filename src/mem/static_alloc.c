@@ -8,10 +8,8 @@
 
 #if EKCFG_STATIC_ALLOC == 1
 #    include "ek/core/export.h"
-#    if EKCFG_LOG == 1
-#        include "ek/core/log.h"
+#    include "ek/core/log.h"
 EK_LOG_MODULE(__FILE_NAME__, EK_LOG_LEVEL_ERROR);
-#    endif
 
 extern const ek_static_alloc_item_t _ek_static_alloc_start;
 extern const ek_static_alloc_item_t _ek_static_alloc_end;

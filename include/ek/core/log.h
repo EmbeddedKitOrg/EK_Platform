@@ -179,13 +179,24 @@ uint32_t ek_port_log_get_tick(void);
             if (__ek_log_min_level <= (uint8_t)EK_LOG_LEVEL_FATAL)                                              \
             {                                                                                                   \
                 ek_log_printf(__ek_log_tag, __LINE__, EK_LOG_LEVEL_FATAL, ek_port_log_get_tick(), __VA_ARGS__); \
-                while (1);                                                                                      \
+                abort();                                                                                        \
             }                                                                                                   \
         } while (0)
 
 #    ifdef __cplusplus
 }
 #    endif
+
+#else
+
+#    define EK_LOG_MODULE(tag, level)
+#    define EK_LOG_FILE_TAG(tag)
+#    define EK_LOG(...)
+#    define EK_LOG_DEBUG(...)
+#    define EK_LOG_INFO(...)
+#    define EK_LOG_WARN(...)
+#    define EK_LOG_ERROR(...)
+#    define EK_LOG_FATAL(...) while (1)
 
 #endif /* EKCFG_LOG */
 
