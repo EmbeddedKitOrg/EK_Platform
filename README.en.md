@@ -2,7 +2,7 @@ English | [简体中文](README.md)
 
 # EmbeddedKit (ek_platform)
 
-A lightweight embedded C foundation library (v7) for resource-constrained MCUs, providing data structures, TLSF memory management, leveled logging, assertions, an event-driven scheduler (evoke), cooperative microthreads (picothread), a Virtual File System (VFS), an embedded command-line Shell, and a built-in tickless preemptive RTOS kernel (threads, semaphores, mutexes with priority inheritance, condition variables with Wait Morphing, barriers, message queues, zero-copy intrusive kfifo, work queues with delayed scheduling and threaded ISRs, stack overflow detection, and stack high-water-mark tracking). Supports both bare-metal and built-in RTOS modes with zero third-party RTOS dependencies, tailored on demand at compile time via configuration macros.
+A lightweight embedded C foundation library (v7) for resource-constrained MCUs, providing data structures, TLSF memory management, leveled logging, assertions, an event-driven scheduler (evoke), cooperative microthreads (picothread), a Virtual File System (VFS), an embedded command-line Shell, a dual-slot Bootloader with OTA image packing/verification (boot), and a built-in tickless preemptive RTOS kernel (threads, semaphores, mutexes with priority inheritance, condition variables with Wait Morphing, barriers, message queues, zero-copy intrusive kfifo, work queues with delayed scheduling and threaded ISRs, stack overflow detection, and stack high-water-mark tracking). Supports both bare-metal and built-in RTOS modes with zero third-party RTOS dependencies, tailored on demand at compile time via configuration macros.
 
 ## Quick Start (CMake)
 
@@ -15,7 +15,7 @@ cp lib/ek_platform/ek_conf_template.h  include/ek_conf.h
 cp lib/ek_platform/ek_board_template.h include/ek_board.h
 ```
 
-- `ek_conf.h`: Module switches and parameter settings (undefined macros automatically fall back to defaults).
+- `ek_conf.h`: Module switches and parameter settings (undefined macros automatically fall back to defaults; for ultra-compact images such as Bootloaders, copy `ek_conf_minimal_template.h` to set `EKCFG_MINIMAL=1` and enable modules on a whitelist).
 - `ek_board.h`: Chip Flash/RAM layout used to auto-generate the linker script (not needed for `host` builds).
 - `ek_soc.h` (required for Cortex-M): Create this file and include your chip's CMSIS header (e.g., `#include "gd32f4xx.h"`).
 
@@ -60,9 +60,13 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
   - **With VFS (`EKCFG_VFS=1`)**: Standard streams route directly to VFS `fd 0/1/2`. Defining `#define EKCFG_IO_CONSOLE_PATH "/dev/uart0"` in `ek_conf.h` automatically binds `stdin/stdout/stderr` during `ek_io_init()`, and streams can be hot-rebound at runtime via `ek_vfs_bind_fd()` / `ek_vfs_bind_stdio()`.
   - **Without VFS (`EKCFG_VFS=0`)**: Register an `ek_io_ops_t` table (`put_ch` / `get_ch` / `write` / `read`) via `ek_io_set_ops(&ops)` to handle `ek_printf` / `printf`.
 - **Built-in RTOS Integration (`EKCFG_RTOS=1`)**: Implement `ek_os_timer_ops_t` (`now` and `set_timeout`), call `ek_os_kernel_announce_isr()` from your hardware timer alarm ISR, and start the scheduler with `ek_os_kernel_start(&timer_ops)` in `main()`.
+- **Dual-Slot Bootloader (`EKCFG_BOOT=1`)**:
+  - Replace the single-region `EKLD_FLASH_*` macros in `ek_board.h` with `EKLD_BOOT_*`, `EKLD_SLOT0_*`, and `EKLD_SLOT1_*`; set `EKLD_SLOT1_EXTERNAL=1` when `SLOT1` resides on external non-XIP SPI Flash.
+  - **Bootloader Image (`EKCFG_BOOT_ROLE=0`)**: Override `ek_boot_main(void)`, initialize required peripherals, assemble `ek_boot_ops_t` (composing per-slot `ek_boot_flash_ops_t` via `.slot0`/`.slot1`), and call `ek_boot_run(&boot_ops)`.
+  - **Application Image (`EKCFG_BOOT_ROLE=1`)**: Stream incoming OTA images (`[32B ek_boot_meta_t][image]`) into `SLOT1` with zero static RAM via `ek_boot_writer_init()` / `ek_boot_writer_write()` / `ek_boot_writer_finish()`, then trigger `ek_arch_reboot()`.
 - **Override Weak Functions for Hardware Adaptation**: Define strong functions with the same name as needed:
   ```c
-  uint32_t ek_port_log_get_tick(void);                                    // Log timestamp
+  uint32_t ek_port_log_get_tick(void);                                    // Log timestamp (defaults to EK_OS_TO_MSEC(ek_os_kernel_time()) when EKCFG_RTOS=1)
   void ek_assert_hook(const char *file, uint32_t line, const char *expr); // Assertion hook (calls abort() by default)
   void ek_os_kernel_idle_hook(void);                                      // RTOS idle thread hook
   void ek_os_kernel_stackoverflow_hook(int tid, const char *name);        // RTOS stack overflow hook (CHECK > 0)
@@ -103,22 +107,48 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 | `LINKER` | Optional | `auto` (default, auto-generates linker script) or `off` (attach per target with `ek_linker_attach()`) |
 | `TEMPLATE` | Optional | Custom linker script template path (defaults to `cmake/linker/*.ld.S` by architecture) |
 
+#### `ek_platform_add_bootloader(...)`
+
+Create a standalone Bootloader executable target in the same CMake project (automatically pins `EK_PLATFORM_BOOT_ROLE=0` and generates an independent linker script targeting the `BOOT` region).
+
+| Argument | Required | Description |
+|---|---|---|
+| `NAME` | Optional | Target name; defaults to `bootloader` |
+| `CONF` | Optional | Dedicated config header path (must be named `ek_conf.h`, e.g. `include/boot/ek_conf.h`; falls back to `EK_CONF_PATH`) |
+| `BOARD` / `SOC` / `SOC_TARGET` / `TEMPLATE` | Optional | Override board/SoC settings or linker template; inherits `ek_platform_configure()` settings by default |
+| `SOURCES` / `INCLUDE_DIRS` / `LINK_LIBRARIES` / `COMPILE_OPTIONS` / `DEFINES` | Optional | Bootloader-specific sources (excluding app `main()`), include directories, extra libraries, and compile flags |
+
+#### `ek_platform_pack_image(...)`
+
+Attach a `POST_BUILD` step to a `SLOT0`-linked application target that invokes `tools/mkimage.py` to compute dual-layer IEEE 802.3 CRC-32 and emit a signed Intel HEX and optional OTA binary with a 32-byte `ek_boot_meta_t`.
+
+| Argument | Required | Description |
+|---|---|---|
+| `TARGET` | Yes | Application CMake target to package (must link into `SLOT0`; skipped otherwise) |
+| `VERSION` | Optional | Image version (unsigned 32-bit integer; defaults to `1`) |
+| `OTA` | Optional | Flag argument: also emit compact OTA binary `<OUT_NAME>_ota.bin` |
+| `OTA_LAYOUT` | Optional | OTA image layout: `meta-first` (default, `[32B meta][app]`) or `meta-last` |
+| `PLATFORM_TARGET` / `LD_SCRIPT` | Optional | Read `EK_LINKER_SCRIPT` property from platform target or pass `.ld` path explicitly to parse `SLOT0` bounds |
+| `OUT_DIR` / `OUT_NAME` | Optional | Output directory and stem name (default to the target's output directory and target name) |
+
 ### 2. Feature & Module Macros (`ek_conf.h`)
 
 #### Runtime Environment & Core Services
 
 | Macro | Default | Description |
 |---|---|---|
-| `EKCFG_RTOS` | `0` | `0`=bare-metal, `1`=enable built-in tickless RTOS kernel (requires `EKCFG_ARCH=1` and `EKCFG_LIST=1`, mutually exclusive with `EKCFG_EVOKE`; `ek_malloc/free/realloc` are automatically thread-safe; provides `thread`, `sem`, `mutex`, `condvar`, `barrier`, `msgq`, `kfifo`, `workq`) |
+| `EKCFG_MINIMAL` | `0` | Minimal preset: `1`=disable optional modules by default and enable via whitelist (also defaults `STATIC_ALLOC` / `EXPORT` / `ASSERT` / `LOG` / `HEAP_TLSF` / `ARCH_RAM_VECTOR` to `0`) |
+| `EKCFG_RTOS` | `0` | `0`=bare-metal, `1`=enable built-in tickless RTOS kernel (requires `EKCFG_ARCH=1`, `EKCFG_LIST=1`, and `EKCFG_ARCH_RAM_VECTOR=1` on Cortex-M; mutually exclusive with `EKCFG_EVOKE`; provides `thread`, `sem`, `mutex`, `condvar`, `barrier`, `msgq`, `kfifo`, `workq`) |
 | `EKCFG_PICOLIBC` | `1` | `1`=use picolibc adaptation layer (overridden by CMake `PICOLIBC`; forces `EKCFG_NEWLIB=0` and `EKCFG_IO_LWPRTF=0` when enabled) |
 | `EKCFG_NEWLIB` | `0` | `1`=enable bare-metal newlib/nanolibc syscall stubs (mutually exclusive with `EKCFG_PICOLIBC`) |
 | `EKCFG_IO_LWPRTF` | `0` | `1`=use built-in lwprintf (forced to `0` when `EKCFG_PICOLIBC=1`, delegating to standard `printf`) |
 | `EKCFG_IO_CONSOLE_PATH` | Undefined (optional) | When `EKCFG_VFS=1`, specifies the default console device path (e.g., `"/dev/uart0"`) to auto-bind `stdin/stdout/stderr` on boot |
-| `EKCFG_STATIC_ALLOC` | `1` | Enable `EK_DEFINE_*` static object linker-section registration |
-| `EKCFG_EXPORT` | `1` | Enable `EK_EXPORT_*` auto-initialization mechanism |
-| `EKCFG_ASSERT` | `EKCFG_DEBUG` | Enable assertion module (follows `EKCFG_DEBUG` by default: `Debug=1`, `Release=0`) |
-| `EKCFG_LOG` | `1` | Enable leveled logging module |
-| `EKCFG_ARCH` | `1` | Enable hardware architecture abstraction layer (IRQ management, critical sections, VTOR redirection) |
+| `EKCFG_STATIC_ALLOC` | `!EKCFG_MINIMAL` | Enable `EK_DEFINE_*` static object linker-section registration |
+| `EKCFG_EXPORT` | `!EKCFG_MINIMAL` | Enable `EK_EXPORT_*` auto-initialization mechanism |
+| `EKCFG_ASSERT` | `EKCFG_MINIMAL ? 0 : EKCFG_DEBUG` | Enable assertion module (follows `EKCFG_DEBUG` by default, disabled under minimal preset; when `0`, `ek_assert()` falls back to standard `assert()`) |
+| `EKCFG_LOG` | `!EKCFG_MINIMAL` | Enable leveled logging module (when `0`, `EK_LOG_*` compile to no-ops) |
+| `EKCFG_ARCH` | `1` | Enable hardware architecture abstraction layer (IRQ management, critical sections, VTOR redirection, jump, and reboot) |
+| `EKCFG_ARCH_RAM_VECTOR` | `!EKCFG_MINIMAL` | Relocate vector table to SRAM on Cortex-M (must be `1` when `EKCFG_RTOS=1`) |
 
 #### Module Switches (`1`=enable, `0`=disable)
 
@@ -137,6 +167,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 | `EKCFG_PICOTHREAD_SEM` / `MSG` | `0` | Microthread semaphore / message queue (requires `EKCFG_PICOTHREAD`; message queue also requires `EKCFG_RINGBUF`) |
 | `EKCFG_VFS` | `0` | Virtual File System (includes `vfs_bus` static bus/device tree registration and `ek_vfs_bind_fd` stdio binding) |
 | `EKCFG_SHELL` | `0` | Embedded command-line Shell (requires `EKCFG_VFS=1`; supports `.ek_shell_cmd` static export, dynamic command registration, and VT100 line editing) |
+| `EKCFG_BOOT` | `0` | Dual-slot Bootloader, dual-layer CRC-32 verification, and streaming `SLOT1` OTA writer API (requires `EKCFG_ARCH=1`) |
 
 #### Module Parameters
 
@@ -151,7 +182,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 | `EKCFG_TLSF_SL_INDEX_COUNT_LOG2` | Auto-derived from `EKCFG_HEAP_SIZE` | $\log_2$ of TLSF second-level index count in `[1, 5]` |
 | `EKCFG_LOG_DEBUG` | `EKCFG_DEBUG` | Enable DEBUG-level log output (follows `EKCFG_DEBUG` by default) |
 | `EKCFG_LOG_COLOR` | `1` | Enable ANSI color output in logs |
-| `EKCFG_LOG_BUF_SIZE` | `(256)` | Single-line log formatting buffer size in bytes |
+| `EKCFG_LOG_BUF_SIZE` | `(128)` | Single-line log formatting buffer size in bytes |
 | `EKCFG_ASSERT_TINY` | `EKCFG_RELEASE` | `1`=compact assertion (omits file name and expression string), `0`=full assertion (`Debug=0`, `Release=1` by default) |
 | `EKCFG_ASSERT_LOG` | `EKCFG_DEBUG` | Output log message on assertion failure (follows `EKCFG_DEBUG` by default) |
 | `EKCFG_EVOKE_MIN_DEEPSLEEP_TICK` | `(10)` | Minimum idle ticks before evoke enters deep sleep |
@@ -175,12 +206,20 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 | `EKCFG_OS_ISR_WORKQ` | `0` | Enable built-in kernel ISR work queue (`1`=auto-creates `"isr workq"` thread on `ek_os_kernel_start()`, used with `EK_DEFINE_OS_WORKQ_ISR`) |
 | `EKCFG_OS_ISR_WORKQ_PRIO` | `(0U)` | Built-in kernel ISR work queue thread priority |
 | `EKCFG_OS_ISR_WORKQ_STACK` | `(1024U)` | Built-in kernel ISR work queue thread stack size in bytes |
+| `EKCFG_BOOT_ROLE` | `(0)` | Image link/runtime role (auto-injected from `EK_PLATFORM_BOOT_ROLE` in CMake: `0`=Bootloader, enables `ek_boot_run()` / `ek_boot_main()`; `1`=App/`SLOT0`) |
+| `EKCFG_BOOT_PROG_ALIGN` | `(4)` | Minimum Flash programming alignment in bytes (power of two in `1..32`) |
+| `EKCFG_BOOT_XFER_BUF_SIZE` | `(128)` | Scratch buffer size in bytes for `ek_boot_run()` verification/copy (must be `>= EKCFG_BOOT_PROG_ALIGN` and a multiple of both `EKCFG_BOOT_PROG_ALIGN` and `4`) |
 
 ### 3. Board Memory Layout (`ek_board.h`)
 
 | Macro | Description |
 |---|---|
-| `EKLD_FLASH_ORIGIN` / `EKLD_FLASH_LENGTH` | Flash start address and size |
+| `EKLD_FLASH_ORIGIN` / `EKLD_FLASH_LENGTH` | Single-image Flash start address and size (`EKCFG_BOOT=0`) |
+| `EKLD_BOOT_ORIGIN` / `EKLD_BOOT_LENGTH` | Bootloader region start address and size (`EKCFG_BOOT=1`) |
+| `EKLD_SLOT0_ORIGIN` / `EKLD_SLOT0_LENGTH` | Active application region `SLOT0` start address and size (`EKCFG_BOOT=1`) |
+| `EKLD_SLOT1_ORIGIN` / `EKLD_SLOT1_LENGTH` | Staging/OTA region `SLOT1` start address/offset and size (`EKCFG_BOOT=1`) |
+| `EKLD_SLOT1_EXTERNAL` | Set `1` if `SLOT1` resides on external non-XIP Flash (default `0`; skips internal overlap checks and omits `SLOT1` from linker `MEMORY`) |
+| `EKLD_BOOT_HDR_SIZE` | Optional reserved application image header size in bytes (default `0`, must be 4-byte aligned and preserve vector alignment) |
 | `EKLD_RAM_ORIGIN` / `EKLD_RAM_LENGTH` | Main RAM start address and size |
 | `EKLD_TCMRAM_ORIGIN` / `EKLD_TCMRAM_LENGTH` | TCMRAM start address and size (set `LENGTH` to `0` if unused) |
 | `EKLD_SDRAM0_ORIGIN` / `EKLD_SDRAM0_LENGTH` | External SDRAM0 start address and size (set to `0` if unused) |

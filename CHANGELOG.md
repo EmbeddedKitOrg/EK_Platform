@@ -6,6 +6,32 @@
 
 ## [Unreleased]
 
+### 新增
+
+- **双槽 Bootloader 与 `SLOT1` 流式写入模块**（`EKCFG_BOOT=1`、`include/ek/boot/boot.h`、`src/boot/boot.c`）：
+  - 定义固定 32 字节小端镜像元数据 `ek_boot_meta_t`（位于槽位末尾 `slot_end - 32`，含魔数 `0x424F4F54`、版本号、正文大小、正文 CRC-32 与元数据前 28 字节 `meta_crc` 双层 IEEE 802.3 校验）。
+  - 采用调用方持有上下文与缓冲区的无状态设计（`boot.c` 零 `.data`/`.bss` 静态占用）：单介质操作表 `ek_boot_flash_ops_t` 通过 `ek_boot_ops_t` 按 `.slot0`/`.slot1` 组合（`.slot1 == NULL` 时复用 `.slot0`，支持可选硬件 `.crc` 加速回调）。
+  - 提供面向 `EKCFG_BOOT_ROLE=0` 的启动仲裁接口 `ek_boot_run()` 与弱入口 `ek_boot_main()`（双槽版本号仲裁、自动回退、升级搬运与跳转前打印 `addr`/`ver`/`size`/`crc`），以及全角色可用的 `SLOT1` 流式写入接口 `ek_boot_writer_init()` / `ek_boot_writer_write()` / `ek_boot_writer_finish()`。
+  - 新增配置项 `EKCFG_BOOT_ROLE`（默认 `0`）、`EKCFG_BOOT_PROG_ALIGN`（默认 `4`，`1..32` 的 2 的幂）与 `EKCFG_BOOT_XFER_BUF_SIZE`（默认 `128`，须满足 `>= EKCFG_BOOT_PROG_ALIGN` 且同时为 `EKCFG_BOOT_PROG_ALIGN` 与 `4` 的倍数）。
+- **单工程双目标 Bootloader 构建与固件打包工具**（`CMakeLists.txt`、`cmake/boot.cmake`、`tools/mkimage.py`）：
+  - 新增 `ek_platform_add_bootloader()` CMake 函数，在同一工程内独立构建链接到 `BOOT` 分区的 Bootloader 目标（自动固定 `EK_PLATFORM_BOOT_ROLE=0`，支持独立 `CONF`/`BOARD`/`SOC` 与 `--whole-archive` SoC 静态库链接）。
+  - 新增 `ek_platform_pack_image()` 与纯 Python 3 标准库工具 `tools/mkimage.py`，自动解析链接脚本 `SLOT0` 范围并在 `POST_BUILD` 生成带末尾 32B `ek_boot_meta_t` 的 32-bit Intel HEX（`*_signed.hex`）与紧凑 OTA 二进制包（`*_ota.bin`，支持 `meta-first`/`meta-last`）。
+- **统一板级校验头文件与 Bootloader 分区布局**（`include/ek/board_internal.h`、`ek_board_template.h`）：
+  - 新增 `EKLD_BOOT_*`、`EKLD_SLOT0_*`、`EKLD_SLOT1_*`、`EKLD_BOOT_HDR_SIZE` 与片外备选槽位开关 `EKLD_SLOT1_EXTERNAL`（设为 `1` 时跳过与片内 `BOOT`/`SLOT0` 的重叠校验且不在链接脚本 `MEMORY` 中声明 `SLOT1`）。
+- **极简配置预设、向量表开关与架构重启/跳转原语**：
+  - 新增 `EKCFG_MINIMAL` 配置预设与 `ek_conf_minimal_template.h` 极简白名单模板。
+  - 新增 `EKCFG_ARCH_RAM_VECTOR` 开关控制 Cortex-M SRAM 向量表重定位（`EKCFG_RTOS=1` 时强制要求为 `1`）。
+  - 新增 `ek_arch_boot_jump()` 固件跳转原语与 `ek_arch_reboot()` 系统重启接口（覆盖 Cortex-M、RISC-V 与 Host 平台）。
+- **RTOS 时间单位转换与日志时间戳集成**：
+  - `include/ek/os/kernel.h` 新增 `EK_OS_TO_MSEC()` 与 `EK_OS_TO_SEC()` 转换宏；开启 `EKCFG_RTOS=1` 时 `ek_port_log_get_tick()` 默认接入 `EK_OS_TO_MSEC(ek_os_kernel_time())`。
+
+### 变更
+
+- **链接脚本生成统一由 `board_internal.h` 校验**（`cmake/linker/cortexm.ld.S`、`cmake/linker/riscv.ld.S`、`cmake/linker.cmake`）：链接脚本预处理直接 `#include "ek/board_internal.h"` 完成分区、对齐与角色区域映射。
+- **日志与断言关闭态行为优化**：
+  - `EKCFG_LOG_BUF_SIZE` 默认值由 `256` 调整为 `128` 字节；关闭 `EKCFG_LOG=0` 时 `EK_LOG_*` 宏编译为空实现。
+  - 关闭 `EKCFG_ASSERT=0` 时 `ek_assert` 直接回退至标准库 `assert`。
+
 ## [7.1.0] - 2026-11-26
 
 ### 新增

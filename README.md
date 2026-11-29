@@ -2,7 +2,7 @@
 
 # EmbeddedKit (ek_platform)
 
-面向资源受限 MCU 的轻量级嵌入式 C 基础库（v7），提供数据结构、TLSF 内存管理、分级日志、断言、事件驱动调度器（evoke）、协作式微线程（picothread）、VFS 虚拟文件系统、嵌入式命令行解释器（Shell），以及内置无滴答抢占式 RTOS 内核（线程、信号量、带优先级继承的互斥量、支持 Wait Morphing 的条件变量、屏障、消息队列、侵入式零拷贝 kfifo、支持延时调度与中断线程化的工作队列、栈溢出检测与高水位线）。支持裸机与内置 RTOS 两种模式，零第三方 RTOS 依赖，通过编译期宏按需裁剪。
+面向资源受限 MCU 的轻量级嵌入式 C 基础库（v7），提供数据结构、TLSF 内存管理、分级日志、断言、事件驱动调度器（evoke）、协作式微线程（picothread）、VFS 虚拟文件系统、嵌入式命令行解释器（Shell）、双槽 Bootloader 与 OTA 固件打包/校验（boot），以及内置无滴答抢占式 RTOS 内核（线程、信号量、带优先级继承的互斥量、支持 Wait Morphing 的条件变量、屏障、消息队列、侵入式零拷贝 kfifo、支持延时调度与中断线程化的工作队列、栈溢出检测与高水位线）。支持裸机与内置 RTOS 两种模式，零第三方 RTOS 依赖，通过编译期宏按需裁剪。
 
 ## 快速使用（CMake）
 
@@ -15,7 +15,7 @@ cp lib/ek_platform/ek_conf_template.h  include/ek_conf.h
 cp lib/ek_platform/ek_board_template.h include/ek_board.h
 ```
 
-- `ek_conf.h`：模块开关与参数配置（未定义的宏自动取默认值）。
+- `ek_conf.h`：模块开关与参数配置（未定义的宏自动取默认值；对于 Bootloader 等极小镜像，也可复制 `ek_conf_minimal_template.h`，开启 `EKCFG_MINIMAL=1` 后按白名单裁剪）。
 - `ek_board.h`：芯片 Flash/RAM 布局，用于自动生成链接脚本（`host` 构建不需要）。
 - `ek_soc.h`（Cortex-M 必需）：自行创建，在其中包含芯片 CMSIS 头文件（如 `#include "gd32f4xx.h"`）。
 
@@ -60,9 +60,13 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
   - **开启 VFS（`EKCFG_VFS=1`）**：标准流直接路由到 VFS `fd 0/1/2`；在 `ek_conf.h` 中定义 `#define EKCFG_IO_CONSOLE_PATH "/dev/uart0"` 可在 `ek_io_init()` 启动阶段自动绑定 `stdin/stdout/stderr`，运行期可通过 `ek_vfs_bind_fd()` / `ek_vfs_bind_stdio()` 热重定向。
   - **关闭 VFS（`EKCFG_VFS=0`）**：通过 `ek_io_set_ops(&ops)` 注册 `ek_io_ops_t`（`put_ch` / `get_ch` / `write` / `read`）即可接管 `ek_printf` / `printf`。
 - **接入内置 RTOS（`EKCFG_RTOS=1`）**：实现 `ek_os_timer_ops_t`（`now` 与 `set_timeout`），在定时闹钟中断中调用 `ek_os_kernel_announce_isr()`，并在 `main()` 中通过 `ek_os_kernel_start(&timer_ops)` 启动调度器。
+- **双槽 Bootloader（`EKCFG_BOOT=1`）**：
+  - 在 `ek_board.h` 中将整片 `EKLD_FLASH_*` 替换为 `EKLD_BOOT_*`、`EKLD_SLOT0_*` 与 `EKLD_SLOT1_*` 分区；若备选槽 `SLOT1` 位于普通非 XIP 片外 SPI Flash，可设置 `EKLD_SLOT1_EXTERNAL=1`。
+  - **Bootloader 镜像（`EKCFG_BOOT_ROLE=0`）**：在用户代码覆写 `ek_boot_main(void)`，初始化所需外设后组装 `ek_boot_ops_t`（按 `.slot0`/`.slot1` 组合 `ek_boot_flash_ops_t`）并调用 `ek_boot_run(&boot_ops)`。
+  - **App 镜像（`EKCFG_BOOT_ROLE=1`）**：通过 `ek_boot_writer_init()` / `ek_boot_writer_write()` / `ek_boot_writer_finish()` 以零静态缓冲、流式分片方式接收 OTA 镜像（`[32B ek_boot_meta_t][image]`）并校验写入 `SLOT1`，随后调用 `ek_arch_reboot()` 重启升级。
 - **覆盖弱函数适配硬件**：按需实现同名强函数覆盖默认弱实现：
   ```c
-  uint32_t ek_port_log_get_tick(void);                                    // 日志时间戳
+  uint32_t ek_port_log_get_tick(void);                                    // 日志时间戳（EKCFG_RTOS=1 时默认取 EK_OS_TO_MSEC(ek_os_kernel_time())）
   void ek_assert_hook(const char *file, uint32_t line, const char *expr); // 断言钩子（默认调用 abort()）
   void ek_os_kernel_idle_hook(void);                                      // RTOS 空闲线程钩子
   void ek_os_kernel_stackoverflow_hook(int tid, const char *name);        // RTOS 栈溢出钩子（CHECK > 0）
@@ -103,22 +107,48 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 | `LINKER` | 可选 | `auto`（默认自动生成链接脚本）或 `off`（多目标时配合 `ek_linker_attach()` 手动指定） |
 | `TEMPLATE` | 可选 | 自定义链接脚本模板路径（默认按架构选用 `cmake/linker/*.ld.S`） |
 
+#### `ek_platform_add_bootloader(...)`
+
+在同工程内创建独立的 Bootloader 可执行目标（自动固定 `EK_PLATFORM_BOOT_ROLE=0` 并生成链接到 `BOOT` 分区的独立链接脚本）。
+
+| 参数 | 是否必需 | 说明 |
+|---|---|---|
+| `NAME` | 可选 | 目标名称，默认 `bootloader` |
+| `CONF` | 可选 | 专用配置文件路径（须命名为 `ek_conf.h`，如 `include/boot/ek_conf.h`；未指定则复用 `EK_CONF_PATH`） |
+| `BOARD` / `SOC` / `SOC_TARGET` / `TEMPLATE` | 可选 | 单独覆盖板级/SoC 配置或链接模板；默认复用 `ek_platform_configure()` 的配置 |
+| `SOURCES` / `INCLUDE_DIRS` / `LINK_LIBRARIES` / `COMPILE_OPTIONS` / `DEFINES` | 可选 | 传入 Bootloader 专属源码（不含应用层 `main()`）、头文件路径、额外依赖与编译选项 |
+
+#### `ek_platform_pack_image(...)`
+
+为链接到 `SLOT0` 的应用目标挂载 `POST_BUILD` 打包步骤，调用 `tools/mkimage.py` 计算双层 IEEE 802.3 CRC-32 并生成带末尾 32B `ek_boot_meta_t` 的 Intel HEX 与 OTA 固件包。
+
+| 参数 | 是否必需 | 说明 |
+|---|---|---|
+| `TARGET` | 必需 | 待打包的应用 CMake target（须链接到 `SLOT0`，否则跳过） |
+| `VERSION` | 可选 | 镜像版本号（32 位无符号整数，默认 `1`） |
+| `OTA` | 可选 | 开关参数：附加输出紧凑 OTA 二进制包 `<OUT_NAME>_ota.bin` |
+| `OTA_LAYOUT` | 可选 | OTA 包头尾布局：`meta-first`（默认，`[32B meta][app]`）或 `meta-last` |
+| `PLATFORM_TARGET` / `LD_SCRIPT` | 可选 | 获取 `EK_LINKER_SCRIPT` 属性或显式指定 `.ld` 链接脚本以解析 `SLOT0` 范围 |
+| `OUT_DIR` / `OUT_NAME` | 可选 | 输出目录与文件前缀（默认分别使用目标输出目录与目标名称） |
+
 ### 2. 功能与模块配置 (`ek_conf.h`)
 
 #### 运行环境与基础服务
 
 | 宏 | 默认值 | 说明 |
 |---|---|---|
-| `EKCFG_RTOS` | `0` | `0`=裸机，`1`=启用内置无滴答 RTOS 内核（依赖 `EKCFG_ARCH=1` 与 `EKCFG_LIST=1`，与 `EKCFG_EVOKE` 互斥；`ek_malloc/free/realloc` 自动提供线程安全；提供 `thread`、`sem`、`mutex`、`condvar`、`barrier`、`msgq`、`kfifo`、`workq` 原语） |
+| `EKCFG_MINIMAL` | `0` | 极简预设：`1`=所有可选模块默认关闭，按白名单显式启用（联动关闭 `STATIC_ALLOC` / `EXPORT` / `ASSERT` / `LOG` / `HEAP_TLSF` / `ARCH_RAM_VECTOR`） |
+| `EKCFG_RTOS` | `0` | `0`=裸机，`1`=启用内置无滴答 RTOS 内核（依赖 `EKCFG_ARCH=1` 与 `EKCFG_LIST=1`，在 Cortex-M 另依赖 `EKCFG_ARCH_RAM_VECTOR=1`，与 `EKCFG_EVOKE` 互斥；提供 `thread`、`sem`、`mutex`、`condvar`、`barrier`、`msgq`、`kfifo`、`workq` 原语） |
 | `EKCFG_PICOLIBC` | `1` | `1`=使用 picolibc 适配层（CMake `PICOLIBC` 选项优先级更高；开启时自动关闭 `EKCFG_NEWLIB` 与 `EKCFG_IO_LWPRTF`） |
 | `EKCFG_NEWLIB` | `0` | `1`=启用裸机 newlib/nanolibc 系统调用桩（与 `EKCFG_PICOLIBC` 互斥） |
 | `EKCFG_IO_LWPRTF` | `0` | `1`=使用内置 lwprintf（启用 `EKCFG_PICOLIBC=1` 时自动强制为 `0` 并由标准 `printf` 接管） |
 | `EKCFG_IO_CONSOLE_PATH` | 未定义（可选） | 开启 `EKCFG_VFS=1` 时指定默认控制台设备路径（如 `"/dev/uart0"`），启动时自动绑定 `stdin/stdout/stderr` |
-| `EKCFG_STATIC_ALLOC` | `1` | 启用 `EK_DEFINE_*` 静态对象链接器段注册 |
-| `EKCFG_EXPORT` | `1` | 启用 `EK_EXPORT_*` 自动初始化机制 |
-| `EKCFG_ASSERT` | `EKCFG_DEBUG` | 启用断言模块（未显式配置时默认跟随 Debug 模式：`Debug=1`, `Release=0`） |
-| `EKCFG_LOG` | `1` | 启用分级日志模块 |
-| `EKCFG_ARCH` | `1` | 启用硬件架构抽象层（中断管理、临界区、VTOR 重定向等） |
+| `EKCFG_STATIC_ALLOC` | `!EKCFG_MINIMAL` | 启用 `EK_DEFINE_*` 静态对象链接器段注册 |
+| `EKCFG_EXPORT` | `!EKCFG_MINIMAL` | 启用 `EK_EXPORT_*` 自动初始化机制 |
+| `EKCFG_ASSERT` | `EKCFG_MINIMAL ? 0 : EKCFG_DEBUG` | 启用断言模块（未显式配置时跟随 Debug 模式，极简模式默认关闭；为 `0` 时 `ek_assert()` 直接回退至标准库 `assert()`） |
+| `EKCFG_LOG` | `!EKCFG_MINIMAL` | 启用分级日志模块（为 `0` 时 `EK_LOG_*` 为空实现） |
+| `EKCFG_ARCH` | `1` | 启用硬件架构抽象层（中断管理、临界区、VTOR 重定向、跳转与重启等） |
+| `EKCFG_ARCH_RAM_VECTOR` | `!EKCFG_MINIMAL` | Cortex-M 是否将中断向量表重定位到 SRAM（开启 `EKCFG_RTOS=1` 时须为 `1`） |
 
 #### 模块开关（`1`=启用，`0`=关闭）
 
@@ -137,6 +167,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 | `EKCFG_PICOTHREAD_SEM` / `MSG` | `0` | 微线程信号量 / 消息队列（依赖 `EKCFG_PICOTHREAD`，消息队列另依赖 `EKCFG_RINGBUF`） |
 | `EKCFG_VFS` | `0` | 虚拟文件系统（含 `vfs_bus` 静态总线/设备树注册与 `ek_vfs_bind_fd` 标准流绑定） |
 | `EKCFG_SHELL` | `0` | 嵌入式命令行解释器（依赖 `EKCFG_VFS=1`，支持 `.ek_shell_cmd` 静态导出、动态命令注册与 VT100 行编辑） |
+| `EKCFG_BOOT` | `0` | 双槽 Bootloader、双层 CRC-32 校验与 `SLOT1` 流式 OTA 写入接口（依赖 `EKCFG_ARCH=1`） |
 
 #### 模块参数配置
 
@@ -151,7 +182,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 | `EKCFG_TLSF_SL_INDEX_COUNT_LOG2` | 按 `EKCFG_HEAP_SIZE` 自动推导 | TLSF 二级索引数量 $\log_2$，有效范围 `[1, 5]` |
 | `EKCFG_LOG_DEBUG` | `EKCFG_DEBUG` | 启用 DEBUG 级别日志输出（默认跟随 `EKCFG_DEBUG`） |
 | `EKCFG_LOG_COLOR` | `1` | 启用 ANSI 颜色日志 |
-| `EKCFG_LOG_BUF_SIZE` | `(256)` | 单条日志格式化缓冲区大小（字节） |
+| `EKCFG_LOG_BUF_SIZE` | `(128)` | 单条日志格式化缓冲区大小（字节） |
 | `EKCFG_ASSERT_TINY` | `EKCFG_RELEASE` | `1`=精简断言（不含文件名与表达式字符串），`0`=完整断言（默认 Debug=`0`, Release=`1`） |
 | `EKCFG_ASSERT_LOG` | `EKCFG_DEBUG` | 断言失败时输出日志（默认跟随 `EKCFG_DEBUG`） |
 | `EKCFG_EVOKE_MIN_DEEPSLEEP_TICK` | `(10)` | evoke 进入深度睡眠的最小空闲 tick 阈值 |
@@ -175,12 +206,20 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 | `EKCFG_OS_ISR_WORKQ` | `0` | 是否启用内核内置 ISR 工作队列（`1`=在 `ek_os_kernel_start()` 自动创建 `"isr workq"` 线程，配合 `EK_DEFINE_OS_WORKQ_ISR` 使用） |
 | `EKCFG_OS_ISR_WORKQ_PRIO` | `(0U)` | 内核内置 ISR 工作队列线程优先级 |
 | `EKCFG_OS_ISR_WORKQ_STACK` | `(1024U)` | 内核内置 ISR 工作队列线程栈大小（字节） |
+| `EKCFG_BOOT_ROLE` | `(0)` | 当前镜像链接与运行角色（CMake 下由 `EK_PLATFORM_BOOT_ROLE` 自动注入：`0`=Bootloader，启用 `ek_boot_run()` / `ek_boot_main()`；`1`=App/`SLOT0`） |
+| `EKCFG_BOOT_PROG_ALIGN` | `(4)` | Flash 最小编程对齐字节数（`1..32` 的 2 的幂） |
+| `EKCFG_BOOT_XFER_BUF_SIZE` | `(128)` | `ek_boot_run()` 校验/搬运临时缓冲区大小（字节，须 `>= EKCFG_BOOT_PROG_ALIGN` 且同时为 `EKCFG_BOOT_PROG_ALIGN` 与 `4` 的倍数） |
 
 ### 3. 板级内存布局 (`ek_board.h`)
 
 | 宏 | 说明 |
 |---|---|
-| `EKLD_FLASH_ORIGIN` / `EKLD_FLASH_LENGTH` | Flash 起始地址与大小 |
+| `EKLD_FLASH_ORIGIN` / `EKLD_FLASH_LENGTH` | 单区模式（`EKCFG_BOOT=0`）整片 Flash 起始地址与大小 |
+| `EKLD_BOOT_ORIGIN` / `EKLD_BOOT_LENGTH` | 双槽模式（`EKCFG_BOOT=1`）Bootloader 分区起始地址与大小 |
+| `EKLD_SLOT0_ORIGIN` / `EKLD_SLOT0_LENGTH` | 双槽模式活动应用区 `SLOT0` 起始地址与大小 |
+| `EKLD_SLOT1_ORIGIN` / `EKLD_SLOT1_LENGTH` | 双槽模式备选/OTA 升级区 `SLOT1` 起始地址/偏移与大小 |
+| `EKLD_SLOT1_EXTERNAL` | `SLOT1` 是否位于片外非 XIP Flash（默认 `0`；设为 `1` 时跳过与片内 `BOOT`/`SLOT0` 的地址重叠校验，且不向链接脚本 `MEMORY` 生成 `SLOT1`） |
+| `EKLD_BOOT_HDR_SIZE` | 可选，App 镜像头预留字节数（默认 `0`，须 4 字节对齐且相加后满足向量表对齐） |
 | `EKLD_RAM_ORIGIN` / `EKLD_RAM_LENGTH` | 主 RAM 起始地址与大小 |
 | `EKLD_TCMRAM_ORIGIN` / `EKLD_TCMRAM_LENGTH` | TCMRAM 起始地址与大小（无则将 `LENGTH` 设为 `0`） |
 | `EKLD_SDRAM0_ORIGIN` / `EKLD_SDRAM0_LENGTH` | 外部 SDRAM0 起始地址与大小（无则设为 `0`） |
