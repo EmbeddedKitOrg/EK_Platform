@@ -106,14 +106,17 @@
 #    if ((EKLD_SLOT1_ORIGIN) & 3) || ((EKLD_SLOT1_LENGTH) & 3)
 #        error "EKLD_SLOT1_ORIGIN must be 4-byte aligned and EKLD_SLOT1_LENGTH a multiple of 4"
 #    endif
-#    if !((((EKLD_BOOT_ORIGIN) + (EKLD_BOOT_LENGTH)) <= (EKLD_SLOT0_ORIGIN)) || (((EKLD_SLOT0_ORIGIN) + (EKLD_SLOT0_LENGTH)) <= (EKLD_BOOT_ORIGIN)))
+#    if !((((EKLD_BOOT_ORIGIN) + (EKLD_BOOT_LENGTH)) <= (EKLD_SLOT0_ORIGIN)) || \
+          (((EKLD_SLOT0_ORIGIN) + (EKLD_SLOT0_LENGTH)) <= (EKLD_BOOT_ORIGIN)))
 #        error "BOOT and SLOT0 regions must not overlap"
 #    endif
 #    if (EKLD_SLOT1_EXTERNAL) == 0
-#        if !((((EKLD_BOOT_ORIGIN) + (EKLD_BOOT_LENGTH)) <= (EKLD_SLOT1_ORIGIN)) || (((EKLD_SLOT1_ORIGIN) + (EKLD_SLOT1_LENGTH)) <= (EKLD_BOOT_ORIGIN)))
+#        if !((((EKLD_BOOT_ORIGIN) + (EKLD_BOOT_LENGTH)) <= (EKLD_SLOT1_ORIGIN)) || \
+              (((EKLD_SLOT1_ORIGIN) + (EKLD_SLOT1_LENGTH)) <= (EKLD_BOOT_ORIGIN)))
 #            error "BOOT and SLOT1 regions must not overlap"
 #        endif
-#        if !((((EKLD_SLOT0_ORIGIN) + (EKLD_SLOT0_LENGTH)) <= (EKLD_SLOT1_ORIGIN)) || (((EKLD_SLOT1_ORIGIN) + (EKLD_SLOT1_LENGTH)) <= (EKLD_SLOT0_ORIGIN)))
+#        if !((((EKLD_SLOT0_ORIGIN) + (EKLD_SLOT0_LENGTH)) <= (EKLD_SLOT1_ORIGIN)) || \
+              (((EKLD_SLOT1_ORIGIN) + (EKLD_SLOT1_LENGTH)) <= (EKLD_SLOT0_ORIGIN)))
 #            error "SLOT0 and SLOT1 regions must not overlap"
 #        endif
 #    endif

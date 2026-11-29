@@ -417,6 +417,21 @@
 #    if (EKCFG_BOOT_ROLE != 0) && (EKCFG_BOOT_ROLE != 1)
 #        error "EKCFG_BOOT_ROLE must be 0 or 1"
 #    endif
+#    ifndef EKCFG_BOOT_PROG_ALIGN
+#        define EKCFG_BOOT_PROG_ALIGN (4) /**< Flash 最小编程对齐字节数（2 的幂，1~32） */
+#    endif
+#    if ((EKCFG_BOOT_PROG_ALIGN) < 1) || ((EKCFG_BOOT_PROG_ALIGN) > 32) || \
+        (((EKCFG_BOOT_PROG_ALIGN) & ((EKCFG_BOOT_PROG_ALIGN) - 1)) != 0)
+#        error "EKCFG_BOOT_PROG_ALIGN must be a power of two between 1 and 32"
+#    endif
+#    ifndef EKCFG_BOOT_XFER_BUF_SIZE
+#        define EKCFG_BOOT_XFER_BUF_SIZE (128) /**< Bootloader 校验/搬运临时缓冲区大小（字节） */
+#    endif
+#    if ((EKCFG_BOOT_XFER_BUF_SIZE) < (EKCFG_BOOT_PROG_ALIGN)) || \
+        (((EKCFG_BOOT_XFER_BUF_SIZE) & ((EKCFG_BOOT_PROG_ALIGN) - 1)) != 0) || (((EKCFG_BOOT_XFER_BUF_SIZE) & 3) != 0)
+#        error \
+            "EKCFG_BOOT_XFER_BUF_SIZE must be >= EKCFG_BOOT_PROG_ALIGN and a multiple of both EKCFG_BOOT_PROG_ALIGN and 4"
+#    endif
 #endif
 
 /* ========================================================================

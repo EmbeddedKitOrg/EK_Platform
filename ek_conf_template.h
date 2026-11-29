@@ -164,7 +164,9 @@
  * ======================================================================== */
 #define EKCFG_BOOT (0) /**< 是否启用 Bootloader (0=禁用 1=启用) */
 #if EKCFG_BOOT == 1
-#    define EKCFG_BOOT_ROLE (0) /**< 当前镜像链接角色 (0=Bootloader 1=Application/Slot0) */
+#    define EKCFG_BOOT_ROLE          (0) /**< 当前镜像链接角色 (0=Bootloader 1=Application/Slot0) */
+#    define EKCFG_BOOT_PROG_ALIGN    (4) /**< Flash 最小编程对齐字节数（2 的幂，1~32） */
+#    define EKCFG_BOOT_XFER_BUF_SIZE (128) /**< Bootloader 校验/搬运临时缓冲区大小（字节，须为写对齐与 4 的倍数） */
 #endif
 
 #endif /* EK_CONF_H */
