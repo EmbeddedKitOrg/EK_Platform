@@ -164,5 +164,7 @@ function(ek_linker_attach target)
     else()
         target_link_options(${target} PRIVATE "-T${_ld}")
     endif()
-    set_target_properties(${target} PROPERTIES EK_LINKER_APPLIED TRUE)
+    set_target_properties(${target} PROPERTIES
+        EK_LINKER_APPLIED TRUE
+        EK_LINKER_SCRIPT "${_ld}")
 endfunction()

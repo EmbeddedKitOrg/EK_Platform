@@ -14,6 +14,7 @@
 
 include_guard(GLOBAL)
 include("${CMAKE_CURRENT_LIST_DIR}/arch.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/boot.cmake")
 
 if(NOT DEFINED EK_LINKER_MODE)
     set(EK_LINKER_MODE auto CACHE STRING "EK linker mode (auto, off)")
