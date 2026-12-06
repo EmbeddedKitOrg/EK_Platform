@@ -16,6 +16,15 @@ cp lib/ek_platform/ek_board_template.h include/ek_board.h
 ```
 
 - `ek_conf.h`: Module switches and parameter settings (undefined macros automatically fall back to defaults; for ultra-compact images such as Bootloaders, copy `ek_conf_minimal_template.h` to set `EKCFG_MINIMAL=1` and enable modules on a whitelist).
+  - **Optional Interactive Kconfig (Recommended)**: A modular `Kconfig` tree (`Kconfig`, `port/Kconfig.port`, `src/*/Kconfig.*`) and wrapper script `tools/menuconfig.py` (powered by `esp-idf-kconfig`'s Textual TUI) are included to configure options interactively and generate standard `ek_conf.h` files. It stays decoupled from the build system and supports separate `.config` files for the Application and Bootloader:
+    ```bash
+    # Application configuration
+    uv run --with esp-idf-kconfig python3 lib/ek_platform/tools/menuconfig.py --config ek.config --out include/ek_conf.h
+    # Separate Bootloader configuration (optional)
+    uv run --with esp-idf-kconfig python3 lib/ek_platform/tools/menuconfig.py --config boot.config --out include/boot/ek_conf.h
+    # Non-interactive validation & generation (for CI / scripts)
+    uv run --with esp-idf-kconfig python3 lib/ek_platform/tools/menuconfig.py --config ek.config --out include/ek_conf.h --gen-only --check
+    ```
 - `ek_board.h`: Chip Flash/RAM layout used to auto-generate the linker script (not needed for `host` builds).
 - `ek_soc.h` (required for Cortex-M): Create this file and include your chip's CMSIS header (e.g., `#include "gd32f4xx.h"`).
 

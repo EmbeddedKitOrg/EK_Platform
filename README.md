@@ -16,6 +16,15 @@ cp lib/ek_platform/ek_board_template.h include/ek_board.h
 ```
 
 - `ek_conf.h`：模块开关与参数配置（未定义的宏自动取默认值；对于 Bootloader 等极小镜像，也可复制 `ek_conf_minimal_template.h`，开启 `EKCFG_MINIMAL=1` 后按白名单裁剪）。
+  - **可选交互式 Kconfig（推荐）**：库内提供了按模块拆分的 `Kconfig` 树（`Kconfig`、`port/Kconfig.port`、`src/*/Kconfig.*`）及包装工具 `tools/menuconfig.py`（基于 `esp-idf-kconfig` 的 Textual TUI），可直接可视化选配并生成标准 `ek_conf.h`（完全解耦于构建系统，支持 App 与 Bootloader 各自维护独立 `.config`）：
+    ```bash
+    # 主工程配置
+    uv run --with esp-idf-kconfig python3 lib/ek_platform/tools/menuconfig.py --config ek.config --out include/ek_conf.h
+    # Bootloader 独立配置（可选）
+    uv run --with esp-idf-kconfig python3 lib/ek_platform/tools/menuconfig.py --config boot.config --out include/boot/ek_conf.h
+    # 仅校验并无交互生成（CI / 脚本可用）
+    uv run --with esp-idf-kconfig python3 lib/ek_platform/tools/menuconfig.py --config ek.config --out include/ek_conf.h --gen-only --check
+    ```
 - `ek_board.h`：芯片 Flash/RAM 布局，用于自动生成链接脚本（`host` 构建不需要）。
 - `ek_soc.h`（Cortex-M 必需）：自行创建，在其中包含芯片 CMSIS 头文件（如 `#include "gd32f4xx.h"`）。
 

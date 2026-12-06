@@ -1,0 +1,36 @@
+menu "Architecture & Clib"
+
+    config EKCFG_ARCH
+        bool "Enable hardware architecture abstraction layer (EKCFG_ARCH)"
+        default y
+        help
+            Enable interrupt management, critical sections, VTOR redirection,
+            boot jump, and reboot primitives.
+
+    if EKCFG_ARCH
+
+        config EKCFG_ARCH_RAM_VECTOR
+            bool "Relocate Cortex-M vector table to SRAM"
+            default y if !EKCFG_MINIMAL
+            help
+                Copy vector table to SRAM at boot so ek_arch_irq_install() can
+                register handlers dynamically. Required by Builtin RTOS on Cortex-M.
+
+        config EKCFG_ARCH_IRQ_COUNT
+            int "External IRQ count for Cortex-M startup vector table (0 = omit)"
+            range 0 240
+            default 91
+            help
+                Number of external NVIC interrupts (1..240) for Cortex-M startup.S.
+                Set to 0 for non-ARM (RISC-V / Host) builds to omit this macro.
+
+    endif # EKCFG_ARCH
+
+    config EKCFG_NEWLIB
+        bool "Enable bare-metal newlib/nanolibc syscall port"
+        default n
+        help
+            Provide _write/_read/_sbrk syscall stubs for newlib/nanolibc.
+            Ignored when CMake PICOLIBC=ON is active.
+
+endmenu

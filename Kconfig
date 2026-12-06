@@ -1,0 +1,48 @@
+mainmenu "EmbeddedKit (ek_platform) Configuration"
+
+    rsource "port/Kconfig.port"
+    rsource "src/core/Kconfig.core"
+    rsource "src/mem/Kconfig.mem"
+    rsource "src/container/Kconfig.container"
+
+    menu "Scheduler & RTOS"
+
+        choice EKCFG_KCONF_SCHED
+            prompt "Primary scheduler"
+            default EKCFG_KCONF_SCHED_NONE
+            help
+                Select bare-metal, event-driven Evoke, or built-in tickless RTOS.
+                Evoke and Builtin RTOS are mutually exclusive.
+
+            config EKCFG_KCONF_SCHED_NONE
+                bool "Bare-metal (No Scheduler)"
+
+            config EKCFG_KCONF_SCHED_EVOKE
+                bool "Evoke (Event-driven cooperative scheduler)"
+                select EKCFG_LIST
+                select EKCFG_RINGBUF_SPSC
+
+            config EKCFG_KCONF_SCHED_RTOS
+                bool "Builtin RTOS (Tickless preemptive kernel)"
+                depends on EKCFG_ARCH
+                select EKCFG_LIST
+                select EKCFG_ARCH_RAM_VECTOR
+
+        endchoice
+
+        config EKCFG_EVOKE
+            bool
+            default y if EKCFG_KCONF_SCHED_EVOKE
+
+        config EKCFG_RTOS
+            bool
+            default y if EKCFG_KCONF_SCHED_RTOS
+
+        rsource "src/sched/Kconfig.sched"
+        rsource "src/os/Kconfig.os"
+
+    endmenu
+
+    rsource "src/vfs/Kconfig.vfs"
+    rsource "src/shell/Kconfig.shell"
+    rsource "src/boot/Kconfig.boot"

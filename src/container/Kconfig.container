@@ -1,0 +1,43 @@
+menu "Containers"
+
+    config EKCFG_STR
+        bool "Dynamic string (str)"
+        default n
+
+    config EKCFG_STR_VIEW
+        bool "Read-only string view (str_view)"
+        default n
+
+    config EKCFG_LIST
+        bool "Intrusive doubly-linked list (list)"
+        default n
+
+    config EKCFG_VEC
+        bool "Type-safe dynamic array (vec)"
+        default n
+
+    config EKCFG_RINGBUF
+        bool "Generic ring buffer (ringbuf)"
+        default n
+
+    config EKCFG_RINGBUF_SPSC
+        bool "Lock-free SPSC ring buffer (ringbuf_spsc)"
+        default n
+
+    config EKCFG_STACK
+        bool "Generic stack (stack)"
+        default n
+
+    config EKCFG_BITSTREAM
+        bool "Bit stream reader/writer (bitstream)"
+        default n
+
+    config EKCFG_SNAPSHOT
+        bool "Double-buffered state snapshot (snapshot)"
+        default n
+
+    config EKCFG_SHARED_PTR
+        bool "Reference-counted shared pointer (shared_ptr)"
+        default n
+
+endmenu

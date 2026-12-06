@@ -1,0 +1,30 @@
+menu "VFS"
+
+    config EKCFG_VFS
+        bool "Enable Virtual File System (EKCFG_VFS)"
+        default n
+
+    if EKCFG_VFS
+
+        config EKCFG_VFS_MAX_FDS
+            int "Max simultaneous open file descriptors (<= 32)"
+            range 1 32
+            default 16
+
+        config EKCFG_VFS_MAX_NODES
+            int "Static VFS node pool capacity"
+            range 1 256
+            default 30
+
+        config EKCFG_VFS_NAME_LEN
+            int "Max VFS node name length (must be multiple of 4)"
+            range 4 64
+            default 12
+
+        config EKCFG_VFS_TREE_DUMP_UTF8
+            bool "Use UTF-8 box-drawing characters in ek_vfs_tree_dump()"
+            default n
+
+    endif # EKCFG_VFS
+
+endmenu

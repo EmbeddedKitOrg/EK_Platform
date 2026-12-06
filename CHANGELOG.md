@@ -8,6 +8,9 @@
 
 ### 新增
 
+- **模块化 Kconfig 与 Textual `menuconfig` 配置生成器**（`Kconfig`、`port/Kconfig.port`、`src/*/Kconfig.*`、`tools/menuconfig.py`）：
+  - 按模块拆分 `Kconfig.<module>` 配置树并由顶层 `Kconfig` 通过 `rsource` 统一引入，完整映射全部 `EKCFG_*` 选项（通过 `choice`/`select` 前置处理调度器互斥、容器依赖与 2 的幂对齐，并为跟随 `Debug`/`Release` 的断言/日志项提供 `Auto / Enable / Disable` 三态选择；全部文件通过 `kconfcheck` 检查）。
+  - 新增 `tools/menuconfig.py`（基于 `esp-idf-kconfig` 的 `esp_menuconfig` Textual TUI），支持 `--config` / `--out` / `--gen-only` / `--check`，可在同一工程内为 App 与 Bootloader 分别维护独立 `.config`，并在退出后执行跨字段约束校验、按既定 `EKCFG_*` 格式输出 `ek_conf.h`（仅在内容变化时写盘，零侵入现有构建系统）。
 - **双槽 Bootloader 与 `SLOT1` 流式写入模块**（`EKCFG_BOOT=1`、`include/ek/boot/boot.h`、`src/boot/boot.c`）：
   - 定义固定 32 字节小端镜像元数据 `ek_boot_meta_t`（位于槽位末尾 `slot_end - 32`，含魔数 `0x424F4F54`、版本号、正文大小、正文 CRC-32 与元数据前 28 字节 `meta_crc` 双层 IEEE 802.3 校验）。
   - 采用调用方持有上下文与缓冲区的无状态设计（`boot.c` 零 `.data`/`.bss` 静态占用）：单介质操作表 `ek_boot_flash_ops_t` 通过 `ek_boot_ops_t` 按 `.slot0`/`.slot1` 组合（`.slot1 == NULL` 时复用 `.slot0`，支持可选硬件 `.crc` 加速回调）。

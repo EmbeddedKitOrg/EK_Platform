@@ -1,0 +1,34 @@
+menu "Shell"
+
+    config EKCFG_SHELL
+        bool "Enable interactive command shell (EKCFG_SHELL)"
+        select EKCFG_VFS
+        default n
+
+    if EKCFG_SHELL
+
+        config EKCFG_SHELL_BUF_SIZE
+            int "Shell line editing buffer size (bytes)"
+            range 16 1024
+            default 64
+
+        config EKCFG_SHELL_PROMPT
+            string "Shell interactive prompt"
+            default "ek>"
+
+        config EKCFG_SHELL_CMD_MAX_ARGS
+            int "Max arguments per shell command"
+            range 1 32
+            default 8
+
+        config EKCFG_SHELL_UTF8
+            bool "Enable UTF-8 display/editing support in shell"
+            default n
+
+        config EKCFG_SHELL_BUILTIN_CMDS
+            bool "Enable built-in shell commands (hello/echo/tree/clear/version/help)"
+            default n
+
+    endif # EKCFG_SHELL
+
+endmenu

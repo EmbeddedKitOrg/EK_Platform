@@ -1,0 +1,31 @@
+if EKCFG_EVOKE
+
+    config EKCFG_EVOKE_MIN_DEEPSLEEP_TICK
+        int "Minimum idle ticks before entering deep sleep"
+        range 1 65535
+        default 10
+
+endif # EKCFG_EVOKE
+
+config EKCFG_PICOTHREAD
+    bool "Enable cooperative picothread scheduler"
+    select EKCFG_LIST
+    default n
+
+if EKCFG_PICOTHREAD
+
+    config EKCFG_PICOTHREAD_SEM
+        bool "Enable picothread semaphore"
+        default n
+
+    config EKCFG_PICOTHREAD_MSG
+        bool "Enable picothread message queue"
+        select EKCFG_RINGBUF
+        default n
+
+    config EKCFG_PT_PRIO_LOWEST
+        int "Picothread lowest priority (<= 31)"
+        range 1 31
+        default 31
+
+endif # EKCFG_PICOTHREAD
