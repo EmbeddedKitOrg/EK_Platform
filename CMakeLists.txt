@@ -63,6 +63,7 @@ set(EK_OS_SRCS
     ${CMAKE_CURRENT_SOURCE_DIR}/src/os/barrier.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/os/kfifo.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/os/workq.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/os/rwlock.c
 )
 
 set(EK_BOOT_SRCS
