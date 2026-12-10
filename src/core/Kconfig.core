@@ -1,117 +1,115 @@
-menu "Core Services (Minimal / IO / Export / Assert / Log)"
+menu "Core Services"
 
-    config EKCFG_MINIMAL
-        bool "Minimal preset (EKCFG_MINIMAL)"
+    config EKCFG_EXPORT
+        bool "Automatic init registry (EK_EXPORT_*)"
+        default y if !EKCFG_MINIMAL
+        help
+            Automatically run EK_EXPORT_* functions before main().
+
+    config EKCFG_NEWLIB
+        bool "Newlib/nanolibc syscall stubs"
         default n
         help
-            Disable optional modules by default so only explicitly enabled
-            features are compiled (useful for size-constrained Bootloaders).
+            Enable minimal newlib/picolibc syscall stubs in port/clib.
+            Should remain disabled when CMake PICOLIBC=ON is used.
 
     config EKCFG_IO_LWPRTF
-        bool "Use built-in lwprintf for IO formatting"
+        bool "Built-in lwprintf formatting"
         default n
         help
             Use embedded lwprintf instead of libc printf.
             Automatically forced to 0 when CMake PICOLIBC=ON is active.
 
-    config EKCFG_IO_CONSOLE_PATH
-        string "Default VFS console device path (empty to disable)"
-        depends on EKCFG_VFS
-        default ""
-        help
-            When non-empty (e.g. "/dev/uart0"), ek_io_init() binds stdin,
-            stdout, and stderr to this VFS device path at startup.
+    menu "Assertions"
 
-    config EKCFG_EXPORT
-        bool "Enable automatic init registry (EK_EXPORT_*)"
-        default y if !EKCFG_MINIMAL
-        help
-            Automatically run EK_EXPORT_* functions before main().
-
-    choice EKCFG_KCONF_ASSERT
-        prompt "Assertion support (EKCFG_ASSERT)"
-        default EKCFG_KCONF_ASSERT_AUTO
-        help
-            Control runtime assertion checks. Auto follows Debug/Release mode
-            and EKCFG_MINIMAL.
-
-        config EKCFG_KCONF_ASSERT_AUTO
-            bool "Auto (follow Debug/Release & Minimal)"
-
-        config EKCFG_KCONF_ASSERT_ON
-            bool "Force Enable (1)"
-
-        config EKCFG_KCONF_ASSERT_OFF
-            bool "Force Disable (0)"
-
-    endchoice
-
-    if !EKCFG_KCONF_ASSERT_OFF
-
-        choice EKCFG_KCONF_ASSERT_TINY
-            prompt "Tiny assertion format (EKCFG_ASSERT_TINY)"
-            default EKCFG_KCONF_ASSERT_TINY_AUTO
+        choice EKCFG_KCONF_ASSERT
+            prompt "Runtime assertion policy"
+            default EKCFG_KCONF_ASSERT_AUTO
             help
-                Omit file name and expression strings when enabled.
+                Control runtime assertion checks. Auto follows Debug/Release
+                mode and EKCFG_MINIMAL.
 
-            config EKCFG_KCONF_ASSERT_TINY_AUTO
-                bool "Auto (0 in Debug, 1 in Release)"
+            config EKCFG_KCONF_ASSERT_AUTO
+                bool "Auto (follow build mode & minimal)"
 
-            config EKCFG_KCONF_ASSERT_TINY_ON
-                bool "Force Enable (1)"
+            config EKCFG_KCONF_ASSERT_ON
+                bool "Always enable"
 
-            config EKCFG_KCONF_ASSERT_TINY_OFF
-                bool "Force Disable (0)"
-
-        endchoice
-
-        choice EKCFG_KCONF_ASSERT_LOG
-            prompt "Log on assertion failure (EKCFG_ASSERT_LOG)"
-            default EKCFG_KCONF_ASSERT_LOG_AUTO
-
-            config EKCFG_KCONF_ASSERT_LOG_AUTO
-                bool "Auto (follow Debug/Release)"
-
-            config EKCFG_KCONF_ASSERT_LOG_ON
-                bool "Force Enable (1)"
-
-            config EKCFG_KCONF_ASSERT_LOG_OFF
-                bool "Force Disable (0)"
+            config EKCFG_KCONF_ASSERT_OFF
+                bool "Always disable"
 
         endchoice
 
-    endif # !EKCFG_KCONF_ASSERT_OFF
+        if !EKCFG_KCONF_ASSERT_OFF
 
-    config EKCFG_LOG
-        bool "Enable leveled logging module (EKCFG_LOG)"
-        default y if !EKCFG_MINIMAL
+            choice EKCFG_KCONF_ASSERT_TINY
+                prompt "Tiny assertion format (omit file/expr)"
+                default EKCFG_KCONF_ASSERT_TINY_AUTO
 
-    if EKCFG_LOG
+                config EKCFG_KCONF_ASSERT_TINY_AUTO
+                    bool "Auto (off in Debug, on in Release)"
 
-        choice EKCFG_KCONF_LOG_DEBUG
-            prompt "DEBUG level log output (EKCFG_LOG_DEBUG)"
-            default EKCFG_KCONF_LOG_DEBUG_AUTO
+                config EKCFG_KCONF_ASSERT_TINY_ON
+                    bool "Always enable"
 
-            config EKCFG_KCONF_LOG_DEBUG_AUTO
-                bool "Auto (follow Debug/Release)"
+                config EKCFG_KCONF_ASSERT_TINY_OFF
+                    bool "Always disable"
 
-            config EKCFG_KCONF_LOG_DEBUG_ON
-                bool "Force Enable (1)"
+            endchoice
 
-            config EKCFG_KCONF_LOG_DEBUG_OFF
-                bool "Force Disable (0)"
+            choice EKCFG_KCONF_ASSERT_LOG
+                prompt "Log on assertion failure"
+                default EKCFG_KCONF_ASSERT_LOG_AUTO
 
-        endchoice
+                config EKCFG_KCONF_ASSERT_LOG_AUTO
+                    bool "Auto (follow build mode)"
 
-        config EKCFG_LOG_COLOR
-            bool "Enable ANSI color codes in logs"
-            default y
+                config EKCFG_KCONF_ASSERT_LOG_ON
+                    bool "Always enable"
 
-        config EKCFG_LOG_BUF_SIZE
-            int "Log formatting buffer size (bytes)"
-            range 16 4096
-            default 128
+                config EKCFG_KCONF_ASSERT_LOG_OFF
+                    bool "Always disable"
 
-    endif # EKCFG_LOG
+            endchoice
+
+        endif # !EKCFG_KCONF_ASSERT_OFF
+
+    endmenu
+
+    menu "Logging"
+
+        config EKCFG_LOG
+            bool "Enable leveled logging"
+            default y if !EKCFG_MINIMAL
+
+        if EKCFG_LOG
+
+            choice EKCFG_KCONF_LOG_DEBUG
+                prompt "DEBUG level output"
+                default EKCFG_KCONF_LOG_DEBUG_AUTO
+
+                config EKCFG_KCONF_LOG_DEBUG_AUTO
+                    bool "Auto (follow build mode)"
+
+                config EKCFG_KCONF_LOG_DEBUG_ON
+                    bool "Always enable"
+
+                config EKCFG_KCONF_LOG_DEBUG_OFF
+                    bool "Always disable"
+
+            endchoice
+
+            config EKCFG_LOG_COLOR
+                bool "ANSI color codes"
+                default y
+
+            config EKCFG_LOG_BUF_SIZE
+                int "Formatting buffer size (bytes)"
+                range 16 4096
+                default 128
+
+        endif # EKCFG_LOG
+
+    endmenu
 
 endmenu

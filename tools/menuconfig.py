@@ -129,6 +129,7 @@ def _emit_str(lines: list[str], kconf, name: str) -> None:
 def render_ek_conf_h(kconf, config_name: str) -> str:
     """将已加载的 Kconfig 状态渲染为标准 ek_conf.h 文本。"""
     lines: list[str] = [
+        "// clang-format off",
         "/**",
         " * @file ek_conf.h",
         f" * @brief 由 lib/ek_platform/tools/menuconfig.py 基于 {config_name} 自动生成",
@@ -298,7 +299,7 @@ def render_ek_conf_h(kconf, config_name: str) -> str:
         _emit_int(lines, kconf, "EKCFG_BOOT_PROG_ALIGN")
         _emit_int(lines, kconf, "EKCFG_BOOT_XFER_BUF_SIZE")
 
-    lines.extend(["", "#endif /* EK_CONF_H */", ""])
+    lines.extend(["", "#endif /* EK_CONF_H */", "// clang-format on", ""])
     return "\n".join(lines)
 
 

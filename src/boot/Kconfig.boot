@@ -1,14 +1,14 @@
 menu "Bootloader"
 
     config EKCFG_BOOT
-        bool "Enable dual-slot Bootloader & OTA streaming writer (EKCFG_BOOT)"
+        bool "Enable dual-slot bootloader"
         depends on EKCFG_ARCH
         default n
 
     if EKCFG_BOOT
 
         choice EKCFG_BOOT_KCONF_ROLE
-            prompt "Boot image link role (EKCFG_BOOT_ROLE)"
+            prompt "Image link role"
             default EKCFG_BOOT_KCONF_ROLE_BOOT
             help
                 CMake ek_platform_add_bootloader() automatically overrides this to 0.
@@ -27,7 +27,7 @@ menu "Bootloader"
             default 1 if EKCFG_BOOT_KCONF_ROLE_APP
 
         choice EKCFG_BOOT_KCONF_ALIGN
-            prompt "Flash minimum programming alignment (EKCFG_BOOT_PROG_ALIGN)"
+            prompt "Flash minimum programming alignment"
             default EKCFG_BOOT_KCONF_ALIGN_4
 
             config EKCFG_BOOT_KCONF_ALIGN_1
@@ -60,7 +60,7 @@ menu "Bootloader"
             default 32 if EKCFG_BOOT_KCONF_ALIGN_32
 
         config EKCFG_BOOT_XFER_BUF_SIZE
-            int "Bootloader verify/copy buffer size (bytes)"
+            int "Verify/copy buffer size (bytes)"
             range 4 4096
             default 128
             help

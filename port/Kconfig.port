@@ -1,7 +1,7 @@
-menu "Architecture & Clib"
+menu "Architecture"
 
     config EKCFG_ARCH
-        bool "Enable hardware architecture abstraction layer (EKCFG_ARCH)"
+        bool "Enable hardware architecture layer"
         default y
         help
             Enable interrupt management, critical sections, VTOR redirection,
@@ -17,7 +17,7 @@ menu "Architecture & Clib"
                 register handlers dynamically. Required by Builtin RTOS on Cortex-M.
 
         config EKCFG_ARCH_IRQ_COUNT
-            int "External IRQ count for Cortex-M startup vector table (0 = omit)"
+            int "External IRQ count (0 = omit)"
             range 0 240
             default 91
             help
@@ -25,12 +25,5 @@ menu "Architecture & Clib"
                 Set to 0 for non-ARM (RISC-V / Host) builds to omit this macro.
 
     endif # EKCFG_ARCH
-
-    config EKCFG_NEWLIB
-        bool "Enable bare-metal newlib/nanolibc syscall port"
-        default n
-        help
-            Provide _write/_read/_sbrk syscall stubs for newlib/nanolibc.
-            Ignored when CMake PICOLIBC=ON is active.
 
 endmenu
