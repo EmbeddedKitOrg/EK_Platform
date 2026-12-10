@@ -70,6 +70,12 @@ struct ek_os_kfifo
 #    define EK_OS_KFIFO_STATIC_BUF_SIZE (sizeof(ek_os_kfifo_t) + EK_ALIGN_UP(sizeof(uint32_t), alignof(ek_os_kfifo_t)))
 
 /**
+ * @brief 声明一个满足对齐与容量要求的静态 FIFO 队列缓冲区
+ * @param name 缓冲区变量名（uint8_t 数组，可直接配合 sizeof(name) 传给 ek_os_kfifo_create_static()）
+ */
+#    define EK_OS_KFIFO_STATIC_BUF(name) uint8_t name[EK_OS_KFIFO_STATIC_BUF_SIZE] __EK_ALIGNED(alignof(ek_os_kfifo_t))
+
+/**
  * @brief 动态创建侵入式 FIFO 队列
  * @return 成功返回队列句柄，失败返回 NULL
  *

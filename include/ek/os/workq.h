@@ -116,6 +116,14 @@ struct ek_os_work_delay
         (_EK_OS_WORKQ_STATIC_CTRL_SIZE + EK_ALIGN_UP((stack_size), 8) + EK_OS_THREAD_TCB_SIZE)
 
 /**
+ * @brief 声明一个满足对齐与容量要求的静态工作队列缓冲区
+ * @param name       缓冲区变量名（uint8_t 数组，可直接配合 sizeof(name) 传给 ek_os_workq_create_static()）
+ * @param stack_size 工作线程栈大小（字节，不得小于 EKCFG_OS_THREAD_MIN_STACK）
+ */
+#    define EK_OS_WORKQ_STATIC_BUF(name, stack_size) \
+        uint8_t name[EK_OS_WORKQ_STATIC_BUF_SIZE(stack_size)] __EK_ALIGNED(alignof(ek_os_workq_t)) __EK_ALIGNED(8)
+
+/**
  * @brief 动态创建工作队列及其后台工作线程
  * @param name       工作线程名称
  * @param prio       工作线程基础优先级（数值越小优先级越高）

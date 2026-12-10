@@ -64,6 +64,15 @@ struct ek_os_msgq
         (EK_OS_MSGQ_HDR_SIZE + sizeof(ek_os_msgq_t) + 7U + (item_size) * (depth))
 
 /**
+ * @brief 声明一个满足对齐与容量要求的静态消息队列缓冲区
+ * @param name      缓冲区变量名（uint8_t 数组，可直接配合 sizeof(name) 传给 ek_os_msgq_create_static()）
+ * @param item_size 单条消息字节数
+ * @param depth     队列深度
+ */
+#    define EK_OS_MSGQ_STATIC_BUF(name, item_size, depth) \
+        uint8_t name[EK_OS_MSGQ_STATIC_BUF_SIZE(item_size, depth)] __EK_ALIGNED(alignof(ek_os_msgq_t))
+
+/**
  * @brief 动态创建消息队列
  * @param item_size 单条消息字节数（须大于 0）
  * @param depth     队列深度，即最多缓存的未取走消息条数（须大于 0）

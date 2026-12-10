@@ -49,6 +49,12 @@ struct ek_os_sem
 #    define EK_OS_SEM_STATIC_BUF_SIZE (sizeof(ek_os_sem_t) + EK_ALIGN_UP(sizeof(uint32_t), alignof(ek_os_sem_t)))
 
 /**
+ * @brief 声明一个满足对齐与容量要求的静态信号量缓冲区
+ * @param name 缓冲区变量名（uint8_t 数组，可直接配合 sizeof(name) 传给 ek_os_sem_create_static()）
+ */
+#    define EK_OS_SEM_STATIC_BUF(name) uint8_t name[EK_OS_SEM_STATIC_BUF_SIZE] __EK_ALIGNED(alignof(ek_os_sem_t))
+
+/**
  * @brief 动态创建信号量
  * @param init 初始计数
  * @return 成功返回信号量句柄，失败返回 NULL
