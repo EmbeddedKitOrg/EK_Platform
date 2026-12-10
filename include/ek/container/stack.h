@@ -47,6 +47,15 @@ struct ek_stack
 #    define EK_STACK_STATIC_BUF_SIZE(item_size, item_amount) \
         (EK_ALIGN_UP(sizeof(uint32_t), alignof(ek_stack_t)) + sizeof(ek_stack_t) + (size_t)(item_size) * (item_amount))
 
+/**
+ * @brief 声明一个满足对齐与容量要求的静态栈缓冲区
+ * @param name        缓冲区变量名（uint8_t 数组，可直接配合 sizeof(name) 传给 ek_stack_create_static()）
+ * @param item_size   单个元素大小（字节）
+ * @param item_amount 栈容量（元素个数）
+ */
+#    define EK_STACK_STATIC_BUF(name, item_size, item_amount) \
+        uint8_t name[EK_STACK_STATIC_BUF_SIZE(item_size, item_amount)] __EK_ALIGNED(alignof(ek_stack_t))
+
 #    ifdef __cplusplus
 extern "C"
 {

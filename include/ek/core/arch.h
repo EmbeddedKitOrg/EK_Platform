@@ -30,12 +30,12 @@ typedef void (*ek_arch_isr_t)(void);
 /**
  * @brief 重定向异常向量表
  *
- * ARM Cortex-M 分支把 Flash 向量表复制到 SRAM，并将 VTOR 指向 SRAM 副本。
- * RISC-V 和 host 分支为空实现。
+ * ARM Cortex-M 分支在 EKCFG_ARCH_RAM_VECTOR == 1 时把 Flash 向量表复制到 SRAM，
+ * 并将 VTOR 指向 SRAM 副本；EKCFG_ARCH_RAM_VECTOR == 0、RISC-V 和 host 分支为空实现。
  *
- * @note ARM 分支要求链接脚本提供 _flash_vtor_start/_flash_vtor_end 和
- *       _sram_vtor_start/_sram_vtor_end，且两块区域大小一致。
- * @note EKCFG_EXPORT == 1 时由 EK_EXPORT_BOOT 在启动阶段自动调用；
+ * @note ARM 分支启用 EKCFG_ARCH_RAM_VECTOR == 1 时要求链接脚本提供
+ *       _flash_vtor_start/_flash_vtor_end 和 _sram_vtor_start/_sram_vtor_end，且两块区域大小一致。
+ * @note EKCFG_EXPORT == 1 且 EKCFG_ARCH_RAM_VECTOR == 1 时由 EK_EXPORT_BOOT 在启动阶段自动调用；
  *       重复调用是幂等的。
  */
 void ek_arch_redirect_vtor(void);
@@ -48,7 +48,7 @@ void ek_arch_redirect_vtor(void);
  * @return 0 成功；负数 errno 失败
  * @retval -EINVAL 参数非法
  * @retval -EAGAIN VTOR 尚未指向 SRAM 向量表
- * @retval -ENOSYS 当前架构不支持动态安装中断向量（RISC-V / host）
+ * @retval -ENOSYS 未启用 SRAM 向量表重定向（EKCFG_ARCH_RAM_VECTOR == 0）或当前架构不支持（RISC-V / host）
  *
  * @note 仅修改向量表，不设置优先级、不使能中断。
  * @note EKCFG_EXPORT == 1 时启动阶段会自动重定向 VTOR；
@@ -111,7 +111,30 @@ bool ek_arch_in_isr(void);
  */
 __EK_NO_RETURN void ek_arch_sched_start(void);
 
-#    if (defined(__arm__) || defined(__thumb__)) && (EKCFG_EXPORT == 1 || EKCFG_STATIC_ALLOC == 1)
+/**
+ * @brief 清理内核运行时状态并跳转到指定地址的应用镜像
+ *
+ * @param app_addr 应用镜像入口地址（Cortex-M 为向量表基址；RISC-V 为机器码入口地址）
+ * @return 跳转成功时不返回；失败返回负 errno
+ * @retval -EINVAL 入口地址非法或向量表初始值无效（MSP / Reset_Handler 非法）
+ * @retval -ENOSYS 当前架构不支持直接跳转（如 host 平台）
+ *
+ * @note Cortex-M 分支会关闭全局中断、停用并清空 SysTick、清除所有 NVIC 中断使能与挂起、
+ *       复位 CONTROL 切回 MSP、清理 FPU 惰性状态与缓存（如存在）、重设 VTOR 并重开中断后跳入
+ *       Reset_Handler；跳转前需由调用方先行关闭自身开启的片上外设（UART/DMA/Timer 等）。
+ */
+int ek_arch_boot_jump(uintptr_t app_addr);
+
+/**
+ * @brief 触发系统重启
+ *
+ * @note Cortex-M 分支调用 NVIC_SystemReset()；RISC-V（默认弱桩）进入死循环等待芯片级复位，
+ *       可通过强定义覆写；host（默认弱桩）调用 abort()，均永不返回。
+ */
+__EK_NO_RETURN void ek_arch_reboot(void);
+
+#    if (defined(__arm__) || defined(__thumb__)) && (EKCFG_ARCH_RAM_VECTOR == 1) && \
+        (EKCFG_EXPORT == 1 || EKCFG_STATIC_ALLOC == 1)
 
 #        if defined(__COUNTER__)
 #            define _EK_ARCH_UNIQUE_ID __COUNTER__
@@ -124,6 +147,7 @@ __EK_NO_RETURN void ek_arch_sched_start(void);
  * @param irqn    外部 IRQ 编号，或负的核心异常编号
  * @param handler 中断处理函数
  *
+ * @note 仅在 EKCFG_ARCH_RAM_VECTOR == 1 时提供。
  * @note EKCFG_EXPORT == 1 时通过 EK_EXPORT_BOOT 在 BOOT 阶段调用
  *       ek_arch_irq_install()，顺序位于 ek_arch_redirect_vtor() 之后、
  *       BOARD 阶段初始化之前。
@@ -153,7 +177,7 @@ __EK_NO_RETURN void ek_arch_sched_start(void);
                 EK_STATIC_ALLOC_REGISTER(                                   \
                     arch_irq_##id, EK_STATIC_ALLOC_ORDER_ARCH_IRQ, _static_alloc_init_arch_irq_##id)
 #        endif
-#    endif /* ARM && (EKCFG_EXPORT || EKCFG_STATIC_ALLOC) */
+#    endif /* ARM && EKCFG_ARCH_RAM_VECTOR && (EKCFG_EXPORT || EKCFG_STATIC_ALLOC) */
 
 #    if EKCFG_RTOS == 1
 /**

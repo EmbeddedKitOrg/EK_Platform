@@ -78,7 +78,7 @@ typedef struct
 #    endif
 
 /* 导出函数宏（内部使用）：不对外暴露裸 phase，避免调用方绕过阶段分类 */
-#    define _EK_EXPORT_LEVEL(fn, phase_str, order)          _EK_EXPORT_LEVEL_IMPL(_EK_EXPORT_UNIQUE_ID, fn, phase_str, order)
+#    define _EK_EXPORT_LEVEL(fn, phase_str, order) _EK_EXPORT_LEVEL_IMPL(_EK_EXPORT_UNIQUE_ID, fn, phase_str, order)
 #    define _EK_EXPORT_LEVEL_IMPL(id, fn, phase_str, order) _EK_EXPORT_LEVEL_IMPL2(id, fn, phase_str, order)
 #    define _EK_EXPORT_LEVEL_IMPL2(id, fn, phase_str, order)                         \
         static const ek_export_item_t _EK_EXPORT_JOIN(__ek_export_item_, id)         \

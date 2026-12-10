@@ -54,6 +54,13 @@ struct ek_os_barrier
         (sizeof(ek_os_barrier_t) + EK_ALIGN_UP(sizeof(uint32_t), alignof(ek_os_barrier_t)))
 
 /**
+ * @brief 声明一个满足对齐与容量要求的静态屏障缓冲区
+ * @param name 缓冲区变量名（uint8_t 数组，可直接配合 sizeof(name) 传给 ek_os_barrier_create_static()）
+ */
+#    define EK_OS_BARRIER_STATIC_BUF(name) \
+        uint8_t name[EK_OS_BARRIER_STATIC_BUF_SIZE] __EK_ALIGNED(alignof(ek_os_barrier_t))
+
+/**
  * @brief 动态创建屏障
  * @param expected 触发一次放行所需的等待线程数量（必须大于 0）
  * @return 成功返回屏障句柄，失败（如内存不足、expected 为 0 或在 ISR 中调用）返回 NULL

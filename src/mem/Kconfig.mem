@@ -1,0 +1,62 @@
+menu "Memory & Allocator"
+
+    config EKCFG_STATIC_ALLOC
+        bool "Static object registry (EK_DEFINE_*)"
+        default y if !EKCFG_MINIMAL
+        help
+            Enable linker-section based EK_DEFINE_* static allocation registry.
+            Manual *_create_static() APIs remain available even when disabled.
+
+    config EKCFG_HEAP_TLSF
+        bool "TLSF real-time heap allocator"
+        default y if !EKCFG_MINIMAL
+        help
+            Use O(1) TLSF allocator for ek_malloc/ek_realloc/ek_free.
+            Disable to supply custom allocator implementations.
+
+    if EKCFG_HEAP_TLSF
+
+        config EKCFG_HEAP_SECTION
+            string "Custom linker section (empty = default .bss)"
+            default ""
+            help
+                Optional linker section name for default heap storage, e.g. ".tcmram".
+
+        config EKCFG_HEAP_SIZE
+            int "Default heap size (bytes)"
+            range 512 67108864
+            default 4096
+
+        menu "TLSF Advanced Tuning"
+
+            config EKCFG_KCONF_TLSF_ADVANCED
+                bool "Override auto-derived TLSF index parameters"
+                default n
+                help
+                    When disabled, conf_internal.h automatically derives FL/SL parameters
+                    from EKCFG_HEAP_SIZE.
+
+            if EKCFG_KCONF_TLSF_ADVANCED
+
+                config EKCFG_HEAP_MAX_POOL_SIZE
+                    int "Max single pool size (bytes)"
+                    range 512 1073741824
+                    default 4096
+
+                config EKCFG_TLSF_FL_INDEX_MAX
+                    int "FL_INDEX_MAX (10..30)"
+                    range 10 30
+                    default 12
+
+                config EKCFG_TLSF_SL_INDEX_COUNT_LOG2
+                    int "SL_INDEX_COUNT_LOG2 (1..5)"
+                    range 1 5
+                    default 2
+
+            endif # EKCFG_KCONF_TLSF_ADVANCED
+
+        endmenu
+
+    endif # EKCFG_HEAP_TLSF
+
+endmenu

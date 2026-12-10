@@ -62,6 +62,15 @@ extern "C"
              (size_t)(item_size) * (item_amount))
 
 /**
+ * @brief 声明一个满足对齐与容量要求的静态环形缓冲区
+ * @param name        缓冲区变量名（uint8_t 数组，可直接配合 sizeof(name) 传给 ek_ringbuf_create_static()）
+ * @param item_size   单个元素大小（字节）
+ * @param item_amount 缓冲区容量（元素个数）
+ */
+#        define EK_RINGBUF_STATIC_BUF(name, item_size, item_amount) \
+            uint8_t name[EK_RINGBUF_STATIC_BUF_SIZE(item_size, item_amount)] __EK_ALIGNED(alignof(ek_ringbuf_t))
+
+/**
  * @brief 判断环形缓冲区是否已满
  * @param rb 环形缓冲区指针
  * @return true 已满
@@ -188,6 +197,15 @@ int ek_ringbuf_peek(ek_ringbuf_t *rb, void *item);
 #        define EK_RINGBUF_SPSC_STATIC_BUF_SIZE(item_size, amount)                                   \
             (EK_ALIGN_UP(sizeof(uint32_t), alignof(ek_ringbuf_spsc_t)) + sizeof(ek_ringbuf_spsc_t) + \
              (size_t)(item_size) * (amount))
+
+/**
+ * @brief 声明一个满足对齐与容量要求的静态 SPSC 环形缓冲区
+ * @param name      缓冲区变量名（uint8_t 数组，可直接配合 sizeof(name) 传给 ek_ringbuf_create_spsc_static()）
+ * @param item_size 单个元素大小（字节）
+ * @param amount    底层槽位数量（须大于 1）
+ */
+#        define EK_RINGBUF_SPSC_STATIC_BUF(name, item_size, amount) \
+            uint8_t name[EK_RINGBUF_SPSC_STATIC_BUF_SIZE(item_size, amount)] __EK_ALIGNED(alignof(ek_ringbuf_spsc_t))
 
 /**
  * @brief 判断 SPSC 环形缓冲区是否已满

@@ -18,6 +18,7 @@
  * 平台 / 运行环境
  * ======================================================================== */
 
+#define EKCFG_MINIMAL (0) /**< 极简预设 (1=所有可选模块默认关闭，按需显式开启) */
 /* EKCFG_PICOLIBC / EKCFG_NEWLIB 由 CMake 的 PICOLIBC 选项派生。
  * 裸机 newlib 需要 syscall port 时，在项目 ek_conf.h 中定义 EKCFG_NEWLIB 1。 */
 #define EKCFG_IO_LWPRTF (1) /**< IO 是否使用 lwprintf (1=使用, 0=不使用) */
@@ -30,6 +31,7 @@
 
 #define EKCFG_ARCH (1) /**< 硬件架构抽象层 */
 #if EKCFG_ARCH == 1
+#    define EKCFG_ARCH_RAM_VECTOR (1) /**< Cortex-M 是否将中断向量表重定向至 SRAM (1=启用 0=保留在 Flash) */
 /* ARM 目标必须配置外部 IRQ 数量（IRQ0..N-1）。
  * 通用启动文件按此生成向量表，该宏会由汇编器直接求值，
  * 必须写成 (91) 这类纯整数表达式，不要加 U 后缀。 */
@@ -70,7 +72,7 @@
 #define EKCFG_HEAP_TLSF (1) /**< 内存堆使用 TLSF 分配器 (1=TLSF, 0=自定义) */
 #if EKCFG_HEAP_TLSF == 1
 #    define EKCFG_HEAP_SECTION ".heap" /**< 堆内存所在链接器段 (如 ".tcmram") */
-#    define EKCFG_HEAP_SIZE    (16 * 1024) /**< 内存堆大小（字节） */
+#    define EKCFG_HEAP_SIZE    (4 * 1024) /**< 内存堆大小（字节） */
 /* 以下参数未定义时由 conf_internal.h 按堆大小自动推导，通常无需手写 */
 /* #    define EKCFG_HEAP_MAX_POOL_SIZE       (32 * 1024 * 1024) */ /**< 多内存池时的最大单池字节数 */
 /* #    define EKCFG_TLSF_FL_INDEX_MAX        (24) */ /**< TLSF 一级索引最大值，最大连续块为 2 的该值次方字节 */
@@ -155,6 +157,16 @@
 #        define EKCFG_OS_ISR_WORKQ_PRIO  (0U) /**< 内核内置 ISR 工作队列线程优先级 */
 #        define EKCFG_OS_ISR_WORKQ_STACK (1024U) /**< 内核内置 ISR 工作队列线程栈大小（字节） */
 #    endif
+#endif
+
+/* ========================================================================
+ * Bootloader
+ * ======================================================================== */
+#define EKCFG_BOOT (0) /**< 是否启用 Bootloader (0=禁用 1=启用) */
+#if EKCFG_BOOT == 1
+#    define EKCFG_BOOT_ROLE          (0) /**< 当前镜像链接角色 (0=Bootloader 1=Application/Slot0) */
+#    define EKCFG_BOOT_PROG_ALIGN    (4) /**< Flash 最小编程对齐字节数（2 的幂，1~32） */
+#    define EKCFG_BOOT_XFER_BUF_SIZE (128) /**< Bootloader 校验/搬运临时缓冲区大小（字节，须为写对齐与 4 的倍数） */
 #endif
 
 #endif /* EK_CONF_H */

@@ -8,7 +8,6 @@
 #include "ek/core/export.h"
 
 #if EKCFG_VFS == 1
-
 #    include "ek/vfs/vfs_core.h"
 
 ssize_t ek_io_write(int fd, const void *buf, size_t len)
@@ -38,11 +37,13 @@ int ek_io_getc(int fd)
 }
 
 #else /* EKCFG_VFS == 0 */
+#    include "ek/core/assert.h"
 
 static const ek_io_ops_t *s_io_ops;
 
 void ek_io_set_ops(const ek_io_ops_t *ops)
 {
+    ek_assert(ops != NULL);
     s_io_ops = ops;
 }
 

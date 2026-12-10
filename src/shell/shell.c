@@ -10,7 +10,6 @@
 
 enum
 {
-
     ANSI_STATE_NORMAL, // 正常接收普通字符
     ANSI_STATE_ESC, // 收到 0x1B 转义前缀 (ESC)
     ANSI_STATE_BRACKET, // 收到 '[' 控制序列引导符

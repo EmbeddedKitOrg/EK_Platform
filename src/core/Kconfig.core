@@ -1,0 +1,115 @@
+menu "Core Services"
+
+    config EKCFG_EXPORT
+        bool "Automatic init registry (EK_EXPORT_*)"
+        default y if !EKCFG_MINIMAL
+        help
+            Automatically run EK_EXPORT_* functions before main().
+
+    config EKCFG_NEWLIB
+        bool "Newlib/nanolibc syscall stubs"
+        default n
+        help
+            Enable minimal newlib/picolibc syscall stubs in port/clib.
+            Should remain disabled when CMake PICOLIBC=ON is used.
+
+    config EKCFG_IO_LWPRTF
+        bool "Built-in lwprintf formatting"
+        default n
+        help
+            Use embedded lwprintf instead of libc printf.
+            Automatically forced to 0 when CMake PICOLIBC=ON is active.
+
+    menu "Assertions"
+
+        choice EKCFG_KCONF_ASSERT
+            prompt "Runtime assertion policy"
+            default EKCFG_KCONF_ASSERT_AUTO
+            help
+                Control runtime assertion checks. Auto follows Debug/Release
+                mode and EKCFG_MINIMAL.
+
+            config EKCFG_KCONF_ASSERT_AUTO
+                bool "Auto (follow build mode & minimal)"
+
+            config EKCFG_KCONF_ASSERT_ON
+                bool "Always enable"
+
+            config EKCFG_KCONF_ASSERT_OFF
+                bool "Always disable"
+
+        endchoice
+
+        if !EKCFG_KCONF_ASSERT_OFF
+
+            choice EKCFG_KCONF_ASSERT_TINY
+                prompt "Tiny assertion format (omit file/expr)"
+                default EKCFG_KCONF_ASSERT_TINY_AUTO
+
+                config EKCFG_KCONF_ASSERT_TINY_AUTO
+                    bool "Auto (off in Debug, on in Release)"
+
+                config EKCFG_KCONF_ASSERT_TINY_ON
+                    bool "Always enable"
+
+                config EKCFG_KCONF_ASSERT_TINY_OFF
+                    bool "Always disable"
+
+            endchoice
+
+            choice EKCFG_KCONF_ASSERT_LOG
+                prompt "Log on assertion failure"
+                default EKCFG_KCONF_ASSERT_LOG_AUTO
+
+                config EKCFG_KCONF_ASSERT_LOG_AUTO
+                    bool "Auto (follow build mode)"
+
+                config EKCFG_KCONF_ASSERT_LOG_ON
+                    bool "Always enable"
+
+                config EKCFG_KCONF_ASSERT_LOG_OFF
+                    bool "Always disable"
+
+            endchoice
+
+        endif # !EKCFG_KCONF_ASSERT_OFF
+
+    endmenu
+
+    menu "Logging"
+
+        config EKCFG_LOG
+            bool "Enable leveled logging"
+            default y if !EKCFG_MINIMAL
+
+        if EKCFG_LOG
+
+            choice EKCFG_KCONF_LOG_DEBUG
+                prompt "DEBUG level output"
+                default EKCFG_KCONF_LOG_DEBUG_AUTO
+
+                config EKCFG_KCONF_LOG_DEBUG_AUTO
+                    bool "Auto (follow build mode)"
+
+                config EKCFG_KCONF_LOG_DEBUG_ON
+                    bool "Always enable"
+
+                config EKCFG_KCONF_LOG_DEBUG_OFF
+                    bool "Always disable"
+
+            endchoice
+
+            config EKCFG_LOG_COLOR
+                bool "ANSI color codes"
+                default y
+
+            config EKCFG_LOG_BUF_SIZE
+                int "Formatting buffer size (bytes)"
+                range 16 4096
+                default 128
+
+        endif # EKCFG_LOG
+
+    endmenu
+
+endmenu

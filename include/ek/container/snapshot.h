@@ -48,6 +48,14 @@ struct ek_snapshot
 #    define EK_SNAPSHOT_STATIC_BUF_SIZE(data_size) \
         (EK_ALIGN_UP(sizeof(uint32_t), alignof(ek_snapshot_t)) + sizeof(ek_snapshot_t) + (size_t)(data_size))
 
+/**
+ * @brief 声明一个满足对齐与容量要求的静态快照缓冲区
+ * @param name      缓冲区变量名（uint8_t 数组，可直接配合 sizeof(name) 传给 ek_snapshot_create_static()）
+ * @param data_size 快照数据大小（字节）
+ */
+#    define EK_SNAPSHOT_STATIC_BUF(name, data_size) \
+        uint8_t name[EK_SNAPSHOT_STATIC_BUF_SIZE(data_size)] __EK_ALIGNED(alignof(ek_snapshot_t))
+
 #    ifdef __cplusplus
 extern "C"
 {

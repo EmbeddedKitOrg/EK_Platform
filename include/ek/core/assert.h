@@ -91,9 +91,9 @@ void ek_assert_hook(const char *file, uint32_t line, const char *expr);
 #    endif
 
 #else
-#    define ek_assert_tiny(expr) ((void)0)
-#    define ek_assert_full(expr) ((void)0)
-#    define ek_assert(expr)      ((void)0)
+#    define ek_assert_tiny(expr) assert(expr)
+#    define ek_assert_full(expr) assert(expr)
+#    define ek_assert(expr)      assert(expr)
 #endif // EKCFG_ASSERT
 
 #endif /* EK_ASSERT_H */

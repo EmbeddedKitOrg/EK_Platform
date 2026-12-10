@@ -30,7 +30,7 @@
 #    error "EK_CONF_PATH is not set: add ek_conf.h to the project and pass its path via CMake CONF"
 #endif
 
-#ifndef __ASSEMBLER__
+#if !defined(__ASSEMBLER__) && !defined(__EK_LINKER_SCRIPT__)
 #    include <stdint.h>
 #endif
 #include "ek_conf.h"
@@ -61,6 +61,13 @@
  * 平台 / 运行环境
  * ======================================================================== */
 
+#ifndef EKCFG_MINIMAL
+#    define EKCFG_MINIMAL (0) /**< 极简预设 (1=所有可选模块默认关闭，按需显式开启) */
+#endif
+#if (EKCFG_MINIMAL != 0) && (EKCFG_MINIMAL != 1)
+#    error "EKCFG_MINIMAL must be 0 or 1"
+#endif
+
 #ifndef EKCFG_PICOLIBC
 #    define EKCFG_PICOLIBC (1) /**< 是否使用 picolibc 替代标准 libc */
 #endif
@@ -76,7 +83,7 @@
 #endif
 #ifndef EKCFG_STATIC_ALLOC
 #    define EKCFG_STATIC_ALLOC \
-        (1) /**< 是否启用 EK_DEFINE_* 静态对象注册 (1=启用, 0=禁用；各模块的手动静态初始化函数始终可用) */
+        (!EKCFG_MINIMAL) /**< 是否启用 EK_DEFINE_* 静态对象注册 (1=启用, 0=禁用；各模块的手动静态初始化函数始终可用) */
 #endif
 
 /* ========================================================================
@@ -87,6 +94,12 @@
 #    define EKCFG_ARCH (1) /**< 硬件架构抽象层 */
 #endif
 #if EKCFG_ARCH == 1
+#    ifndef EKCFG_ARCH_RAM_VECTOR
+#        define EKCFG_ARCH_RAM_VECTOR (!EKCFG_MINIMAL) /**< Cortex-M 是否将中断向量表重定向至 SRAM */
+#    endif
+#    if (EKCFG_ARCH_RAM_VECTOR != 0) && (EKCFG_ARCH_RAM_VECTOR != 1)
+#        error "EKCFG_ARCH_RAM_VECTOR must be 0 or 1"
+#    endif
 #    if defined(__arm__) || defined(__thumb__)
 #        ifndef EKCFG_ARCH_IRQ_COUNT
 #            error "EKCFG_ARCH_IRQ_COUNT must be defined in ek_conf.h for this MCU"
@@ -105,7 +118,7 @@
  * ======================================================================== */
 
 #ifndef EKCFG_EXPORT
-#    define EKCFG_EXPORT (1) /**< 自动初始化机制 */
+#    define EKCFG_EXPORT (!EKCFG_MINIMAL) /**< 自动初始化机制 */
 #endif
 
 /* ========================================================================
@@ -113,7 +126,8 @@
  * ======================================================================== */
 
 #ifndef EKCFG_ASSERT
-#    define EKCFG_ASSERT EKCFG_DEBUG /**< 断言模块（未显式配置时默认跟随 Debug 模式） */
+#    define EKCFG_ASSERT \
+        (EKCFG_MINIMAL ? 0 : EKCFG_DEBUG) /**< 断言模块（未显式配置时默认跟随 Debug 模式，极简模式默认关闭） */
 #endif
 #if EKCFG_ASSERT == 1
 #    ifndef EKCFG_ASSERT_TINY
@@ -129,7 +143,7 @@
  * ======================================================================== */
 
 #ifndef EKCFG_LOG
-#    define EKCFG_LOG (1) /**< 日志模块 */
+#    define EKCFG_LOG (!EKCFG_MINIMAL) /**< 日志模块 */
 #endif
 #if EKCFG_LOG == 1
 #    ifndef EKCFG_LOG_DEBUG
@@ -139,7 +153,7 @@
 #        define EKCFG_LOG_COLOR (1) /**< 启用 ANSI 彩色日志 */
 #    endif
 #    ifndef EKCFG_LOG_BUF_SIZE
-#        define EKCFG_LOG_BUF_SIZE (256) /**< 日志缓冲区大小（字节） */
+#        define EKCFG_LOG_BUF_SIZE (128) /**< 日志缓冲区大小（字节） */
 #    endif
 #endif
 
@@ -148,12 +162,12 @@
  * ======================================================================== */
 
 #ifndef EKCFG_HEAP_TLSF
-#    define EKCFG_HEAP_TLSF (1) /**< 内存堆使用 TLSF 分配器 (1=TLSF, 0=自定义) */
+#    define EKCFG_HEAP_TLSF (!EKCFG_MINIMAL) /**< 内存堆使用 TLSF 分配器 (1=TLSF, 0=自定义) */
 #endif
 #if EKCFG_HEAP_TLSF == 1
 /* EKCFG_HEAP_SECTION 为可选宏：定义后将默认堆放入指定链接器段 */
 #    ifndef EKCFG_HEAP_SIZE
-#        define EKCFG_HEAP_SIZE (30 * 1024) /**< 内存堆大小（字节） */
+#        define EKCFG_HEAP_SIZE (4 * 1024) /**< 内存堆大小（字节） */
 #    endif
 #    ifndef EKCFG_HEAP_MAX_POOL_SIZE
 #        define EKCFG_HEAP_MAX_POOL_SIZE EKCFG_HEAP_SIZE /**< 单个内存池的最大容量（字节），多池时可显式覆盖 */
@@ -387,6 +401,40 @@
 #endif
 
 /* ========================================================================
+ * Bootloader
+ * ======================================================================== */
+#ifndef EKCFG_BOOT
+#    define EKCFG_BOOT (0) /**< 是否启用 Bootloader (0=禁用 1=启用) */
+#endif
+#if EKCFG_BOOT == 1
+/* CMake 传入的角色是构建事实，优先于 ek_conf.h 或默认兜底。 */
+#    ifdef EK_PLATFORM_BOOT_ROLE
+#        undef EKCFG_BOOT_ROLE
+#        define EKCFG_BOOT_ROLE EK_PLATFORM_BOOT_ROLE
+#    elif !defined(EKCFG_BOOT_ROLE)
+#        define EKCFG_BOOT_ROLE (0) /**< 当前镜像链接角色 (0=Bootloader 1=Application/Slot0) */
+#    endif
+#    if (EKCFG_BOOT_ROLE != 0) && (EKCFG_BOOT_ROLE != 1)
+#        error "EKCFG_BOOT_ROLE must be 0 or 1"
+#    endif
+#    ifndef EKCFG_BOOT_PROG_ALIGN
+#        define EKCFG_BOOT_PROG_ALIGN (4) /**< Flash 最小编程对齐字节数（2 的幂，1~32） */
+#    endif
+#    if ((EKCFG_BOOT_PROG_ALIGN) < 1) || ((EKCFG_BOOT_PROG_ALIGN) > 32) || \
+        (((EKCFG_BOOT_PROG_ALIGN) & ((EKCFG_BOOT_PROG_ALIGN) - 1)) != 0)
+#        error "EKCFG_BOOT_PROG_ALIGN must be a power of two between 1 and 32"
+#    endif
+#    ifndef EKCFG_BOOT_XFER_BUF_SIZE
+#        define EKCFG_BOOT_XFER_BUF_SIZE (128) /**< Bootloader 校验/搬运临时缓冲区大小（字节） */
+#    endif
+#    if ((EKCFG_BOOT_XFER_BUF_SIZE) < (EKCFG_BOOT_PROG_ALIGN)) || \
+        (((EKCFG_BOOT_XFER_BUF_SIZE) & ((EKCFG_BOOT_PROG_ALIGN) - 1)) != 0) || (((EKCFG_BOOT_XFER_BUF_SIZE) & 3) != 0)
+#        error \
+            "EKCFG_BOOT_XFER_BUF_SIZE must be >= EKCFG_BOOT_PROG_ALIGN and a multiple of both EKCFG_BOOT_PROG_ALIGN and 4"
+#    endif
+#endif
+
+/* ========================================================================
  * 跨模块依赖与互斥校验
  * ======================================================================== */
 
@@ -432,8 +480,17 @@
 #if !DEPEND_ON(EKCFG_RTOS, EKCFG_ARCH)
 #    error "EKCFG_RTOS requires EKCFG_ARCH=1"
 #endif
+#if (defined(__arm__) || defined(__thumb__)) && (EKCFG_ARCH == 1)
+#    if !DEPEND_ON(EKCFG_RTOS, EKCFG_ARCH_RAM_VECTOR)
+#        error "EKCFG_RTOS requires EKCFG_ARCH_RAM_VECTOR=1 on Cortex-M"
+#    endif
+#endif
 #if !DEPEND_ON(EKCFG_RTOS, EKCFG_LIST)
 #    error "EKCFG_RTOS requires EKCFG_LIST=1"
+#endif
+
+#if !DEPEND_ON(EKCFG_BOOT, EKCFG_ARCH)
+#    error "EKCFG_BOOT requires EKCFG_ARCH=1"
 #endif
 
 #undef DEPEND_ON

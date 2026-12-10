@@ -52,6 +52,13 @@ struct ek_os_condvar
         (sizeof(ek_os_condvar_t) + EK_ALIGN_UP(sizeof(uint32_t), alignof(ek_os_condvar_t)))
 
 /**
+ * @brief 声明一个满足对齐与容量要求的静态条件变量缓冲区
+ * @param name 缓冲区变量名（uint8_t 数组，可直接配合 sizeof(name) 传给 ek_os_condvar_create_static()）
+ */
+#    define EK_OS_CONDVAR_STATIC_BUF(name) \
+        uint8_t name[EK_OS_CONDVAR_STATIC_BUF_SIZE] __EK_ALIGNED(alignof(ek_os_condvar_t))
+
+/**
  * @brief 动态创建条件变量
  * @return 成功返回条件变量句柄，失败返回 NULL
  *

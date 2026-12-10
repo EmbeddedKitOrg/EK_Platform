@@ -42,6 +42,12 @@ struct ek_os_mutex
 #    define EK_OS_MUTEX_STATIC_BUF_SIZE (sizeof(ek_os_mutex_t) + EK_ALIGN_UP(sizeof(uint32_t), alignof(ek_os_mutex_t)))
 
 /**
+ * @brief 声明一个满足对齐与容量要求的静态互斥量缓冲区
+ * @param name 缓冲区变量名（uint8_t 数组，可直接配合 sizeof(name) 传给 ek_os_mutex_create_static()）
+ */
+#    define EK_OS_MUTEX_STATIC_BUF(name) uint8_t name[EK_OS_MUTEX_STATIC_BUF_SIZE] __EK_ALIGNED(alignof(ek_os_mutex_t))
+
+/**
  * @brief 动态创建互斥量
  * @return 成功返回互斥量句柄，失败返回 NULL
  * @note 不允许在中断上下文调用。

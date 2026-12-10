@@ -25,6 +25,11 @@
 
 #include "ek_conf.h"
 
+#ifdef EK_PLATFORM_BOOT_ROLE
+#    undef EKCFG_BOOT_ROLE
+#    define EKCFG_BOOT_ROLE EK_PLATFORM_BOOT_ROLE
+#endif
+
 #if !defined(EKCFG_ARCH_IRQ_COUNT)
 #    error "EKCFG_ARCH_IRQ_COUNT must be defined in ek_conf.h"
 #endif
@@ -173,7 +178,11 @@ Reset_Handler:
     blx r3
 .Lek_no_libc_init:
 
+#if defined(EKCFG_BOOT) && (EKCFG_BOOT == 1) && (!defined(EKCFG_BOOT_ROLE) || (EKCFG_BOOT_ROLE == 0))
+    bl ek_boot_main
+#else
     bl main
+#endif
 .Lek_main_returned:
     b .Lek_main_returned
 .size Reset_Handler, . - Reset_Handler
