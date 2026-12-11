@@ -217,6 +217,17 @@ int ek_os_work_delay_init(ek_os_work_delay_t *w, ek_os_work_fn_t fn);
 #    define EK_DEFINE_OS_WORK_DELAY(name, fn_cb) static ek_os_work_delay_t name = EK_OS_WORK_DELAY_INIT(name, fn_cb)
 
 /**
+ * @brief 将延时工作项的内嵌 work 指针还原为外层延时工作项指针
+ * @param work 回调收到的工作项指针（必须指向 ek_os_work_delay_t::work）
+ * @return 对应的延时工作项指针；work 为 NULL 时返回 NULL
+ */
+__EK_STATIC_INLINE ek_os_work_delay_t *ek_os_work_to_delay(ek_os_work_t *work)
+{
+    if (!work) return NULL;
+    return EK_CONTAINER_OF(work, ek_os_work_delay_t, work);
+}
+
+/**
  * @brief 查询工作项当前状态位掩码
  * @param w 工作项句柄
  * @return 非负状态位掩码（取值见 enum ek_os_work_state_e 组合，空闲为 0）
