@@ -34,6 +34,13 @@
 - **日志与断言关闭态行为优化**：
   - `EKCFG_LOG_BUF_SIZE` 默认值由 `256` 调整为 `128` 字节；关闭 `EKCFG_LOG=0` 时 `EK_LOG_*` 宏编译为空实现。
   - 关闭 `EKCFG_ASSERT=0` 时 `ek_assert` 直接回退至标准库 `assert`。
+- **自动初始化导出重构为 5 阶段（`BOOT / CORE / BOARD / SERVICE / APP`）**（`include/ek/core/export.h`、`src/mem/heap.c`、`src/vfs/vfs_core.c`、`src/sched/evoke.c`、`src/sched/picothread.c`、`src/mem/static_alloc.c`、`src/core/io.c`）：
+  - 新增 `CORE` 阶段（位于 `BOOT` 之后、`BOARD` 之前），将不依赖外设硬件的纯软件底座（`ek_heap_init`、`ek_vfs_init`、`ek_evoke_init`、`ek_pt_init`）与 `ek_static_alloc_init` 整体迁入 `CORE`，使板级驱动在 `BOARD` 阶段可直接单阶段初始化并安全开启中断/DMA。
+  - 将 `ek_io_init` 保留在 `BOARD` 之后的 `SERVICE` 阶段，并在 `static_alloc.c` 中新增 `SERVICE` 阶段延迟失败告警（`EK_EXPORT_ORDER_SERVICE_STATIC_ALLOC_REPORT`），避免 `CORE` 阶段静态对象初始化失败日志因 IO 未就绪被静默吞掉。
+
+### 破坏性变更
+
+- **导出宏与阶段常量更名**：移除 `EK_EXPORT_COMPONENT` 及 `EK_EXPORT_ORDER_COMPONENT_*`，拆分替换为 `EK_EXPORT_CORE`（`EK_EXPORT_ORDER_CORE_*`）与 `EK_EXPORT_SERVICE`（`EK_EXPORT_ORDER_SERVICE_*`）；`ek_export_phase_e` 枚举由四阶段调整为 `BOOT / CORE / BOARD / SERVICE / APP` 五阶段。
 
 ## [7.1.0] - 2026-11-26
 

@@ -98,7 +98,7 @@ void ek_evoke_init(void)
     s_defer_evt_wakeup = false;
 }
 
-EK_EXPORT_COMPONENT(ek_evoke_init, EK_EXPORT_ORDER_COMPONENT_SCHED);
+EK_EXPORT_CORE(ek_evoke_init, EK_EXPORT_ORDER_CORE_SCHED);
 
 int ek_evoke_task_init_static(ek_evoke_task_t *tsk, ek_evoke_cb_t cb, void *arg)
 {

@@ -28,7 +28,7 @@ extern "C"
  * @brief 初始化 I/O 子系统
  *
  * 开启 VFS 且定义了 EKCFG_IO_CONSOLE_PATH 时，自动将标准输入输出错误流绑定到该设备；
- * 启用 lwprintf 时完成全局输出回调注册。通常由 EK_EXPORT_COMPONENT 自动调用。
+ * 启用 lwprintf 时完成全局输出回调注册。通常由 EK_EXPORT_SERVICE 自动调用。
  */
 void ek_io_init(void);
 

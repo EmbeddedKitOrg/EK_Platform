@@ -39,9 +39,10 @@ typedef void (*_ek_export_init_fn_t)(void);
  */
 typedef enum
 {
-    EK_EXPORT_PHASE_BOOT = 0, /**< CPU、时钟、VTOR、运行时底座 */
-    EK_EXPORT_PHASE_BOARD, /**< BSP：GPIO、UART、Timer、总线 */
-    EK_EXPORT_PHASE_COMPONENT, /**< 库组件：heap、io、vfs、scheduler */
+    EK_EXPORT_PHASE_BOOT = 0, /**< 硬件底层：CPU、时钟、VTOR、中断向量表 */
+    EK_EXPORT_PHASE_CORE, /**< 纯软件底座与静态对象：heap、vfs、sched、static_alloc */
+    EK_EXPORT_PHASE_BOARD, /**< 板级外设：GPIO、UART、Timer、总线 */
+    EK_EXPORT_PHASE_SERVICE, /**< 依赖驱动的系统服务：io、shell、状态上报 */
     EK_EXPORT_PHASE_APP, /**< 应用服务 */
 
     EK_EXPORT_PHASE_MAX /**< 阶段数量哨兵 */
@@ -57,15 +58,17 @@ typedef struct
 
 /* ========== 导出顺序常量 ========== */
 /* 同一阶段内数值越小越先执行（支持 0..99）；相同 phase/order 不保证相对顺序。 */
-#    define EK_EXPORT_ORDER_BOOT_ARCH              (1)
-#    define EK_EXPORT_ORDER_BOOT_ARCH_IRQ          (2)
+#    define EK_EXPORT_ORDER_BOOT_ARCH                   (1)
+#    define EK_EXPORT_ORDER_BOOT_ARCH_IRQ               (2)
 
-#    define EK_EXPORT_ORDER_COMPONENT_HEAP         (1)
-#    define EK_EXPORT_ORDER_COMPONENT_VFS          (5)
-#    define EK_EXPORT_ORDER_COMPONENT_SHELL        (6)
-#    define EK_EXPORT_ORDER_COMPONENT_SCHED        (8)
-#    define EK_EXPORT_ORDER_COMPONENT_STATIC_ALLOC (10)
-#    define EK_EXPORT_ORDER_COMPONENT_IO           (11)
+#    define EK_EXPORT_ORDER_CORE_HEAP                   (1)
+#    define EK_EXPORT_ORDER_CORE_VFS                    (5)
+#    define EK_EXPORT_ORDER_CORE_SCHED                  (8)
+#    define EK_EXPORT_ORDER_CORE_STATIC_ALLOC           (10)
+
+#    define EK_EXPORT_ORDER_SERVICE_IO                  (1)
+#    define EK_EXPORT_ORDER_SERVICE_STATIC_ALLOC_REPORT (2)
+#    define EK_EXPORT_ORDER_SERVICE_SHELL               (6)
 
 /* 生成唯一符号名（内部使用） */
 #    define _EK_EXPORT_JOIN2(a, b) a##b
@@ -86,38 +89,46 @@ typedef struct
             __EK_ALIGNED(sizeof(void *)) = { (fn) }
 
 /**
- * @brief 启动阶段导出
+ * @brief 启动阶段导出（硬件底层：时钟、VTOR、中断向量表）
  * @param fn 要导出的函数指针
  * @param order 阶段内顺序（0..99），数值越小越先执行
  */
 #    define EK_EXPORT_BOOT(fn, order) _EK_EXPORT_LEVEL(fn, "0", order)
 
 /**
- * @brief 板级阶段导出
+ * @brief 核心底座阶段导出（不碰外设硬件的纯软件框架与静态对象）
  * @param fn 要导出的函数指针
  * @param order 阶段内顺序（0..99），数值越小越先执行
  */
-#    define EK_EXPORT_BOARD(fn, order) _EK_EXPORT_LEVEL(fn, "1", order)
+#    define EK_EXPORT_CORE(fn, order) _EK_EXPORT_LEVEL(fn, "1", order)
 
 /**
- * @brief 组件阶段导出
+ * @brief 板级阶段导出（GPIO、UART、Timer、总线等板级外设驱动）
  * @param fn 要导出的函数指针
  * @param order 阶段内顺序（0..99），数值越小越先执行
  */
-#    define EK_EXPORT_COMPONENT(fn, order) _EK_EXPORT_LEVEL(fn, "2", order)
+#    define EK_EXPORT_BOARD(fn, order) _EK_EXPORT_LEVEL(fn, "2", order)
+
+/**
+ * @brief 服务阶段导出（依赖板级外设驱动的系统服务，如 IO、Shell）
+ * @param fn 要导出的函数指针
+ * @param order 阶段内顺序（0..99），数值越小越先执行
+ */
+#    define EK_EXPORT_SERVICE(fn, order) _EK_EXPORT_LEVEL(fn, "3", order)
 
 /**
  * @brief 应用阶段导出
  * @param fn 要导出的函数指针
  * @param order 阶段内顺序（0..99），数值越小越先执行
  */
-#    define EK_EXPORT_APP(fn, order) _EK_EXPORT_LEVEL(fn, "3", order)
+#    define EK_EXPORT_APP(fn, order) _EK_EXPORT_LEVEL(fn, "4", order)
 
 #else
 
 #    define EK_EXPORT_BOOT(fn, order)
+#    define EK_EXPORT_CORE(fn, order)
 #    define EK_EXPORT_BOARD(fn, order)
-#    define EK_EXPORT_COMPONENT(fn, order)
+#    define EK_EXPORT_SERVICE(fn, order)
 #    define EK_EXPORT_APP(fn, order)
 
 #endif /* EKCFG_EXPORT */
