@@ -157,5 +157,5 @@ void ek_io_init(void)
 }
 
 #if EKCFG_EXPORT == 1
-EK_EXPORT_COMPONENT(ek_io_init, EK_EXPORT_ORDER_COMPONENT_IO);
+EK_EXPORT_SERVICE(ek_io_init, EK_EXPORT_ORDER_SERVICE_IO);
 #endif
