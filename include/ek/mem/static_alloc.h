@@ -65,6 +65,8 @@ typedef struct
 #    define EK_STATIC_ALLOC_ORDER_EVOKE      (20)
 #    define EK_STATIC_ALLOC_ORDER_PT         (20)
 #    define EK_STATIC_ALLOC_ORDER_VFS_PATH   (30)
+#    define EK_STATIC_ALLOC_ORDER_DEV_BUS    (32)
+#    define EK_STATIC_ALLOC_ORDER_DEV        (35)
 #    define EK_STATIC_ALLOC_ORDER_ARCH_IRQ   (40)
 #    define EK_STATIC_ALLOC_ORDER_OS_THREAD  (50)
 #    define EK_STATIC_ALLOC_ORDER_OS_SEM     (51)
