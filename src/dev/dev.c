@@ -5,13 +5,33 @@
  */
 
 #include "ek/dev/dev.h"
-#include "ek/core/io.h"
 
-#if EKCFG_VFS == 1
-#    include "ek/vfs/vfs_core.h"
+#if EKCFG_DEV == 1
 
-#    define DEV_VFS_PREFIX   "/dev/"
-#    define DEV_VFS_PATH_MAX (sizeof(DEV_VFS_PREFIX) + EKCFG_VFS_NAME_LEN)
+#    include "ek/core/io.h"
+
+#    if EKCFG_VFS == 1
+#        include "ek/vfs/vfs_core.h"
+
+static_assert(alignof(ek_dev_t) >= 2U, "ek_dev_t alignment must be >= 2 for tagged file_priv");
+
+#        define DEV_VFS_PREFIX   "/dev/"
+#        define DEV_VFS_PATH_MAX (sizeof(DEV_VFS_PREFIX) + EKCFG_VFS_NAME_LEN)
+
+static inline void *_dev_pack_priv(ek_dev_t *dev, int flags)
+{
+    return (void *)((uintptr_t)dev | ((flags & O_NONBLOCK) ? (uintptr_t)1U : (uintptr_t)0U));
+}
+
+static inline ek_dev_t *_dev_unpack_ptr(void *file_priv)
+{
+    return (ek_dev_t *)((uintptr_t)file_priv & ~(uintptr_t)1U);
+}
+
+static inline int _dev_unpack_flags(void *file_priv)
+{
+    return (((uintptr_t)file_priv) & (uintptr_t)1U) ? O_NONBLOCK : 0;
+}
 
 static int _dev_format_vfs_path(char *buf, size_t size, const char *name)
 {
@@ -29,38 +49,38 @@ static int _dev_vfs_open(void *node_priv, int flags, void **file_priv)
     int err = ek_dev_open(dev, flags);
     if (err < 0) return err;
 
-    *file_priv = dev;
+    *file_priv = _dev_pack_priv(dev, flags);
     return 0;
 }
 
 static ssize_t _dev_vfs_read(void *file_priv, void *buf, size_t count, ek_off_t *offset)
 {
-    return ek_dev_read((ek_dev_t *)file_priv, buf, count, offset);
+    return ek_dev_read(_dev_unpack_ptr(file_priv), buf, count, offset, _dev_unpack_flags(file_priv));
 }
 
 static ssize_t _dev_vfs_write(void *file_priv, const void *buf, size_t count, ek_off_t *offset)
 {
-    return ek_dev_write((ek_dev_t *)file_priv, buf, count, offset);
+    return ek_dev_write(_dev_unpack_ptr(file_priv), buf, count, offset, _dev_unpack_flags(file_priv));
 }
 
 static ek_off_t _dev_vfs_lseek(void *file_priv, ek_off_t offset, int whence, ek_off_t *current)
 {
-    return ek_dev_lseek((ek_dev_t *)file_priv, offset, whence, current);
+    return ek_dev_lseek(_dev_unpack_ptr(file_priv), offset, whence, current);
 }
 
 static int _dev_vfs_ioctl(void *file_priv, uint32_t request, void *arg)
 {
-    return ek_dev_ioctl((ek_dev_t *)file_priv, request, arg);
+    return ek_dev_ioctl(_dev_unpack_ptr(file_priv), request, arg);
 }
 
 static int _dev_vfs_poll(void *file_priv, uint32_t events)
 {
-    return ek_dev_poll((ek_dev_t *)file_priv, events);
+    return ek_dev_poll(_dev_unpack_ptr(file_priv), events);
 }
 
 static int _dev_vfs_close(void *file_priv)
 {
-    return ek_dev_close((ek_dev_t *)file_priv);
+    return ek_dev_close(_dev_unpack_ptr(file_priv));
 }
 
 static const ek_vfs_ops_t s_dev_vfs_ops = {
@@ -73,7 +93,7 @@ static const ek_vfs_ops_t s_dev_vfs_ops = {
     .close = _dev_vfs_close,
     .destroy = NULL, // 由 ek_dev_unregister() 统一调用一次 ops->destroy，避免重复销毁
 };
-#endif
+#    endif
 
 static ek_list_node_t s_dev_list = EK_LIST_HEAD_INIT(s_dev_list);
 
@@ -109,11 +129,9 @@ int ek_dev_register(ek_dev_t *dev, const char *name, const ek_dev_ops_t *ops, vo
     dev->ops = ops;
     dev->priv = priv;
     dev->flags = dev_flags;
-#if EKCFG_VFS != 1
     dev->ref_count = 0U;
-#endif
 
-#if EKCFG_VFS == 1
+#    if EKCFG_VFS == 1
     if (!(dev_flags & EK_DEV_FLAG_NO_VFS))
     {
         char path[DEV_VFS_PATH_MAX];
@@ -133,7 +151,7 @@ int ek_dev_register(ek_dev_t *dev, const char *name, const ek_dev_ops_t *ops, vo
 
         dev->flags |= EK_DEV_FLAG_VFS_MOUNTED;
     }
-#endif
+#    endif
 
     ek_list_insert_tail(&s_dev_list, &dev->node);
     return 0;
@@ -142,9 +160,7 @@ int ek_dev_register(ek_dev_t *dev, const char *name, const ek_dev_ops_t *ops, vo
 int ek_dev_unregister(ek_dev_t *dev)
 {
     if (!_dev_is_ready(dev)) return -EINVAL;
-#if EKCFG_VFS != 1
     if (dev->ref_count > 0U) return -EBUSY;
-#endif
 
     ek_list_node_t *n = NULL;
     bool found = false;
@@ -159,8 +175,13 @@ int ek_dev_unregister(ek_dev_t *dev)
 
     if (!found) return -EINVAL;
 
-#if EKCFG_VFS == 1
-    // 先卸载 VFS 节点，确保仍被打开时在 destroy 之前由 VFS 拦住并返回 -EBUSY
+    if (dev->ops->destroy)
+    {
+        int err = dev->ops->destroy(dev);
+        if (err < 0) return err;
+    }
+
+#    if EKCFG_VFS == 1
     if (dev->flags & EK_DEV_FLAG_VFS_MOUNTED)
     {
         char path[DEV_VFS_PATH_MAX];
@@ -172,13 +193,7 @@ int ek_dev_unregister(ek_dev_t *dev)
 
         dev->flags &= (uint16_t)(~EK_DEV_FLAG_VFS_MOUNTED);
     }
-#endif
-
-    if (dev->ops->destroy)
-    {
-        int err = dev->ops->destroy(dev);
-        if (err < 0) return err;
-    }
+#    endif
 
     ek_list_remove(&dev->node);
     memset(dev, 0, sizeof(*dev));
@@ -218,9 +233,7 @@ int ek_dev_foreach(int (*cb)(ek_dev_t *dev, void *user), void *user)
 int ek_dev_open(ek_dev_t *dev, int flags)
 {
     if (!_dev_is_ready(dev)) return -EINVAL;
-#if EKCFG_VFS != 1
     if (dev->ref_count == UINT16_MAX) return -EOVERFLOW;
-#endif
 
     if (dev->ops->open)
     {
@@ -228,30 +241,28 @@ int ek_dev_open(ek_dev_t *dev, int flags)
         if (err < 0) return err;
     }
 
-#if EKCFG_VFS != 1
     dev->ref_count++;
-#endif
     return 0;
 }
 
-ssize_t ek_dev_read(ek_dev_t *dev, void *buf, size_t count, ek_off_t *offset)
+ssize_t ek_dev_read(ek_dev_t *dev, void *buf, size_t count, ek_off_t *offset, int flags)
 {
     if (!_dev_is_ready(dev)) return -EINVAL;
     if (!dev->ops->read) return -ENOTSUP;
     if (count == 0U) return 0;
     if (!buf) return -EINVAL;
 
-    return dev->ops->read(dev, buf, count, offset);
+    return dev->ops->read(dev, buf, count, offset, flags);
 }
 
-ssize_t ek_dev_write(ek_dev_t *dev, const void *buf, size_t count, ek_off_t *offset)
+ssize_t ek_dev_write(ek_dev_t *dev, const void *buf, size_t count, ek_off_t *offset, int flags)
 {
     if (!_dev_is_ready(dev)) return -EINVAL;
     if (!dev->ops->write) return -ENOTSUP;
     if (count == 0U) return 0;
     if (!buf) return -EINVAL;
 
-    return dev->ops->write(dev, buf, count, offset);
+    return dev->ops->write(dev, buf, count, offset, flags);
 }
 
 ek_off_t ek_dev_lseek(ek_dev_t *dev, ek_off_t offset, int whence, ek_off_t *current)
@@ -285,9 +296,9 @@ int ek_dev_close(ek_dev_t *dev)
 
     int err = 0;
     if (dev->ops->close) err = dev->ops->close(dev);
-#if EKCFG_VFS != 1
     if (dev->ref_count > 0U) dev->ref_count--;
-#endif
 
     return err;
 }
+
+#endif /* EKCFG_DEV == 1 */

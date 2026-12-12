@@ -6,6 +6,8 @@
 
 #include "ek/dev/spi_bus.h"
 
+#if EKCFG_DEV == 1
+
 static ek_list_node_t s_spi_bus_list = EK_LIST_HEAD_INIT(s_spi_bus_list);
 
 static bool _spi_name_valid(const char *name)
@@ -52,14 +54,14 @@ int ek_spi_bus_register(ek_spi_bus_t *bus, const char *name, const ek_spi_bus_op
     bus->owner = NULL;
     bus->flags = EK_SPI_BUS_FLAG_REGISTERED;
 
-#if EKCFG_RTOS == 1
+#    if EKCFG_RTOS == 1
     bus->lock = ek_os_mutex_create_static(bus->lock_buf, sizeof(bus->lock_buf));
     if (!bus->lock)
     {
         memset(bus, 0, sizeof(*bus));
         return -ENOMEM;
     }
-#endif
+#    endif
 
     ek_list_insert_tail(&s_spi_bus_list, &bus->node);
     return 0;
@@ -82,9 +84,9 @@ int ek_spi_bus_unregister(ek_spi_bus_t *bus)
 
     if (!found) return -EINVAL;
 
-#if EKCFG_RTOS == 1
+#    if EKCFG_RTOS == 1
     if (bus->lock) ek_os_mutex_destroy(bus->lock);
-#endif
+#    endif
 
     ek_list_remove(&bus->node);
     memset(bus, 0, sizeof(*bus));
@@ -109,25 +111,25 @@ int ek_spi_bus_lock(ek_spi_bus_t *bus, int64_t timeout)
 {
     if (!_spi_bus_is_ready(bus)) return -EINVAL;
 
-#if EKCFG_RTOS == 1
+#    if EKCFG_RTOS == 1
     if (!ek_os_kernel_is_running()) return 0;
     return ek_os_mutex_lock(bus->lock, (timeout < 0) ? EK_OS_FOREVER : timeout);
-#else
+#    else
     __EK_UNUSED(timeout);
     return 0;
-#endif
+#    endif
 }
 
 int ek_spi_bus_unlock(ek_spi_bus_t *bus)
 {
     if (!_spi_bus_is_ready(bus)) return -EINVAL;
 
-#if EKCFG_RTOS == 1
+#    if EKCFG_RTOS == 1
     if (!ek_os_kernel_is_running()) return 0;
     return ek_os_mutex_unlock(bus->lock);
-#else
+#    else
     return 0;
-#endif
+#    endif
 }
 
 int ek_spi_bus_reset(ek_spi_bus_t *bus)
@@ -199,3 +201,5 @@ int ek_spi_transfer(ek_spi_dev_t *dev, const ek_spi_msg_t *msgs, size_t num)
     ek_spi_bus_unlock(bus);
     return err;
 }
+
+#endif /* EKCFG_DEV == 1 */

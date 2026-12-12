@@ -8,34 +8,37 @@
 #define EK_I2C_BUS_H
 
 #include "ek/conf_internal.h"
-#include "ek/core/def.h"
-#include "ek/container/list.h"
 
-#if EKCFG_RTOS == 1
-#    include "ek/os/kernel.h"
-#    include "ek/os/mutex.h"
-#endif
+#if EKCFG_DEV == 1
 
-#ifdef __cplusplus
+#    include "ek/core/def.h"
+#    include "ek/container/list.h"
+
+#    if EKCFG_RTOS == 1
+#        include "ek/os/kernel.h"
+#        include "ek/os/mutex.h"
+#    endif
+
+#    ifdef __cplusplus
 extern "C"
 {
-#endif
+#    endif
 
 /**
  * @brief I2C 消息传输标志
  */
-#define EK_I2C_WR          (0U) /**< 写方向（主机 -> 从机，默认） */
-#define EK_I2C_RD          (1U << 0) /**< 读方向（从机 -> 主机） */
-#define EK_I2C_ADDR_10BIT  (1U << 1) /**< 使用 10-bit 从机地址（默认 7-bit） */
-#define EK_I2C_NO_START    (1U << 2) /**< 续接上一段同方向数据，不发送 Repeated START 与地址字节 */
-#define EK_I2C_IGNORE_NACK (1U << 3) /**< 忽略从机 NACK（若硬件/软件实现支持） */
-#define EK_I2C_NO_STOP     (1U << 4) /**< 本段结束后不发 STOP 条件 */
+#    define EK_I2C_WR          (0U) /**< 写方向（主机 -> 从机，默认） */
+#    define EK_I2C_RD          (1U << 0) /**< 读方向（从机 -> 主机） */
+#    define EK_I2C_ADDR_10BIT  (1U << 1) /**< 使用 10-bit 从机地址（默认 7-bit） */
+#    define EK_I2C_NO_START    (1U << 2) /**< 续接上一段同方向数据，不发送 Repeated START 与地址字节 */
+#    define EK_I2C_IGNORE_NACK (1U << 3) /**< 忽略从机 NACK（若硬件/软件实现支持） */
+#    define EK_I2C_NO_STOP     (1U << 4) /**< 本段结束后不发 STOP 条件 */
 
 /**
  * @brief I2C 总线内部状态标志
  */
-#define EK_I2C_BUS_FLAG_NONE       (0U)
-#define EK_I2C_BUS_FLAG_REGISTERED (1U << 0) /**< 内部标志：已挂入全局 I2C 总线链表 */
+#    define EK_I2C_BUS_FLAG_NONE       (0U)
+#    define EK_I2C_BUS_FLAG_REGISTERED (1U << 0) /**< 内部标志：已挂入全局 I2C 总线链表 */
 
 typedef struct ek_i2c_msg ek_i2c_msg_t;
 typedef struct ek_i2c_bus_ops ek_i2c_bus_ops_t;
@@ -101,10 +104,10 @@ struct ek_i2c_bus
     const ek_i2c_bus_ops_t *ops; /**< 硬件操作表，不可为 NULL */
     void *priv; /**< BSP 私有上下文（如外设基址、GPIO 信息、超时配置） */
     uint16_t flags; /**< 内部状态标志，见 EK_I2C_BUS_FLAG_* */
-#if EKCFG_RTOS == 1
+#    if EKCFG_RTOS == 1
     ek_os_mutex_t *lock; /**< 总线互斥锁句柄（支持同线程重入与优先级继承） */
     EK_OS_MUTEX_STATIC_BUF(lock_buf); /**< 静态互斥锁控制块存储区 */
-#endif
+#    endif
 };
 
 /**
@@ -311,12 +314,12 @@ __EK_STATIC_INLINE int ek_i2c_write_reg(ek_i2c_dev_t *dev, uint8_t reg, const vo
     return ek_i2c_bus_transfer(dev->bus, msgs, 2U);
 }
 
-#ifdef __cplusplus
+#    ifdef __cplusplus
 }
-#endif
+#    endif
 
-#if EKCFG_STATIC_ALLOC == 1
-#    include "ek/mem/static_alloc.h"
+#    if EKCFG_STATIC_ALLOC == 1
+#        include "ek/mem/static_alloc.h"
 
 /**
  * @brief 静态声明一条 I2C 总线并自动注册
@@ -326,14 +329,16 @@ __EK_STATIC_INLINE int ek_i2c_write_reg(ek_i2c_dev_t *dev, uint8_t reg, const vo
  * @param priv   BSP 私有上下文
  * @note 初始化顺序 EK_STATIC_ALLOC_ORDER_DEV_BUS 早于 EK_STATIC_ALLOC_ORDER_DEV。
  */
-#    define EK_DEFINE_I2C_BUS(handle, name, ops, priv)                    \
-        static ek_i2c_bus_t handle;                                       \
-        static int _static_alloc_init_##handle(void)                      \
-        {                                                                 \
-            return ek_i2c_bus_register(&(handle), (name), (ops), (priv)); \
-        }                                                                 \
-        EK_STATIC_ALLOC_REGISTER(handle, EK_STATIC_ALLOC_ORDER_DEV_BUS, _static_alloc_init_##handle)
+#        define EK_DEFINE_DEV_I2C_BUS(handle, name, ops, priv)                \
+            static ek_i2c_bus_t handle;                                       \
+            static int _static_alloc_init_##handle(void)                      \
+            {                                                                 \
+                return ek_i2c_bus_register(&(handle), (name), (ops), (priv)); \
+            }                                                                 \
+            EK_STATIC_ALLOC_REGISTER(handle, EK_STATIC_ALLOC_ORDER_DEV_BUS, _static_alloc_init_##handle)
 
-#endif /* EKCFG_STATIC_ALLOC == 1 */
+#    endif /* EKCFG_STATIC_ALLOC == 1 */
+
+#endif /* EKCFG_DEV == 1 */
 
 #endif // EK_I2C_BUS_H

@@ -291,6 +291,22 @@
 #endif
 
 /* ========================================================================
+ * 设备与总线框架 (dev)
+ * ======================================================================== */
+
+#ifndef EKCFG_DEV
+#    define EKCFG_DEV (0) /**< 设备与总线框架 (ek/dev) */
+#endif
+#if EKCFG_DEV == 1
+#    ifndef EKCFG_DEV_SERIAL_SPSC_RINGBUF
+#        define EKCFG_DEV_SERIAL_SPSC_RINGBUF (0) /**< 串口设备内置无锁 SPSC 环形缓冲区收发 (1=内置, 0=用户自实现) */
+#    endif
+#    if (EKCFG_DEV_SERIAL_SPSC_RINGBUF != 0) && (EKCFG_DEV_SERIAL_SPSC_RINGBUF != 1)
+#        error "EKCFG_DEV_SERIAL_SPSC_RINGBUF must be 0 or 1"
+#    endif
+#endif
+
+/* ========================================================================
  * VFS 虚拟文件系统
  * ======================================================================== */
 
@@ -470,6 +486,15 @@
 #    endif
 #    if defined(EKCFG_PICOTHREAD_MSG) && (EKCFG_PICOTHREAD_MSG)
 #        error "EKCFG_PICOTHREAD_MSG requires EKCFG_PICOTHREAD=1"
+#    endif
+#endif
+
+#if !DEPEND_ON(EKCFG_DEV, EKCFG_LIST)
+#    error "EKCFG_DEV requires EKCFG_LIST=1"
+#endif
+#if EKCFG_DEV == 1
+#    if !DEPEND_ON(EKCFG_DEV_SERIAL_SPSC_RINGBUF, EKCFG_RINGBUF_SPSC)
+#        error "EKCFG_DEV_SERIAL_SPSC_RINGBUF requires EKCFG_RINGBUF_SPSC=1"
 #    endif
 #endif
 

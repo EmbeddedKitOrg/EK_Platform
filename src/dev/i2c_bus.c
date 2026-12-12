@@ -6,6 +6,8 @@
 
 #include "ek/dev/i2c_bus.h"
 
+#if EKCFG_DEV == 1
+
 static ek_list_node_t s_i2c_bus_list = EK_LIST_HEAD_INIT(s_i2c_bus_list);
 
 static bool _i2c_name_valid(const char *name)
@@ -44,14 +46,14 @@ int ek_i2c_bus_register(ek_i2c_bus_t *bus, const char *name, const ek_i2c_bus_op
     bus->priv = priv;
     bus->flags = EK_I2C_BUS_FLAG_REGISTERED;
 
-#if EKCFG_RTOS == 1
+#    if EKCFG_RTOS == 1
     bus->lock = ek_os_mutex_create_static(bus->lock_buf, sizeof(bus->lock_buf));
     if (!bus->lock)
     {
         memset(bus, 0, sizeof(*bus));
         return -ENOMEM;
     }
-#endif
+#    endif
 
     ek_list_insert_tail(&s_i2c_bus_list, &bus->node);
     return 0;
@@ -74,9 +76,9 @@ int ek_i2c_bus_unregister(ek_i2c_bus_t *bus)
 
     if (!found) return -EINVAL;
 
-#if EKCFG_RTOS == 1
+#    if EKCFG_RTOS == 1
     if (bus->lock) ek_os_mutex_destroy(bus->lock);
-#endif
+#    endif
 
     ek_list_remove(&bus->node);
     memset(bus, 0, sizeof(*bus));
@@ -101,25 +103,25 @@ int ek_i2c_bus_lock(ek_i2c_bus_t *bus, int64_t timeout)
 {
     if (!_i2c_bus_is_ready(bus)) return -EINVAL;
 
-#if EKCFG_RTOS == 1
+#    if EKCFG_RTOS == 1
     if (!ek_os_kernel_is_running()) return 0;
     return ek_os_mutex_lock(bus->lock, (timeout < 0) ? EK_OS_FOREVER : timeout);
-#else
+#    else
     __EK_UNUSED(timeout);
     return 0;
-#endif
+#    endif
 }
 
 int ek_i2c_bus_unlock(ek_i2c_bus_t *bus)
 {
     if (!_i2c_bus_is_ready(bus)) return -EINVAL;
 
-#if EKCFG_RTOS == 1
+#    if EKCFG_RTOS == 1
     if (!ek_os_kernel_is_running()) return 0;
     return ek_os_mutex_unlock(bus->lock);
-#else
+#    else
     return 0;
-#endif
+#    endif
 }
 
 int ek_i2c_bus_transfer(ek_i2c_bus_t *bus, const ek_i2c_msg_t *msgs, size_t num)
@@ -190,3 +192,5 @@ int ek_i2c_dev_init(ek_i2c_dev_t *dev, ek_i2c_bus_t *bus, uint16_t addr, uint16_
 
     return 0;
 }
+
+#endif /* EKCFG_DEV == 1 */

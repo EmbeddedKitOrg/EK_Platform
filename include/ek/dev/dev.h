@@ -8,44 +8,47 @@
 #define EK_DEV_H
 
 #include "ek/conf_internal.h"
-#include "ek/core/def.h"
-#include "ek/container/list.h"
 
-#if defined(__has_include)
-#    if __has_include(<fcntl.h>)
-#        include <fcntl.h>
+#if EKCFG_DEV == 1
+
+#    include "ek/core/def.h"
+#    include "ek/container/list.h"
+
+#    if defined(__has_include)
+#        if __has_include(<fcntl.h>)
+#            include <fcntl.h>
+#        endif
 #    endif
-#endif
 
 /* 没有 <fcntl.h> 或未启用 VFS 的裸机环境使用的最小打开标志兜底（数值与 vfs_type.h 保持一致）。 */
-#ifndef O_RDONLY
-#    define O_RDONLY 0x0000 /**< 只读打开 */
-#endif
-#ifndef O_WRONLY
-#    define O_WRONLY 0x0001 /**< 只写打开 */
-#endif
-#ifndef O_RDWR
-#    define O_RDWR 0x0002 /**< 读写打开 */
-#endif
-#ifndef O_ACCMODE
-#    define O_ACCMODE 0x0003 /**< 访问模式掩码：flags & O_ACCMODE */
-#endif
-#ifndef O_NONBLOCK
-#    define O_NONBLOCK 0x0004 /**< 非阻塞模式 */
-#endif
+#    ifndef O_RDONLY
+#        define O_RDONLY 0x0000 /**< 只读打开 */
+#    endif
+#    ifndef O_WRONLY
+#        define O_WRONLY 0x0001 /**< 只写打开 */
+#    endif
+#    ifndef O_RDWR
+#        define O_RDWR 0x0002 /**< 读写打开 */
+#    endif
+#    ifndef O_ACCMODE
+#        define O_ACCMODE 0x0003 /**< 访问模式掩码：flags & O_ACCMODE */
+#    endif
+#    ifndef O_NONBLOCK
+#        define O_NONBLOCK 0x0004 /**< 非阻塞模式 */
+#    endif
 
-#ifdef __cplusplus
+#    ifdef __cplusplus
 extern "C"
 {
-#endif
+#    endif
 
 /**
  * @brief 设备属性与运行状态标志
  */
-#define EK_DEV_FLAG_NONE        (0U) /**< 默认：允许在启用 EKCFG_VFS 时自动挂载到 /dev/<name> */
-#define EK_DEV_FLAG_NO_VFS      (1U << 0) /**< 不自动挂载到 VFS，仅保留在 dev 子系统内按名查找 */
-#define EK_DEV_FLAG_REGISTERED  (1U << 1) /**< 内部标志：已挂入全局设备链表 */
-#define EK_DEV_FLAG_VFS_MOUNTED (1U << 2) /**< 内部标志：已挂载到 VFS，注销时同步卸载 */
+#    define EK_DEV_FLAG_NONE        (0U) /**< 默认：允许在启用 EKCFG_VFS 时自动挂载到 /dev/<name> */
+#    define EK_DEV_FLAG_NO_VFS      (1U << 0) /**< 不自动挂载到 VFS，仅保留在 dev 子系统内按名查找 */
+#    define EK_DEV_FLAG_REGISTERED  (1U << 1) /**< 内部标志：已挂入全局设备链表 */
+#    define EK_DEV_FLAG_VFS_MOUNTED (1U << 2) /**< 内部标志：已挂载到 VFS，注销时同步卸载 */
 
 typedef struct ek_dev_ops ek_dev_ops_t;
 typedef struct ek_dev ek_dev_t;
@@ -71,9 +74,10 @@ struct ek_dev_ops
      * @param buf    接收缓冲区
      * @param count  期望读取的字节数
      * @param offset 输入输出：当前读写位置（流式设备可忽略或允许为 NULL；随机访问设备成功后推进）
+     * @param flags  本次操作标志（如 O_NONBLOCK）
      * @return 实际读取字节数；0 表示 EOF；负数 errno 失败
      */
-    ssize_t (*read)(ek_dev_t *dev, void *buf, size_t count, ek_off_t *offset);
+    ssize_t (*read)(ek_dev_t *dev, void *buf, size_t count, ek_off_t *offset, int flags);
 
     /**
      * @brief 向设备写入数据
@@ -81,9 +85,10 @@ struct ek_dev_ops
      * @param buf    待写入缓冲区
      * @param count  期望写入的字节数
      * @param offset 输入输出：当前读写位置（流式设备可忽略或允许为 NULL；随机访问设备成功后推进）
+     * @param flags  本次操作标志（如 O_NONBLOCK）
      * @return 实际写入字节数；负数 errno 失败
      */
-    ssize_t (*write)(ek_dev_t *dev, const void *buf, size_t count, ek_off_t *offset);
+    ssize_t (*write)(ek_dev_t *dev, const void *buf, size_t count, ek_off_t *offset, int flags);
 
     /**
      * @brief 调整读写位置
@@ -140,9 +145,7 @@ struct ek_dev
     const ek_dev_ops_t *ops; /**< 设备操作表，注册时不可为 NULL */
     void *priv; /**< 驱动私有上下文（也可用 EK_CONTAINER_OF 从 dev 反推外层驱动结构） */
     uint16_t flags; /**< 属性与内部状态标志，见 EK_DEV_FLAG_* */
-#if EKCFG_VFS != 1
-    uint16_t ref_count; /**< 当前打开引用计数（仅未启用 VFS 时启用）；非 0 时注销返回 -EBUSY */
-#endif
+    uint16_t ref_count; /**< 当前打开引用计数；非 0 时注销返回 -EBUSY */
 };
 
 /**
@@ -166,8 +169,8 @@ int ek_dev_register(ek_dev_t *dev, const char *name, const ek_dev_ops_t *ops, vo
  * @param dev 设备对象指针
  * @return 0 成功；负数 errno 失败
  * @retval -EINVAL 参数非法或设备未注册
- * @retval -EBUSY  设备仍处于打开状态（启用 VFS 时由 VFS 引用计数拦截；未启用 VFS 时由 dev->ref_count 拦截）
- * @note 若注册时已挂载到 VFS，会先卸载 "/dev/<name>"（确认无打开实例），再调用一次 ops->destroy(dev)。
+ * @retval -EBUSY  设备仍处于打开状态（ref_count > 0）
+ * @note 先调用 ops->destroy(dev)，成功后卸载 VFS 节点（若已挂载）并移出设备链表。
  */
 int ek_dev_unregister(ek_dev_t *dev);
 
@@ -202,11 +205,12 @@ int ek_dev_open(ek_dev_t *dev, int flags);
  * @param buf    接收缓冲区
  * @param count  期望读取的字节数
  * @param offset 当前读写偏移（可为 NULL；由驱动按实际读取字节数推进）
+ * @param flags  本次读取标志（如 O_NONBLOCK）
  * @return 实际读取字节数；0 表示 EOF；负数 errno 失败
  * @retval -EINVAL  参数非法或设备未注册
  * @retval -ENOTSUP 设备未实现 read 回调
  */
-ssize_t ek_dev_read(ek_dev_t *dev, void *buf, size_t count, ek_off_t *offset);
+ssize_t ek_dev_read(ek_dev_t *dev, void *buf, size_t count, ek_off_t *offset, int flags);
 
 /**
  * @brief 向设备写入数据
@@ -214,11 +218,12 @@ ssize_t ek_dev_read(ek_dev_t *dev, void *buf, size_t count, ek_off_t *offset);
  * @param buf    待写入缓冲区
  * @param count  期望写入的字节数
  * @param offset 当前读写偏移（可为 NULL；由驱动按实际写入字节数推进）
+ * @param flags  本次写入标志（如 O_NONBLOCK）
  * @return 实际写入字节数；负数 errno 失败
  * @retval -EINVAL  参数非法或设备未注册
  * @retval -ENOTSUP 设备未实现 write 回调
  */
-ssize_t ek_dev_write(ek_dev_t *dev, const void *buf, size_t count, ek_off_t *offset);
+ssize_t ek_dev_write(ek_dev_t *dev, const void *buf, size_t count, ek_off_t *offset, int flags);
 
 /**
  * @brief 调整设备读写位置
@@ -261,18 +266,18 @@ int ek_dev_poll(ek_dev_t *dev, uint32_t events);
  */
 int ek_dev_close(ek_dev_t *dev);
 
-#ifdef __cplusplus
+#    ifdef __cplusplus
 }
-#endif
-
-#if EKCFG_STATIC_ALLOC == 1
-#    include "ek/mem/static_alloc.h"
-
-#    if defined(__COUNTER__)
-#        define _EK_DEV_UNIQUE_ID __COUNTER__
-#    else
-#        define _EK_DEV_UNIQUE_ID __LINE__
 #    endif
+
+#    if EKCFG_STATIC_ALLOC == 1
+#        include "ek/mem/static_alloc.h"
+
+#        if defined(__COUNTER__)
+#            define _EK_DEV_UNIQUE_ID __COUNTER__
+#        else
+#            define _EK_DEV_UNIQUE_ID __LINE__
+#        endif
 
 /**
  * @brief 静态声明一个独立设备对象并自动注册
@@ -286,13 +291,13 @@ int ek_dev_close(ek_dev_t *dev);
  * @note 必须在 .c 文件作用域使用；注册在 EK_STATIC_ALLOC_ORDER_DEV 阶段自动执行，
  *       此时 VFS 根节点已就绪。
  */
-#    define EK_DEFINE_DEV(handle, name, ops, priv, flags)                      \
-        static ek_dev_t handle;                                                \
-        static int _static_alloc_init_##handle(void)                           \
-        {                                                                      \
-            return ek_dev_register(&(handle), (name), (ops), (priv), (flags)); \
-        }                                                                      \
-        EK_STATIC_ALLOC_REGISTER(handle, EK_STATIC_ALLOC_ORDER_DEV, _static_alloc_init_##handle)
+#        define EK_DEFINE_DEV(handle, name, ops, priv, flags)                      \
+            static ek_dev_t handle;                                                \
+            static int _static_alloc_init_##handle(void)                           \
+            {                                                                      \
+                return ek_dev_register(&(handle), (name), (ops), (priv), (flags)); \
+            }                                                                      \
+            EK_STATIC_ALLOC_REGISTER(handle, EK_STATIC_ALLOC_ORDER_DEV, _static_alloc_init_##handle)
 
 /**
  * @brief 自动注册一个已嵌入驱动结构体的设备对象
@@ -306,17 +311,19 @@ int ek_dev_close(ek_dev_t *dev);
  * @note 必须在 .c 文件作用域使用；内部用 __COUNTER__ 生成唯一符号，
  *       没有 __COUNTER__ 时退回 __LINE__，此时同一行只能出现一次。
  */
-#    define EK_DEFINE_DEV_BIND(dev_ptr, name, ops, priv, flags) \
-        _EK_DEFINE_DEV_BIND_IMPL(_EK_DEV_UNIQUE_ID, dev_ptr, name, ops, priv, flags)
-#    define _EK_DEFINE_DEV_BIND_IMPL(id, dev_ptr, name, ops, priv, flags) \
-        _EK_DEFINE_DEV_BIND_IMPL2(id, dev_ptr, name, ops, priv, flags)
-#    define _EK_DEFINE_DEV_BIND_IMPL2(id, dev_ptr, name, ops, priv, flags)     \
-        static int _static_alloc_init_dev_bind_##id(void)                      \
-        {                                                                      \
-            return ek_dev_register((dev_ptr), (name), (ops), (priv), (flags)); \
-        }                                                                      \
-        EK_STATIC_ALLOC_REGISTER(dev_bind_##id, EK_STATIC_ALLOC_ORDER_DEV, _static_alloc_init_dev_bind_##id)
+#        define EK_DEFINE_DEV_BIND(dev_ptr, name, ops, priv, flags) \
+            _EK_DEFINE_DEV_BIND_IMPL(_EK_DEV_UNIQUE_ID, dev_ptr, name, ops, priv, flags)
+#        define _EK_DEFINE_DEV_BIND_IMPL(id, dev_ptr, name, ops, priv, flags) \
+            _EK_DEFINE_DEV_BIND_IMPL2(id, dev_ptr, name, ops, priv, flags)
+#        define _EK_DEFINE_DEV_BIND_IMPL2(id, dev_ptr, name, ops, priv, flags)     \
+            static int _static_alloc_init_dev_bind_##id(void)                      \
+            {                                                                      \
+                return ek_dev_register((dev_ptr), (name), (ops), (priv), (flags)); \
+            }                                                                      \
+            EK_STATIC_ALLOC_REGISTER(dev_bind_##id, EK_STATIC_ALLOC_ORDER_DEV, _static_alloc_init_dev_bind_##id)
 
-#endif /* EKCFG_STATIC_ALLOC == 1 */
+#    endif /* EKCFG_STATIC_ALLOC == 1 */
+
+#endif /* EKCFG_DEV == 1 */
 
 #endif // EK_DEV_H

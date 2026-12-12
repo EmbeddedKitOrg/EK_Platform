@@ -8,36 +8,39 @@
 #define EK_SPI_BUS_H
 
 #include "ek/conf_internal.h"
-#include "ek/core/def.h"
-#include "ek/container/list.h"
 
-#if EKCFG_RTOS == 1
-#    include "ek/os/kernel.h"
-#    include "ek/os/mutex.h"
-#endif
+#if EKCFG_DEV == 1
 
-#ifdef __cplusplus
+#    include "ek/core/def.h"
+#    include "ek/container/list.h"
+
+#    if EKCFG_RTOS == 1
+#        include "ek/os/kernel.h"
+#        include "ek/os/mutex.h"
+#    endif
+
+#    ifdef __cplusplus
 extern "C"
 {
-#endif
+#    endif
 
 /**
  * @brief SPI 传输模式与位序标志
  */
-#define EK_SPI_CPHA      (1U << 0) /**< 时钟相位：第 2 个时钟沿采样 */
-#define EK_SPI_CPOL      (1U << 1) /**< 时钟极性：空闲时钟为高电平 */
-#define EK_SPI_MODE_0    (0U) /**< CPOL=0, CPHA=0 */
-#define EK_SPI_MODE_1    (EK_SPI_CPHA) /**< CPOL=0, CPHA=1 */
-#define EK_SPI_MODE_2    (EK_SPI_CPOL) /**< CPOL=1, CPHA=0 */
-#define EK_SPI_MODE_3    (EK_SPI_CPOL | EK_SPI_CPHA) /**< CPOL=1, CPHA=1 */
-#define EK_SPI_LSB_FIRST (1U << 2) /**< 低位先行（默认高位先行 MSB） */
-#define EK_SPI_CS_HIGH   (1U << 3) /**< 片选高电平有效（默认低电平有效） */
+#    define EK_SPI_CPHA      (1U << 0) /**< 时钟相位：第 2 个时钟沿采样 */
+#    define EK_SPI_CPOL      (1U << 1) /**< 时钟极性：空闲时钟为高电平 */
+#    define EK_SPI_MODE_0    (0U) /**< CPOL=0, CPHA=0 */
+#    define EK_SPI_MODE_1    (EK_SPI_CPHA) /**< CPOL=0, CPHA=1 */
+#    define EK_SPI_MODE_2    (EK_SPI_CPOL) /**< CPOL=1, CPHA=0 */
+#    define EK_SPI_MODE_3    (EK_SPI_CPOL | EK_SPI_CPHA) /**< CPOL=1, CPHA=1 */
+#    define EK_SPI_LSB_FIRST (1U << 2) /**< 低位先行（默认高位先行 MSB） */
+#    define EK_SPI_CS_HIGH   (1U << 3) /**< 片选高电平有效（默认低电平有效） */
 
 /**
  * @brief SPI 总线内部状态标志
  */
-#define EK_SPI_BUS_FLAG_NONE       (0U)
-#define EK_SPI_BUS_FLAG_REGISTERED (1U << 0) /**< 内部标志：已挂入全局 SPI 总线链表 */
+#    define EK_SPI_BUS_FLAG_NONE       (0U)
+#    define EK_SPI_BUS_FLAG_REGISTERED (1U << 0) /**< 内部标志：已挂入全局 SPI 总线链表 */
 
 typedef struct ek_spi_cfg ek_spi_cfg_t;
 typedef struct ek_spi_msg ek_spi_msg_t;
@@ -121,10 +124,10 @@ struct ek_spi_bus
     void *priv; /**< BSP 私有上下文（如外设基址、片选引脚表） */
     const ek_spi_dev_t *owner; /**< 上次完成配置的从机指针，用于避免重复重配硬件 */
     uint16_t flags; /**< 内部状态标志，见 EK_SPI_BUS_FLAG_* */
-#if EKCFG_RTOS == 1
+#    if EKCFG_RTOS == 1
     ek_os_mutex_t *lock; /**< 总线互斥锁句柄（支持同线程重入与优先级继承） */
     EK_OS_MUTEX_STATIC_BUF(lock_buf); /**< 静态互斥锁控制块存储区 */
-#endif
+#    endif
 };
 
 /**
@@ -276,12 +279,12 @@ ek_spi_write_then_write(ek_spi_dev_t *dev, const void *tx0, size_t tx0_len, cons
     return ek_spi_transfer(dev, msgs, 2U);
 }
 
-#ifdef __cplusplus
+#    ifdef __cplusplus
 }
-#endif
+#    endif
 
-#if EKCFG_STATIC_ALLOC == 1
-#    include "ek/mem/static_alloc.h"
+#    if EKCFG_STATIC_ALLOC == 1
+#        include "ek/mem/static_alloc.h"
 
 /**
  * @brief 静态声明一条 SPI 总线并自动注册
@@ -291,14 +294,16 @@ ek_spi_write_then_write(ek_spi_dev_t *dev, const void *tx0, size_t tx0_len, cons
  * @param priv   BSP 私有上下文
  * @note 初始化顺序 EK_STATIC_ALLOC_ORDER_DEV_BUS 早于 EK_STATIC_ALLOC_ORDER_DEV。
  */
-#    define EK_DEFINE_SPI_BUS(handle, name, ops, priv)                    \
-        static ek_spi_bus_t handle;                                       \
-        static int _static_alloc_init_##handle(void)                      \
-        {                                                                 \
-            return ek_spi_bus_register(&(handle), (name), (ops), (priv)); \
-        }                                                                 \
-        EK_STATIC_ALLOC_REGISTER(handle, EK_STATIC_ALLOC_ORDER_DEV_BUS, _static_alloc_init_##handle)
+#        define EK_DEFINE_DEV_SPI_BUS(handle, name, ops, priv)                \
+            static ek_spi_bus_t handle;                                       \
+            static int _static_alloc_init_##handle(void)                      \
+            {                                                                 \
+                return ek_spi_bus_register(&(handle), (name), (ops), (priv)); \
+            }                                                                 \
+            EK_STATIC_ALLOC_REGISTER(handle, EK_STATIC_ALLOC_ORDER_DEV_BUS, _static_alloc_init_##handle)
 
-#endif /* EKCFG_STATIC_ALLOC == 1 */
+#    endif /* EKCFG_STATIC_ALLOC == 1 */
+
+#endif /* EKCFG_DEV == 1 */
 
 #endif // EK_SPI_BUS_H
