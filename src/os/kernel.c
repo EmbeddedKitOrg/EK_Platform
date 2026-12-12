@@ -549,6 +549,11 @@ __EK_NO_RETURN void ek_os_kernel_start(const ek_os_timer_ops_t *ops)
     abort();
 }
 
+bool ek_os_kernel_is_running(void)
+{
+    return g_cur_thrd != NULL;
+}
+
 uint64_t ek_os_kernel_time(void)
 {
     return s_timer_ops.now ? s_timer_ops.now() : 0;

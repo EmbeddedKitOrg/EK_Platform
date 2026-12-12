@@ -66,6 +66,13 @@ __EK_STATIC_INLINE void ek_os_kernel_spin_unlock(uint32_t flags)
 }
 
 /**
+ * @brief 查询 RTOS 内核调度器是否已启动运行
+ * @return true 调度器已运行；false 仍处于启动前的裸机初始化阶段
+ * @note 允许在线程上下文、启动前及中断上下文中调用。
+ */
+bool ek_os_kernel_is_running(void);
+
+/**
  * @brief 启动内核调度器（永不返回）
  * @param ops 时间源与单次闹钟操作表（不可为 NULL，且 now/set_timeout 均须有效）
  */
