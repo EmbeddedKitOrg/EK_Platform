@@ -174,7 +174,7 @@ Attach a `POST_BUILD` step to a `SLOT0`-linked application target that invokes `
 | `EKCFG_EVOKE` | `0` | Event-driven cooperative scheduler (bare-metal only; requires `EKCFG_LIST` and `EKCFG_RINGBUF_SPSC`, mutually exclusive with `EKCFG_RTOS`; hooks supplied via `ek_evoke_ops_t`) |
 | `EKCFG_PICOTHREAD` | `0` | Cooperative microthreads (requires `EKCFG_LIST`) |
 | `EKCFG_PICOTHREAD_SEM` / `MSG` | `0` | Microthread semaphore / message queue (requires `EKCFG_PICOTHREAD`; message queue also requires `EKCFG_RINGBUF`) |
-| `EKCFG_VFS` | `0` | Virtual File System (includes `vfs_bus` static bus/device tree registration and `ek_vfs_bind_fd` stdio binding) |
+| `EKCFG_VFS` | `0` | Virtual File System (includes `EK_DEFINE_VFS_PATH` static device node registration and `ek_vfs_bind_fd` stdio binding) |
 | `EKCFG_SHELL` | `0` | Embedded command-line Shell (requires `EKCFG_VFS=1`; supports `.ek_shell_cmd` static export, dynamic command registration, and VT100 line editing) |
 | `EKCFG_BOOT` | `0` | Dual-slot Bootloader, dual-layer CRC-32 verification, and streaming `SLOT1` OTA writer API (requires `EKCFG_ARCH=1`) |
 
