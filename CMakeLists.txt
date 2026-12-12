@@ -47,6 +47,7 @@ set(EK_DEV_SRCS
     ${CMAKE_CURRENT_SOURCE_DIR}/src/dev/dev.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/dev/spi_bus.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/dev/i2c_bus.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/dev/serial.c
 )
 
 set(EK_VFS_SRCS
