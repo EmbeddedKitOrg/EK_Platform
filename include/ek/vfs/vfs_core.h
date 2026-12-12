@@ -37,9 +37,9 @@ int ek_vfs_node_avail(void);
 /**
  * @brief 注册一个 VFS 节点
  * @param path 绝对路径，必须以 '/' 开头
- * @param type 节点类型：EK_VFS_DIR / EK_VFS_BUS / EK_VFS_DEV / EK_VFS_MOUNT
- * @param ops 文件操作表：DEV/MOUNT 使用；DIR 忽略；BUS 必须为 NULL
- * @param priv 节点私有数据：DEV 为设备状态；BUS 为 ek_vfs_bus_t 对象
+ * @param type 节点类型：EK_VFS_DIR / EK_VFS_DEV / EK_VFS_MOUNT
+ * @param ops 文件操作表：DEV/MOUNT 使用；DIR 忽略
+ * @param priv 节点私有数据：DEV 为设备状态
  * @return 0 成功；负数 errno 失败
  * @retval -EINVAL 参数非法
  * @retval -ENOMEM 节点池已满
@@ -234,7 +234,6 @@ __EK_STATIC_INLINE int ek_vfs_bind_stdio(const char *path)
  * @param ops  节点操作表；DIR 可为 NULL
  * @param priv 节点私有数据
  *
- * @note 总线节点请使用 EK_DEFINE_VFS_BUS，不要用本宏直接注册 EK_VFS_BUS。
  * @note 必须在 .c 文件作用域使用；内部用 __COUNTER__ 生成唯一符号，
  *       没有 __COUNTER__ 时退回 __LINE__，此时同一行只能出现一次。
  * @note 静态注册项的名称是生成的 vfs_path_<id>，不是路径字符串。

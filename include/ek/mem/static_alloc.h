@@ -59,29 +59,27 @@ typedef struct
  * 新增 EK_DEFINE_* 时在这里补一个 EK_STATIC_ALLOC_ORDER_*，不要写裸数字。
  */
 
-#    define EK_STATIC_ALLOC_ORDER_STACK       (10)
-#    define EK_STATIC_ALLOC_ORDER_RINGBUF     (10)
-#    define EK_STATIC_ALLOC_ORDER_SNAPSHOT    (10)
-#    define EK_STATIC_ALLOC_ORDER_EVOKE       (20)
-#    define EK_STATIC_ALLOC_ORDER_PT          (20)
-#    define EK_STATIC_ALLOC_ORDER_VFS_PATH    (30)
-#    define EK_STATIC_ALLOC_ORDER_VFS_BUS     (31)
-#    define EK_STATIC_ALLOC_ORDER_VFS_BUS_DEV (32)
-#    define EK_STATIC_ALLOC_ORDER_ARCH_IRQ    (40)
-#    define EK_STATIC_ALLOC_ORDER_OS_THREAD   (50)
-#    define EK_STATIC_ALLOC_ORDER_OS_SEM      (51)
-#    define EK_STATIC_ALLOC_ORDER_OS_MUTEX    (52)
-#    define EK_STATIC_ALLOC_ORDER_OS_MSGQ     (53)
-#    define EK_STATIC_ALLOC_ORDER_OS_CONDVAR  (54)
-#    define EK_STATIC_ALLOC_ORDER_OS_BARRIER  (55)
-#    define EK_STATIC_ALLOC_ORDER_OS_KFIFO    (56)
-#    define EK_STATIC_ALLOC_ORDER_OS_WORKQ    (57)
-#    define EK_STATIC_ALLOC_ORDER_OS_RWLOCK   (58)
+#    define EK_STATIC_ALLOC_ORDER_STACK      (10)
+#    define EK_STATIC_ALLOC_ORDER_RINGBUF    (10)
+#    define EK_STATIC_ALLOC_ORDER_SNAPSHOT   (10)
+#    define EK_STATIC_ALLOC_ORDER_EVOKE      (20)
+#    define EK_STATIC_ALLOC_ORDER_PT         (20)
+#    define EK_STATIC_ALLOC_ORDER_VFS_PATH   (30)
+#    define EK_STATIC_ALLOC_ORDER_ARCH_IRQ   (40)
+#    define EK_STATIC_ALLOC_ORDER_OS_THREAD  (50)
+#    define EK_STATIC_ALLOC_ORDER_OS_SEM     (51)
+#    define EK_STATIC_ALLOC_ORDER_OS_MUTEX   (52)
+#    define EK_STATIC_ALLOC_ORDER_OS_MSGQ    (53)
+#    define EK_STATIC_ALLOC_ORDER_OS_CONDVAR (54)
+#    define EK_STATIC_ALLOC_ORDER_OS_BARRIER (55)
+#    define EK_STATIC_ALLOC_ORDER_OS_KFIFO   (56)
+#    define EK_STATIC_ALLOC_ORDER_OS_WORKQ   (57)
+#    define EK_STATIC_ALLOC_ORDER_OS_RWLOCK  (58)
 
-#    define _EK_STATIC_ALLOC_JOIN2(a, b)      a##b
-#    define _EK_STATIC_ALLOC_JOIN(a, b)       _EK_STATIC_ALLOC_JOIN2(a, b)
-#    define _EK_STATIC_ALLOC_STRING2(x)       #x
-#    define _EK_STATIC_ALLOC_STRING(x)        _EK_STATIC_ALLOC_STRING2(x)
+#    define _EK_STATIC_ALLOC_JOIN2(a, b)     a##b
+#    define _EK_STATIC_ALLOC_JOIN(a, b)      _EK_STATIC_ALLOC_JOIN2(a, b)
+#    define _EK_STATIC_ALLOC_STRING2(x)      #x
+#    define _EK_STATIC_ALLOC_STRING(x)       _EK_STATIC_ALLOC_STRING2(x)
 
 /**
  * @brief 将静态对象初始化回调登记到 .ek_static_alloc 段

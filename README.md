@@ -174,7 +174,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 | `EKCFG_EVOKE` | `0` | 事件驱动协作式调度器（仅裸机，依赖 `EKCFG_LIST` 与 `EKCFG_RINGBUF_SPSC`，与 `EKCFG_RTOS` 互斥；平台回调通过 `ek_evoke_ops_t` 传入） |
 | `EKCFG_PICOTHREAD` | `0` | 协作式微线程（依赖 `EKCFG_LIST`） |
 | `EKCFG_PICOTHREAD_SEM` / `MSG` | `0` | 微线程信号量 / 消息队列（依赖 `EKCFG_PICOTHREAD`，消息队列另依赖 `EKCFG_RINGBUF`） |
-| `EKCFG_VFS` | `0` | 虚拟文件系统（含 `vfs_bus` 静态总线/设备树注册与 `ek_vfs_bind_fd` 标准流绑定） |
+| `EKCFG_VFS` | `0` | 虚拟文件系统（含 `EK_DEFINE_VFS_PATH` 静态设备节点注册与 `ek_vfs_bind_fd` 标准流绑定） |
 | `EKCFG_SHELL` | `0` | 嵌入式命令行解释器（依赖 `EKCFG_VFS=1`，支持 `.ek_shell_cmd` 静态导出、动态命令注册与 VT100 行编辑） |
 | `EKCFG_BOOT` | `0` | 双槽 Bootloader、双层 CRC-32 校验与 `SLOT1` 流式 OTA 写入接口（依赖 `EKCFG_ARCH=1`） |
 
