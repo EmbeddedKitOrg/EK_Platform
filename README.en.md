@@ -2,7 +2,7 @@ English | [简体中文](README.md)
 
 # EmbeddedKit (ek_platform)
 
-A lightweight embedded C foundation library (v7) for resource-constrained MCUs, providing data structures, TLSF memory management, leveled logging, assertions, an event-driven scheduler (evoke), cooperative microthreads (picothread), a Virtual File System (VFS), an embedded command-line Shell, a dual-slot Bootloader with OTA image packing/verification (boot), and a built-in tickless preemptive RTOS kernel (threads, semaphores, mutexes with priority inheritance, condition variables with Wait Morphing, barriers, message queues, zero-copy intrusive fifo, work queues with delayed scheduling and threaded ISRs, stack overflow detection, and stack high-water-mark tracking). Supports both bare-metal and built-in RTOS modes with zero third-party RTOS dependencies, tailored on demand at compile time via configuration macros.
+A lightweight embedded C foundation library (v7) for resource-constrained MCUs, providing data structures (including lock-free byte stream buffer `streambuf`), TLSF memory management, leveled logging, assertions, an event-driven scheduler (evoke), cooperative microthreads (picothread), a device & bus framework (dev: serial / I2C / SPI), a Virtual File System (VFS), an embedded command-line Shell, a dual-slot Bootloader with OTA image packing/verification (boot), Cortex-M HardFault Coredump, and a built-in tickless preemptive RTOS kernel (threads, semaphores, mutexes with priority inheritance, writer-preferring read-write locks, condition variables with Wait Morphing, barriers, message queues, zero-copy intrusive fifo, work queues with delayed scheduling and threaded ISRs, stack overflow detection, and stack high-water-mark tracking). Supports both bare-metal and built-in RTOS modes with zero third-party RTOS dependencies, tailored on demand at compile time via configuration macros.
 
 ## Quick Start (CMake)
 
@@ -58,7 +58,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 ### 3. Startup, Interrupts, and Platform Hooks
 
 - **Auto-initialization**: When `EKCFG_EXPORT=1` (default), the heap, IO, static objects, and `EK_EXPORT_*` functions are initialized automatically before `main()`. Do not call them manually.
-- **Built-in Startup (Cortex-M)**: Compiles `port/startup/cortexm/startup.S` by default; **do not add the vendor `startup_xxx.s` to your project**. Set the external interrupt count in `ek_conf.h` via `#define EKCFG_ARCH_IRQ_COUNT (91)` (plain integer expression, no `U` suffix).
+- **Built-in Startup (Cortex-M)**: Compiles `port/startup/cortexm/startup.S` by default (all core exception vectors are uniformly named `ek_*_handler` with `.weak` linkage, entry point `ek_reset_handler`); **do not add the vendor `startup_xxx.s` to your project**. Set the external interrupt count in `ek_conf.h` via `#define EKCFG_ARCH_IRQ_COUNT (91)` (plain integer expression, no `U` suffix).
 - **Register External Interrupts (Cortex-M)**:
   ```c
   EK_DEFINE_ARCH_IRQ(USART0_IRQn, USART0_IRQHandler);          // Static registration
@@ -79,6 +79,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
   void ek_assert_hook(const char *file, uint32_t line, const char *expr); // Assertion hook (calls abort() by default)
   void ek_os_kernel_idle_hook(void);                                      // RTOS idle thread hook
   void ek_os_kernel_stackoverflow_hook(int tid, const char *name);        // RTOS stack overflow hook (CHECK > 0)
+  void ek_arch_coredump_hook(void);                                       // Cortex-M HardFault Coredump post-dump callback hook
   void *ek_malloc(size_t size);                                           // Custom heap when EKCFG_HEAP_TLSF=0
   void *ek_realloc(void *ptr, size_t size);
   void ek_free(void *ptr);
@@ -147,7 +148,7 @@ Attach a `POST_BUILD` step to a `SLOT0`-linked application target that invokes `
 | Macro | Default | Description |
 |---|---|---|
 | `EKCFG_MINIMAL` | `0` | Minimal preset: `1`=disable optional modules by default and enable via whitelist (also defaults `STATIC_ALLOC` / `EXPORT` / `ASSERT` / `LOG` / `HEAP_TLSF` / `ARCH_RAM_VECTOR` to `0`) |
-| `EKCFG_RTOS` | `0` | `0`=bare-metal, `1`=enable built-in tickless RTOS kernel (requires `EKCFG_ARCH=1`, `EKCFG_LIST=1`, and `EKCFG_ARCH_RAM_VECTOR=1` on Cortex-M; mutually exclusive with `EKCFG_EVOKE`; provides `thread`, `sem`, `mutex`, `condvar`, `barrier`, `msgq`, `fifo`, `workq`) |
+| `EKCFG_RTOS` | `0` | `0`=bare-metal, `1`=enable built-in tickless RTOS kernel (requires `EKCFG_ARCH=1`, `EKCFG_LIST=1`, and `EKCFG_ARCH_RAM_VECTOR=1` on Cortex-M; mutually exclusive with `EKCFG_EVOKE`; provides `thread`, `sem`, `mutex`, `rwlock`, `condvar`, `barrier`, `msgq`, `fifo`, `workq`) |
 | `EKCFG_PICOLIBC` | `1` | `1`=use picolibc adaptation layer (overridden by CMake `PICOLIBC`; forces `EKCFG_NEWLIB=0` and `EKCFG_IO_LWPRTF=0` when enabled) |
 | `EKCFG_NEWLIB` | `0` | `1`=enable bare-metal newlib/nanolibc syscall stubs (mutually exclusive with `EKCFG_PICOLIBC`) |
 | `EKCFG_IO_LWPRTF` | `0` | `1`=use built-in lwprintf (forced to `0` when `EKCFG_PICOLIBC=1`, delegating to standard `printf`) |
@@ -167,6 +168,7 @@ Attach a `POST_BUILD` step to a `SLOT0`-linked application target that invokes `
 | `EKCFG_LIST` | `0` | Intrusive doubly circular linked list |
 | `EKCFG_VEC` | `0` | Type-safe dynamic array |
 | `EKCFG_RINGBUF` / `EKCFG_RINGBUF_SPSC` | `0` | General ring buffer / SPSC lock-free ring buffer |
+| `EKCFG_STREAMBUF` | `0` | Lock-free SPSC byte stream ring buffer (power-of-two capacity, DMA linear zero-copy helpers) |
 | `EKCFG_STACK` | `0` | General stack |
 | `EKCFG_SNAPSHOT` | `0` | State snapshot component |
 | `EKCFG_BITSTREAM` | `0` | Bitstream reader/writer |
@@ -174,6 +176,7 @@ Attach a `POST_BUILD` step to a `SLOT0`-linked application target that invokes `
 | `EKCFG_EVOKE` | `0` | Event-driven cooperative scheduler (bare-metal only; requires `EKCFG_LIST` and `EKCFG_RINGBUF_SPSC`, mutually exclusive with `EKCFG_RTOS`; hooks supplied via `ek_evoke_ops_t`) |
 | `EKCFG_PICOTHREAD` | `0` | Cooperative microthreads (requires `EKCFG_LIST`) |
 | `EKCFG_PICOTHREAD_SEM` / `MSG` | `0` | Microthread semaphore / message queue (requires `EKCFG_PICOTHREAD`; message queue also requires `EKCFG_RINGBUF`) |
+| `EKCFG_DEV` | `0` | Device & bus framework (requires `EKCFG_LIST=1`; provides `dev`, `serial`, `i2c_bus`, `spi_bus`; auto-mounts `/dev/<name>` when `EKCFG_VFS=1`) |
 | `EKCFG_VFS` | `0` | Virtual File System (includes `EK_DEFINE_VFS_PATH` static device node registration and `ek_vfs_bind_fd` stdio binding) |
 | `EKCFG_SHELL` | `0` | Embedded command-line Shell (requires `EKCFG_VFS=1`; supports `.ek_shell_cmd` static export, dynamic command registration, and VT100 line editing) |
 | `EKCFG_BOOT` | `0` | Dual-slot Bootloader, dual-layer CRC-32 verification, and streaming `SLOT1` OTA writer API (requires `EKCFG_ARCH=1`) |

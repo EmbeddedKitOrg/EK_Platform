@@ -2,7 +2,7 @@
 
 # EmbeddedKit (ek_platform)
 
-面向资源受限 MCU 的轻量级嵌入式 C 基础库（v7），提供数据结构、TLSF 内存管理、分级日志、断言、事件驱动调度器（evoke）、协作式微线程（picothread）、VFS 虚拟文件系统、嵌入式命令行解释器（Shell）、双槽 Bootloader 与 OTA 固件打包/校验（boot），以及内置无滴答抢占式 RTOS 内核（线程、信号量、带优先级继承的互斥量、支持 Wait Morphing 的条件变量、屏障、消息队列、侵入式零拷贝 fifo、支持延时调度与中断线程化的工作队列、栈溢出检测与高水位线）。支持裸机与内置 RTOS 两种模式，零第三方 RTOS 依赖，通过编译期宏按需裁剪。
+面向资源受限 MCU 的轻量级嵌入式 C 基础库（v7），提供数据结构（含无锁字节流缓冲区 `streambuf`）、TLSF 内存管理、分级日志、断言、事件驱动调度器（evoke）、协作式微线程（picothread）、设备与总线框架（dev：serial / I2C / SPI）、VFS 虚拟文件系统、嵌入式命令行解释器（Shell）、双槽 Bootloader 与 OTA 固件打包/校验（boot）、Cortex-M HardFault Coredump，以及内置无滴答抢占式 RTOS 内核（线程、信号量、带优先级继承的互斥量、写者优先读写锁、支持 Wait Morphing 的条件变量、屏障、消息队列、侵入式零拷贝 fifo、支持延时调度与中断线程化的工作队列、栈溢出检测与高水位线）。支持裸机与内置 RTOS 两种模式，零第三方 RTOS 依赖，通过编译期宏按需裁剪。
 
 ## 快速使用（CMake）
 
@@ -58,7 +58,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 ### 3. 启动、中断与平台适配
 
 - **自动初始化**：启用 `EKCFG_EXPORT=1`（默认）时，进入 `main()` 前已自动完成堆、IO、静态对象及 `EK_EXPORT_*` 导出函数的初始化，无需手动调用。
-- **内置启动文件（Cortex-M）**：默认编译 `port/startup/cortexm/startup.S`，**请勿再将厂商 `startup_xxx.s` 加入工程**。需在 `ek_conf.h` 中设置外部中断数 `#define EKCFG_ARCH_IRQ_COUNT (91)`（纯整数，勿加 `U`）。
+- **内置启动文件（Cortex-M）**：默认编译 `port/startup/cortexm/startup.S`（全部核心异常向量统一命名为 `ek_*_handler` 且默认 `.weak`，入口为 `ek_reset_handler`），**请勿再将厂商 `startup_xxx.s` 加入工程**。需在 `ek_conf.h` 中设置外部中断数 `#define EKCFG_ARCH_IRQ_COUNT (91)`（纯整数，勿加 `U`）。
 - **注册外部中断（Cortex-M）**：
   ```c
   EK_DEFINE_ARCH_IRQ(USART0_IRQn, USART0_IRQHandler);          // 静态注册
@@ -79,6 +79,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
   void ek_assert_hook(const char *file, uint32_t line, const char *expr); // 断言钩子（默认调用 abort()）
   void ek_os_kernel_idle_hook(void);                                      // RTOS 空闲线程钩子
   void ek_os_kernel_stackoverflow_hook(int tid, const char *name);        // RTOS 栈溢出钩子（CHECK > 0）
+  void ek_arch_coredump_hook(void);                                       // Cortex-M HardFault Coredump 打印完成后的回调钩子
   void *ek_malloc(size_t size);                                           // EKCFG_HEAP_TLSF=0 时自定义堆
   void *ek_realloc(void *ptr, size_t size);
   void ek_free(void *ptr);
@@ -147,7 +148,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 | 宏 | 默认值 | 说明 |
 |---|---|---|
 | `EKCFG_MINIMAL` | `0` | 极简预设：`1`=所有可选模块默认关闭，按白名单显式启用（联动关闭 `STATIC_ALLOC` / `EXPORT` / `ASSERT` / `LOG` / `HEAP_TLSF` / `ARCH_RAM_VECTOR`） |
-| `EKCFG_RTOS` | `0` | `0`=裸机，`1`=启用内置无滴答 RTOS 内核（依赖 `EKCFG_ARCH=1` 与 `EKCFG_LIST=1`，在 Cortex-M 另依赖 `EKCFG_ARCH_RAM_VECTOR=1`，与 `EKCFG_EVOKE` 互斥；提供 `thread`、`sem`、`mutex`、`condvar`、`barrier`、`msgq`、`fifo`、`workq` 原语） |
+| `EKCFG_RTOS` | `0` | `0`=裸机，`1`=启用内置无滴答 RTOS 内核（依赖 `EKCFG_ARCH=1` 与 `EKCFG_LIST=1`，在 Cortex-M 另依赖 `EKCFG_ARCH_RAM_VECTOR=1`，与 `EKCFG_EVOKE` 互斥；提供 `thread`、`sem`、`mutex`、`rwlock`、`condvar`、`barrier`、`msgq`、`fifo`、`workq` 原语） |
 | `EKCFG_PICOLIBC` | `1` | `1`=使用 picolibc 适配层（CMake `PICOLIBC` 选项优先级更高；开启时自动关闭 `EKCFG_NEWLIB` 与 `EKCFG_IO_LWPRTF`） |
 | `EKCFG_NEWLIB` | `0` | `1`=启用裸机 newlib/nanolibc 系统调用桩（与 `EKCFG_PICOLIBC` 互斥） |
 | `EKCFG_IO_LWPRTF` | `0` | `1`=使用内置 lwprintf（启用 `EKCFG_PICOLIBC=1` 时自动强制为 `0` 并由标准 `printf` 接管） |
@@ -167,6 +168,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 | `EKCFG_LIST` | `0` | 侵入式双向循环链表 |
 | `EKCFG_VEC` | `0` | 类型安全动态数组 |
 | `EKCFG_RINGBUF` / `EKCFG_RINGBUF_SPSC` | `0` | 通用环形缓冲区 / SPSC 无锁环形缓冲区 |
+| `EKCFG_STREAMBUF` | `0` | 无锁 SPSC 字节流环形缓冲区（2 的幂容量，支持 DMA 线性区间零拷贝） |
 | `EKCFG_STACK` | `0` | 通用栈 |
 | `EKCFG_SNAPSHOT` | `0` | 状态快照组件 |
 | `EKCFG_BITSTREAM` | `0` | 比特流读写 |
@@ -174,6 +176,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 | `EKCFG_EVOKE` | `0` | 事件驱动协作式调度器（仅裸机，依赖 `EKCFG_LIST` 与 `EKCFG_RINGBUF_SPSC`，与 `EKCFG_RTOS` 互斥；平台回调通过 `ek_evoke_ops_t` 传入） |
 | `EKCFG_PICOTHREAD` | `0` | 协作式微线程（依赖 `EKCFG_LIST`） |
 | `EKCFG_PICOTHREAD_SEM` / `MSG` | `0` | 微线程信号量 / 消息队列（依赖 `EKCFG_PICOTHREAD`，消息队列另依赖 `EKCFG_RINGBUF`） |
+| `EKCFG_DEV` | `0` | 设备与总线框架（依赖 `EKCFG_LIST=1`，提供 `dev`、`serial`、`i2c_bus`、`spi_bus`；开启 `EKCFG_VFS=1` 时自动挂载至 `/dev/<name>`） |
 | `EKCFG_VFS` | `0` | 虚拟文件系统（含 `EK_DEFINE_VFS_PATH` 静态设备节点注册与 `ek_vfs_bind_fd` 标准流绑定） |
 | `EKCFG_SHELL` | `0` | 嵌入式命令行解释器（依赖 `EKCFG_VFS=1`，支持 `.ek_shell_cmd` 静态导出、动态命令注册与 VT100 行编辑） |
 | `EKCFG_BOOT` | `0` | 双槽 Bootloader、双层 CRC-32 校验与 `SLOT1` 流式 OTA 写入接口（依赖 `EKCFG_ARCH=1`） |
