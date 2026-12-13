@@ -8,8 +8,10 @@
 
 #if (EKCFG_DEV == 1) && (EKCFG_STREAMBUF == 1)
 
-#    if EKCFG_RTOS == 1
+#    if EKCFG_ARCH == 1
 #        include "ek/core/arch.h"
+#    endif
+#    if EKCFG_RTOS == 1
 #        include "ek/os/kernel.h"
 #    endif
 
@@ -256,6 +258,15 @@ static ssize_t _serial_write(ek_dev_t *dev, const void *buf, size_t count, ek_of
     ek_serial_t *serial = EK_CONTAINER_OF(dev, ek_serial_t, dev);
     const uint8_t *src = (const uint8_t *)buf;
     bool nonblock = (flags & O_NONBLOCK) != 0;
+
+#    if EKCFG_ARCH == 1
+    // 中断/异常上下文（如 HardFault coredump）绕过互斥锁与 DMA 缓冲，直接走硬件轮询输出
+    if (ek_arch_in_isr())
+    {
+        if (serial->ops->putc) return _serial_write_poll(serial, src, count, false);
+        return -EPERM;
+    }
+#    endif
 
 #    if EKCFG_RTOS == 1
     int lock_err = _serial_lock(serial->tx_lock);

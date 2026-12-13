@@ -96,6 +96,15 @@ void ek_os_kernel_announce_isr(void);
 int ek_os_kernel_current_tid(void);
 
 /**
+ * @brief 根据 tid 查询线程的名称字符串
+ * @param tid 目标线程 ID，可传 ek_os_kernel_current_tid() 查询当前线程
+ * @return 目标线程的名称指针（只读）；tid 无效或线程不存在时返回 NULL
+ * @note 允许在线程、中断及 HardFault 异常上下文调用。
+ * @note 返回指针指向目标线程 TCB 内部缓冲区，仅在目标线程被 join 回收前有效。
+ */
+const char *ek_os_kernel_thread_name(int tid);
+
+/**
  * @brief 锁定当前线程的调度器（禁止被抢占，但不关闭中断）
  * @return 加锁后的嵌套层数（1..255）；失败返回负 errno
  * @retval -EPERM 在中断上下文调用

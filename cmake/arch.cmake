@@ -17,7 +17,7 @@ function(ek_arch_query arch prefix)
         set(_family arm)
         set(_toolchain gcc-arm-none-eabi.cmake)
         set(_linker_arch cortexm)
-        set(_entry Reset_Handler)
+        set(_entry ek_reset_handler)
 
         if(arch STREQUAL "cm0")
             set(_flags "-mcpu=cortex-m0 -mfloat-abi=soft")
