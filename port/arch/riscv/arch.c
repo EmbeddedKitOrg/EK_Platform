@@ -9,17 +9,6 @@
 
 #if EKCFG_ARCH == 1
 
-void ek_arch_redirect_vtor(void)
-{
-}
-
-int ek_arch_irq_install(int32_t irq, ek_arch_isr_t handler)
-{
-    __EK_UNUSED(irq);
-    __EK_UNUSED(handler);
-    return -ENOSYS;
-}
-
 void ek_arch_isb(void)
 {
     __EK_ASM("fence.i" :: : "memory");

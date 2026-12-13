@@ -133,6 +133,20 @@ int ek_arch_boot_jump(uintptr_t app_addr);
  */
 __EK_NO_RETURN void ek_arch_reboot(void);
 
+/**
+ * @brief HardFault Coredump 打印完成后调用的弱钩子
+ *
+ * @note 默认空实现，随后 ek_hardfault_handler 进入死循环停机；
+ *       应用层可强定义覆写本函数（例如点亮故障灯、落盘快照或调用 ek_arch_reboot()）。
+ */
+void ek_arch_coredump_hook(void);
+
+#    if defined(__arm__) || defined(__thumb__)
+#        ifndef HardFault_IRQn
+#            define HardFault_IRQn (-13) /**< Cortex-M HardFault 异常编号（厂商 CMSIS IRQn_Type 普遍未定义该项） */
+#        endif
+#    endif
+
 #    if (defined(__arm__) || defined(__thumb__)) && (EKCFG_ARCH_RAM_VECTOR == 1) && \
         (EKCFG_EXPORT == 1 || EKCFG_STATIC_ALLOC == 1)
 

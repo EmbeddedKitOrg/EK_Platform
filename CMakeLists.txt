@@ -93,7 +93,11 @@ if(EK_PLATFORM_ARCH MATCHES "^cm")
     list(APPEND PORT_SRCS
         ${CMAKE_CURRENT_SOURCE_DIR}/port/startup/cortexm/startup.S
         ${CMAKE_CURRENT_SOURCE_DIR}/port/arch/cortexm/arch.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/port/arch/cortexm/arch_boot.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/port/arch/cortexm/arch_coredump.c
+        ${CMAKE_CURRENT_SOURCE_DIR}/port/arch/cortexm/arch_rtos.c
         ${CMAKE_CURRENT_SOURCE_DIR}/port/arch/cortexm/context.S
+        ${CMAKE_CURRENT_SOURCE_DIR}/port/arch/cortexm/fault.S
     )
 elseif(EK_PLATFORM_ARCH MATCHES "^rv")
     list(APPEND PORT_SRCS
@@ -106,6 +110,10 @@ elseif(EK_PLATFORM_ARCH MATCHES "^(host|x86_64)$")
 else()
     message(FATAL_ERROR "ek_platform: unsupported EK_PLATFORM_ARCH=${EK_PLATFORM_ARCH}")
 endif()
+
+list(APPEND PORT_SRCS
+    ${CMAKE_CURRENT_SOURCE_DIR}/port/arch/stub/arch_stub.c
+)
 
 set(TP_SRCS
     ${CMAKE_CURRENT_SOURCE_DIR}/third_party/tlsf/tlsf.c
