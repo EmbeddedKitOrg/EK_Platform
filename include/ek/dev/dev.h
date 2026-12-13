@@ -37,6 +37,22 @@
 #        define O_NONBLOCK 0x0004 /**< 非阻塞模式 */
 #    endif
 
+#    if defined(__has_include)
+#        if __has_include(<poll.h>)
+#            include <poll.h>
+#        endif
+#    endif
+
+#    ifndef POLLIN
+#        define POLLIN (0x0001U) /**< 有可读数据 */
+#    endif
+#    ifndef POLLOUT
+#        define POLLOUT (0x0004U) /**< 可写入数据 */
+#    endif
+#    ifndef POLLERR
+#        define POLLERR (0x0008U) /**< 设备错误 */
+#    endif
+
 #    ifdef __cplusplus
 extern "C"
 {

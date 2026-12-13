@@ -265,8 +265,6 @@ def render_ek_conf_h(kconf, config_name: str) -> str:
         "",
     ])
     _emit_bool(lines, kconf, "EKCFG_DEV")
-    if _sym_bool(kconf, "EKCFG_DEV"):
-        _emit_bool(lines, kconf, "EKCFG_DEV_SERIAL_SPSC_RINGBUF")
 
     lines.extend([
         "",

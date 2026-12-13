@@ -8,18 +8,4 @@ menu "Device & Bus Framework (dev)"
             Enable the unified ek/dev device object model, SPI/I2C bus
             controllers, and serial character device abstraction.
 
-    if EKCFG_DEV
-
-        config EKCFG_DEV_SERIAL_SPSC_RINGBUF
-            bool "Built-in lock-free SPSC ring buffer for serial devices"
-            default n
-            select EKCFG_RINGBUF_SPSC
-            help
-                When enabled, ek_serial manages lock-free SPSC RX/TX ring
-                buffers (plus optional RTOS semaphore wakeup and locks)
-                internally. When disabled, buffering is delegated to the
-                user BSP ops.
-
-    endif # EKCFG_DEV
-
 endmenu
