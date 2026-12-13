@@ -128,7 +128,7 @@ int ek_os_barrier_wait(ek_os_barrier_t *barrier, int64_t timeout);
 
 /**
  * @brief 静态声明一个屏障并自动注册初始化
- * @param handle   屏障句柄变量名（static ek_os_barrier_t *，初始化后指向静态缓冲区内的控制块）
+ * @param handle   屏障句柄变量名（ek_os_barrier_t *，初始化后指向静态缓冲区内的控制块）
  * @param expected 触发一次放行所需的等待线程数量（必须大于 0）
  *
  * @note 缓冲区按 alignof(ek_os_barrier_t) 对齐，大小为 EK_OS_BARRIER_STATIC_BUF_SIZE。
@@ -141,7 +141,7 @@ int ek_os_barrier_wait(ek_os_barrier_t *barrier, int64_t timeout);
                 ek_os_barrier_t barrier; /* 抬高 union 的对齐到 alignof(ek_os_barrier_t) */                           \
                 uint8_t storage[EK_OS_BARRIER_STATIC_BUF_SIZE];                                                       \
             } handle##_mem;                                                                                           \
-            static ek_os_barrier_t *handle;                                                                           \
+            ek_os_barrier_t *handle;                                                                                  \
             static int _static_alloc_init_##handle(void)                                                              \
             {                                                                                                         \
                 handle = ek_os_barrier_create_static(handle##_mem.storage, sizeof(handle##_mem.storage), (expected)); \

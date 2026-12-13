@@ -204,7 +204,7 @@ void ek_evoke_event_deinit_static(ek_evoke_event_t *evt);
 
 /**
  * @brief 静态声明一个 evoke 任务对象并自动注册初始化
- * @param handle 任务句柄变量名（static ek_evoke_task_t）
+ * @param handle 任务句柄变量名（ek_evoke_task_t）
  * @param cb     任务回调函数（不可为 NULL）
  * @param arg    传递给回调的用户参数
  *
@@ -212,7 +212,7 @@ void ek_evoke_event_deinit_static(ek_evoke_event_t *evt);
  * @note 在 ek_static_alloc_init() 执行前任务未初始化，不可提前使用
  */
 #        define EK_DEFINE_EVOKE_TASK(handle, cb, arg)                     \
-            static ek_evoke_task_t handle;                                \
+            ek_evoke_task_t handle;                                       \
             static int _static_alloc_init_##handle(void)                  \
             {                                                             \
                 return ek_evoke_task_init_static(&(handle), (cb), (arg)); \
@@ -221,14 +221,14 @@ void ek_evoke_event_deinit_static(ek_evoke_event_t *evt);
 
 /**
  * @brief 静态声明一个 evoke 事件对象并自动注册初始化
- * @param handle     事件句柄变量名（static ek_evoke_event_t）
+ * @param handle     事件句柄变量名（ek_evoke_event_t）
  * @param init_count 事件初始计数值
  *
  * @note 必须在 .c 文件作用域使用，且同一翻译单元内重复使用 handle 会重定义
  * @note 在 ek_static_alloc_init() 执行前事件未初始化，不可提前使用
  */
 #        define EK_DEFINE_EVOKE_EVENT(handle, init_count)                   \
-            static ek_evoke_event_t handle;                                 \
+            ek_evoke_event_t handle;                                        \
             static int _static_alloc_init_##handle(void)                    \
             {                                                               \
                 return ek_evoke_event_init_static(&(handle), (init_count)); \

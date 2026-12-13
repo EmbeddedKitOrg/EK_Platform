@@ -247,7 +247,7 @@ void ek_pt_msg_deinit_static(ek_pt_msg_t *msg);
 
 /**
  * @brief 静态声明一个微线程并自动注册初始化
- * @param handle 微线程句柄变量名（static ek_pt_t）
+ * @param handle 微线程句柄变量名（ek_pt_t）
  * @param cb     回调函数
  * @param prio   优先级（0..EKCFG_PT_PRIO_LOWEST）
  * @param arg    用户参数
@@ -256,7 +256,7 @@ void ek_pt_msg_deinit_static(ek_pt_msg_t *msg);
  * @note 在 ek_static_alloc_init() 执行前微线程未初始化，不可提前使用
  */
 #        define EK_DEFINE_PT(handle, cb, prio, arg)                       \
-            static ek_pt_t handle;                                        \
+            ek_pt_t handle;                                               \
             static int _static_alloc_init_##handle(void)                  \
             {                                                             \
                 return ek_pt_init_static(&(handle), (cb), (prio), (arg)); \
@@ -266,14 +266,14 @@ void ek_pt_msg_deinit_static(ek_pt_msg_t *msg);
 #        if EKCFG_PICOTHREAD_SEM == 1
 /**
  * @brief 静态声明一个微线程信号量并自动注册初始化
- * @param handle 信号量句柄变量名（static ek_pt_sem_t）
+ * @param handle 信号量句柄变量名（ek_pt_sem_t）
  * @param count  初始计数
  *
  * @note 必须在 .c 文件作用域使用，且同一翻译单元内重复使用 handle 会重定义
  * @note 在 ek_static_alloc_init() 执行前信号量未初始化，不可提前使用
  */
 #            define EK_DEFINE_PT_SEM(handle, count)                   \
-                static ek_pt_sem_t handle;                            \
+                ek_pt_sem_t handle;                                   \
                 static int _static_alloc_init_##handle(void)          \
                 {                                                     \
                     return ek_pt_sem_init_static(&(handle), (count)); \
@@ -284,7 +284,7 @@ void ek_pt_msg_deinit_static(ek_pt_msg_t *msg);
 #        if EKCFG_PICOTHREAD_MSG == 1
 /**
  * @brief 静态声明一个微线程消息队列并自动注册初始化
- * @param handle 消息队列句柄变量名（static ek_pt_msg_t *const）
+ * @param handle 消息队列句柄变量名（ek_pt_msg_t *const）
  * @param type   消息元素数据类型
  * @param amount 消息容量（条数）
  *
@@ -298,7 +298,7 @@ void ek_pt_msg_deinit_static(ek_pt_msg_t *msg);
                     type align_; /* 把 union 对齐抬到元素对齐 */                                               \
                     uint8_t storage[sizeof(ek_pt_msg_t) + EK_RINGBUF_STATIC_BUF_SIZE(sizeof(type), (amount))]; \
                 } handle##_mem;                                                                                \
-                static ek_pt_msg_t *const handle = &handle##_mem.msg;                                          \
+                ek_pt_msg_t *const handle = &handle##_mem.msg;                                                 \
                 static int _static_alloc_init_##handle(void)                                                   \
                 {                                                                                              \
                     return ek_pt_msg_init_static(handle, sizeof(type), (amount));                              \

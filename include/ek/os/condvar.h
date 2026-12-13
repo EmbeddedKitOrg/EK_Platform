@@ -135,7 +135,7 @@ int ek_os_condvar_broadcast(ek_os_condvar_t *condvar);
 
 /**
  * @brief 静态声明一个条件变量并自动注册初始化
- * @param handle 条件变量句柄变量名（static ek_os_condvar_t *，初始化后指向静态缓冲区内的控制块）
+ * @param handle 条件变量句柄变量名（ek_os_condvar_t *，初始化后指向静态缓冲区内的控制块）
  *
  * @note 缓冲区按 alignof(ek_os_condvar_t) 对齐，大小为 EK_OS_CONDVAR_STATIC_BUF_SIZE。
  * @note 必须在 .c 文件作用域使用，且同一翻译单元内重复使用 handle 会重定义。
@@ -147,7 +147,7 @@ int ek_os_condvar_broadcast(ek_os_condvar_t *condvar);
                 ek_os_condvar_t condvar; /* 抬高 union 的对齐到 alignof(ek_os_condvar_t) */               \
                 uint8_t storage[EK_OS_CONDVAR_STATIC_BUF_SIZE];                                           \
             } handle##_mem;                                                                               \
-            static ek_os_condvar_t *handle;                                                               \
+            ek_os_condvar_t *handle;                                                                      \
             static int _static_alloc_init_##handle(void)                                                  \
             {                                                                                             \
                 handle = ek_os_condvar_create_static(handle##_mem.storage, sizeof(handle##_mem.storage)); \

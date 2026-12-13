@@ -204,17 +204,17 @@ int ek_os_work_delay_init(ek_os_work_delay_t *w, ek_os_work_fn_t fn);
 
 /**
  * @brief 快速静态定义一个普通工作项变量
- * @param name  工作项变量名（类型为 static ek_os_work_t）
+ * @param name  工作项变量名（类型为 ek_os_work_t）
  * @param fn_cb 工作项回调函数
  */
-#    define EK_DEFINE_OS_WORK(name, fn_cb) static ek_os_work_t name = EK_OS_WORK_INIT(name, fn_cb)
+#    define EK_DEFINE_OS_WORK(name, fn_cb) ek_os_work_t name = EK_OS_WORK_INIT(name, fn_cb)
 
 /**
  * @brief 快速静态定义一个延时工作项变量
- * @param name  延时工作项变量名（类型为 static ek_os_work_delay_t）
+ * @param name  延时工作项变量名（类型为 ek_os_work_delay_t）
  * @param fn_cb 工作项回调函数
  */
-#    define EK_DEFINE_OS_WORK_DELAY(name, fn_cb) static ek_os_work_delay_t name = EK_OS_WORK_DELAY_INIT(name, fn_cb)
+#    define EK_DEFINE_OS_WORK_DELAY(name, fn_cb) ek_os_work_delay_t name = EK_OS_WORK_DELAY_INIT(name, fn_cb)
 
 /**
  * @brief 将延时工作项的内嵌 work 指针还原为外层延时工作项指针
@@ -342,7 +342,7 @@ int ek_os_workq_flush(ek_os_workq_t *wq, int64_t timeout);
 
 /**
  * @brief 静态声明一个工作队列并自动注册初始化
- * @param handle     工作队列句柄变量名（static ek_os_workq_t *，初始化后指向静态缓冲区内的控制块）
+ * @param handle     工作队列句柄变量名（ek_os_workq_t *，初始化后指向静态缓冲区内的控制块）
  * @param prio       工作线程基础优先级（数值越小优先级越高）
  * @param stack_size 工作线程栈大小（字节，不得小于 EKCFG_OS_THREAD_MIN_STACK）
  *
@@ -356,7 +356,7 @@ int ek_os_workq_flush(ek_os_workq_t *wq, int64_t timeout);
                 uint64_t align; /* 确保同时满足 alignof(ek_os_workq_t) 与 8 字节栈对齐 */                           \
                 uint8_t storage[EK_OS_WORKQ_STATIC_BUF_SIZE(stack_size)];                                           \
             } handle##_mem;                                                                                         \
-            static ek_os_workq_t *handle;                                                                           \
+            ek_os_workq_t *handle;                                                                                  \
             static int _static_alloc_init_##handle(void)                                                            \
             {                                                                                                       \
                 handle =                                                                                            \

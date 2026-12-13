@@ -323,14 +323,14 @@ __EK_STATIC_INLINE int ek_i2c_write_reg(ek_i2c_dev_t *dev, uint8_t reg, const vo
 
 /**
  * @brief 静态声明一条 I2C 总线并自动注册
- * @param handle 同一翻译单元内唯一的总线变量名（static ek_i2c_bus_t）
+ * @param handle 同一翻译单元内唯一的总线变量名（ek_i2c_bus_t）
  * @param name   总线名（单段，不含 '/'）
  * @param ops    I2C 总线硬件操作表
  * @param priv   BSP 私有上下文
  * @note 初始化顺序 EK_STATIC_ALLOC_ORDER_DEV_BUS 早于 EK_STATIC_ALLOC_ORDER_DEV。
  */
 #        define EK_DEFINE_DEV_I2C_BUS(handle, name, ops, priv)                \
-            static ek_i2c_bus_t handle;                                       \
+            ek_i2c_bus_t handle;                                              \
             static int _static_alloc_init_##handle(void)                      \
             {                                                                 \
                 return ek_i2c_bus_register(&(handle), (name), (ops), (priv)); \

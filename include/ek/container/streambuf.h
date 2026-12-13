@@ -208,7 +208,7 @@ size_t ek_streambuf_commit(ek_streambuf_t *sb, size_t size);
 
 /**
  * @brief 静态声明一个字节流环形缓冲区并自动注册初始化
- * @param handle 缓冲区句柄变量名（static ek_streambuf_t *）
+ * @param handle 缓冲区句柄变量名（ek_streambuf_t *）
  * @param cap    缓冲区容量（字节数，必须为编译期 2 的幂常量且 >= 2）
  *
  * @note 必须在 .c 文件作用域使用，且同一翻译单元内重复使用 handle 会重定义。
@@ -221,7 +221,7 @@ size_t ek_streambuf_commit(ek_streambuf_t *sb, size_t size);
                 ek_streambuf_t sb; /* 把 union 对齐抬到 alignof(ek_streambuf_t) */                                 \
                 uint8_t storage[EK_STREAMBUF_STATIC_BUF_SIZE(cap)];                                                \
             } handle##_mem;                                                                                        \
-            static ek_streambuf_t *handle;                                                                         \
+            ek_streambuf_t *handle;                                                                                \
             static int _static_alloc_init_##handle(void)                                                           \
             {                                                                                                      \
                 handle =                                                                                           \
