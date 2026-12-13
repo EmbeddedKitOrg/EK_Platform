@@ -6,11 +6,25 @@
 
 ## [Unreleased]
 
+## [7.2.0] - 2026-12-13
+
 ### 新增
 
+- **设备与总线框架（`EKCFG_DEV=1`）**（`include/ek/dev/{dev,i2c_bus,spi_bus,serial}.h`、`src/dev/`）：
+  - 新增统一设备抽象 `ek_dev_t`、`ek_dev_ops_t` 与 `ek_dev_register()` / `ek_dev_unregister()` / `EK_DEFINE_DEV`（启用 `EKCFG_VFS=1` 时自动挂载至 `/dev/<name>`）。
+  - 新增 `i2c_bus` 与 `spi_bus` 总线及设备模型（启用 `EKCFG_RTOS=1` 时自动持有互斥锁保护并发访问）。
+  - 新增串口设备抽象 `ek_serial_t`（底层基于 `ek_streambuf`，提供 TX DMA 零拷贝辅助接口 `ek_serial_tx_dma_get_isr()` / `ek_serial_tx_dma_done_isr()`，并在中断/异常上下文中自动走 `ops->putc` 轮询发送以保障日志与 Coredump 输出）。
+- **无锁 SPSC 字节流环形缓冲区（`EKCFG_STREAMBUF=1`）**（`include/ek/container/streambuf.h`、`src/container/streambuf.c`）：
+  - 仿 Linux `kfifo` 的 2 的幂容量无锁字节流容器，提供动态/静态创建、`EK_DEFINE_STREAMBUF`、批量读写/窥视及 DMA 线性区间零拷贝接口。
+- **RTOS 读写锁与内核查询接口**（`include/ek/os/rwlock.h`、`src/os/rwlock.c`、`include/ek/os/kernel.h`、`include/ek/os/workq.h`）：
+  - 新增写者优先读写锁 `ek_os_rwlock_t`（动态/静态创建、`EK_DEFINE_OS_RWLOCK`、`rdlock` / `wrlock` / `tryrdlock` / `trywrlock` / `unlock`）。
+  - 新增 `ek_os_kernel_is_running()`、`ek_os_kernel_thread_name(int tid)`、`ek_os_work_to_delay()` 及静态对齐缓冲区声明宏 `EK_*_STATIC_BUF`。
+- **Cortex-M HardFault Coredump 与架构抽象层重构**（`port/arch/cortexm/{cm_priv.h,arch.c,arch_boot.c,arch_coredump.c,arch_rtos.c,fault.S}`、`port/arch/stub/arch_stub.c`）：
+  - 新增独立汇编 `ek_hardfault_handler`（`fault.S`）与 `ek_arch_hardfault_c()`（`arch_coredump.c`），带防重入保护，打印 RTOS 当前线程名与 `tid`、`R0-R12`/`LR`/`PC`/`xPSR`/`SP`/`MSP`/`PSP` 及 SCB 故障寄存器（`CFSR`/`HFSR`/`DFSR`/`AFSR`/`MMFAR`/`BFAR`），并提供弱钩子 `ek_arch_coredump_hook()`。
+  - 抽离跨架构可选能力弱桩至 `port/arch/stub/arch_stub.c`，按职责拆分 Cortex-M 架构文件，并在 `arch.h` 中补齐缺失的 `HardFault_IRQn` 定义。
 - **模块化 Kconfig 与 Textual `menuconfig` 配置生成器**（`Kconfig`、`port/Kconfig.port`、`src/*/Kconfig.*`、`tools/menuconfig.py`）：
   - 按模块拆分 `Kconfig.<module>` 配置树并由顶层 `Kconfig` 通过 `rsource` 统一引入，完整映射全部 `EKCFG_*` 选项（通过 `choice`/`select` 前置处理调度器互斥、容器依赖与 2 的幂对齐，并为跟随 `Debug`/`Release` 的断言/日志项提供 `Auto / Enable / Disable` 三态选择；全部文件通过 `kconfcheck` 检查）。
-  - 新增 `tools/menuconfig.py`（基于 `esp-idf-kconfig` 的 `esp_menuconfig` Textual TUI），支持 `--config` / `--out` / `--gen-only` / `--check`，可在同一工程内为 App 与 Bootloader 分别维护独立 `.config`，并在退出后执行跨字段约束校验、按既定 `EKCFG_*` 格式输出 `ek_conf.h`（仅在内容变化时写盘，零侵入现有构建系统）。
+  - 新增 `tools/menuconfig.py`（基于 `esp-idf-kconfig` 的 `esp_menuconfig` Textual TUI），支持 `--config` / `--out` / `--gen-only` / `--check`，可在同一工程内为 App 与 Bootloader 分别维护独立 `.config`，并在退出后执行跨字段约束校验、按既定 `EKCFG_*` 格式输出带 `// clang-format off/on` 包裹的 `ek_conf.h`（仅在内容变化时写盘，零侵入现有构建系统）。
 - **双槽 Bootloader 与 `SLOT1` 流式写入模块**（`EKCFG_BOOT=1`、`include/ek/boot/boot.h`、`src/boot/boot.c`）：
   - 定义固定 32 字节小端镜像元数据 `ek_boot_meta_t`（位于槽位末尾 `slot_end - 32`，含魔数 `0x424F4F54`、版本号、正文大小、正文 CRC-32 与元数据前 28 字节 `meta_crc` 双层 IEEE 802.3 校验）。
   - 采用调用方持有上下文与缓冲区的无状态设计（`boot.c` 零 `.data`/`.bss` 静态占用）：单介质操作表 `ek_boot_flash_ops_t` 通过 `ek_boot_ops_t` 按 `.slot0`/`.slot1` 组合（`.slot1 == NULL` 时复用 `.slot0`，支持可选硬件 `.crc` 加速回调）。
@@ -30,6 +44,8 @@
 
 ### 变更
 
+- 版本宏更新：`EK_VERSION_MINOR` 1 → 2（`7.2.0`）。
+- **所有 `EK_DEFINE_*` 句柄移除默认 `static` 修饰符**：外部句柄变量默认具备外部链接以支持跨文件 `extern` 引用，内部存储缓冲与静态初始化回调仍保持 `static`。
 - **链接脚本生成统一由 `board_internal.h` 校验**（`cmake/linker/cortexm.ld.S`、`cmake/linker/riscv.ld.S`、`cmake/linker.cmake`）：链接脚本预处理直接 `#include "ek/board_internal.h"` 完成分区、对齐与角色区域映射。
 - **日志与断言关闭态行为优化**：
   - `EKCFG_LOG_BUF_SIZE` 默认值由 `256` 调整为 `128` 字节；关闭 `EKCFG_LOG=0` 时 `EK_LOG_*` 宏编译为空实现。
@@ -37,10 +53,18 @@
 - **自动初始化导出重构为 5 阶段（`BOOT / CORE / BOARD / SERVICE / APP`）**（`include/ek/core/export.h`、`src/mem/heap.c`、`src/vfs/vfs_core.c`、`src/sched/evoke.c`、`src/sched/picothread.c`、`src/mem/static_alloc.c`、`src/core/io.c`）：
   - 新增 `CORE` 阶段（位于 `BOOT` 之后、`BOARD` 之前），将不依赖外设硬件的纯软件底座（`ek_heap_init`、`ek_vfs_init`、`ek_evoke_init`、`ek_pt_init`）与 `ek_static_alloc_init` 整体迁入 `CORE`，使板级驱动在 `BOARD` 阶段可直接单阶段初始化并安全开启中断/DMA。
   - 将 `ek_io_init` 保留在 `BOARD` 之后的 `SERVICE` 阶段，并在 `static_alloc.c` 中新增 `SERVICE` 阶段延迟失败告警（`EK_EXPORT_ORDER_SERVICE_STATIC_ALLOC_REPORT`），避免 `CORE` 阶段静态对象初始化失败日志因 IO 未就绪被静默吞掉。
+- **CMake 构建与打包流程优化**：优化工具链配置、链接依赖、picolibc 缓存与固件打包规则。
+
+### 修复
+
+- 修复 `cmake/gcc-embedded-common.cmake` 中 `CMAKE_C_FLAGS_*` / `CMAKE_CXX_FLAGS_*` 使用 `*_INIT` 导致 `GNU.cmake` 在 `Release` 模式下追加 `-O3` 覆盖 `-Os` 的问题，改为直接预置 `CACHE` 变量。
 
 ### 破坏性变更
 
 - **导出宏与阶段常量更名**：移除 `EK_EXPORT_COMPONENT` 及 `EK_EXPORT_ORDER_COMPONENT_*`，拆分替换为 `EK_EXPORT_CORE`（`EK_EXPORT_ORDER_CORE_*`）与 `EK_EXPORT_SERVICE`（`EK_EXPORT_ORDER_SERVICE_*`）；`ek_export_phase_e` 枚举由四阶段调整为 `BOOT / CORE / BOARD / SERVICE / APP` 五阶段。
+- **移除 VFS 总线模型**：删除 `include/ek/vfs/vfs_bus.h`、`src/vfs/vfs_bus.c` 及 `EK_DEFINE_VFS_BUS` / `EK_DEFINE_VFS_BUS_DEV`，总线与设备驱动统一迁移至独立子系统 `ek/dev`（`EKCFG_DEV=1`）。
+- **OS 侵入式队列更名**：`include/ek/os/kfifo.h` / `src/os/kfifo.c` 及全部 `ek_os_kfifo_*` / `EK_DEFINE_OS_KFIFO` 符号更名为 `fifo.h` / `fifo.c` / `ek_os_fifo_*` / `EK_DEFINE_OS_FIFO`。
+- **Cortex-M `startup.S` 核心异常向量统一命名**：`Reset_Handler`、`NMI_Handler`、`HardFault_Handler` 等 10 个核心异常向量统一更名为 `ek_reset_handler`、`ek_nmi_handler`、`ek_hardfault_handler`、`ek_memmanage_handler`、`ek_busfault_handler`、`ek_usagefault_handler`、`ek_svc_handler`、`ek_debugmon_handler`、`ek_pendsv_handler`、`ek_systick_handler`（均默认 `.weak`），ELF 入口同步更新为 `ENTRY(ek_reset_handler)`。
 
 ## [7.1.0] - 2026-11-26
 
@@ -315,4 +339,5 @@
 [6.2.1]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v6.2.0...v6.2.1
 [7.0.0]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v6.2.1...v7.0.0
 [7.1.0]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.0.0...v7.1.0
-[Unreleased]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.1.0...HEAD
+[7.2.0]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.1.0...v7.2.0
+[Unreleased]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.2.0...HEAD
