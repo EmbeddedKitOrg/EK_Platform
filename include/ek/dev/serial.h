@@ -9,10 +9,10 @@
 
 #include "ek/conf_internal.h"
 
-#if (EKCFG_DEV == 1) && (EKCFG_RINGBUF_SPSC == 1)
+#if (EKCFG_DEV == 1) && (EKCFG_STREAMBUF == 1)
 
 #    include "ek/dev/dev.h"
-#    include "ek/container/ringbuf.h"
+#    include "ek/container/streambuf.h"
 
 #    if EKCFG_RTOS == 1
 #        include "ek/os/mutex.h"
@@ -121,7 +121,7 @@ struct ek_serial_ops
     /**
      * @brief 启动硬件发送（使能 TXE/TBE 中断或触发 DMA）
      * @param serial 串口设备对象指针
-     * @note 当配置了 tx_rb 时必选。
+     * @note 当配置了 tx_sb 时必选。
      */
     void (*start_tx)(ek_serial_t *serial);
 
@@ -133,7 +133,7 @@ struct ek_serial_ops
     bool (*tx_empty)(ek_serial_t *serial);
 
     /**
-     * @brief 轮询发送单字节（可选，未配置 tx_rb 时作为发送兜底）
+     * @brief 轮询发送单字节（可选，未配置 tx_sb 时作为发送兜底）
      * @param serial   串口设备对象指针
      * @param ch       待发送字节
      * @param nonblock true 表示非阻塞（发送寄存器满时应立即返回 -EAGAIN）
@@ -158,8 +158,8 @@ struct ek_serial
 {
     /* ---- 静态配置字段（调用方在注册前可按需填写） ---- */
     ek_serial_cfg_t cfg; /**< 串口配置（baudrate 为 0 时注册自动采用 EK_SERIAL_CFG_DEFAULT） */
-    ek_ringbuf_spsc_t *rx_rb; /**< 可选：接收 SPSC 句柄（为 NULL 时不支持 read） */
-    ek_ringbuf_spsc_t *tx_rb; /**< 可选：发送 SPSC 句柄（为 NULL 时退回 ops->putc） */
+    ek_streambuf_t *rx_sb; /**< 可选：接收字节流句柄（为 NULL 时不支持 read） */
+    ek_streambuf_t *tx_sb; /**< 可选：发送字节流句柄（为 NULL 时退回 ops->putc） */
 
     /* ---- 内部运行状态（由 serial 核心维护，静态零初始化即可） ---- */
     ek_dev_t dev; /**< 通用设备基类（存储 name / priv / flags，回调通过 serial->dev.priv 获取上下文） */
@@ -186,7 +186,7 @@ struct ek_serial
  * @param priv   BSP 私有上下文（存入 serial->dev.priv，可为 NULL）
  * @param flags  设备属性标志，见 EK_DEV_FLAG_*（如 EK_DEV_FLAG_NONE / EK_DEV_FLAG_NO_VFS）
  * @return 0 成功；负数 errno 失败
- * @retval -EINVAL 参数无效、串口配置非法、设备已注册，或配置了 tx_rb 但未提供 ops->start_tx
+ * @retval -EINVAL 参数无效、串口配置非法、设备已注册，或配置了 tx_sb 但未提供 ops->start_tx
  * @retval -EEXIST 同名设备已存在
  * @retval -ENOMEM RTOS 静态信号量/互斥锁或 VFS 节点初始化失败
  */
@@ -213,7 +213,7 @@ ek_serial_t *ek_serial_find(const char *name);
  * @param serial 串口设备对象指针
  * @param data   收到的数据缓冲区指针
  * @param len    期望写入的字节数
- * @return 实际写入 rx_rb 的字节数（缓冲区满时丢弃剩余字节）
+ * @return 实际写入 rx_sb 的字节数（缓冲区满时丢弃剩余字节）
  * @note ISR 安全；RTOS 运行时在写入数据后以 0/1 边沿唤醒阻塞读线程。
  */
 size_t ek_serial_rx_push_isr(ek_serial_t *serial, const uint8_t *data, size_t len);
@@ -235,11 +235,29 @@ __EK_STATIC_INLINE size_t ek_serial_rx_push_byte_isr(ek_serial_t *serial, uint8_
  * @param serial 串口设备对象指针
  * @param ch     输出参数，用于接收弹出的待发送字节
  * @return 0 弹出成功；负数 errno 失败
- * @retval -EINVAL  参数无效或未配置 tx_rb
+ * @retval -EINVAL  参数无效或未配置 tx_sb
  * @retval -ENODATA 发送环形缓冲区已空（ISR 应停止发送中断）
  * @note ISR 安全；RTOS 运行时在弹出字节后唤醒阻塞写线程或 DRAIN_TX 等待者。
  */
 int ek_serial_tx_pop_isr(ek_serial_t *serial, uint8_t *ch);
+
+/**
+ * @brief 获取串口 TX 字节流当前连续待发送线性区地址与长度（零拷贝，供 DMA TX 启动发送）
+ * @param serial 串口设备对象指针
+ * @param ptr    输出参数，用于接收连续待发送数据首地址（空或参数无效时置为 NULL）
+ * @return 当前连续可读字节数；发送缓冲为空、未配置 tx_sb 或参数无效时返回 0
+ * @note ISR 安全，亦可在关中断保护下于 start_tx() 回调调用；不会推进消费游标，DMA 发送完成后须调用
+ *       ek_serial_tx_dma_done_isr() 释放对应长度。
+ */
+size_t ek_serial_tx_dma_get_isr(ek_serial_t *serial, const uint8_t **ptr);
+
+/**
+ * @brief 通知串口 TX DMA 已完成一批字节发送，释放线性区并唤醒等待线程
+ * @param serial 串口设备对象指针
+ * @param len    本次 DMA 实际已发送完成的字节数
+ * @note ISR 安全；应在 DMA 发送完成中断中先调用本函数释放缓冲，再尝试通过 ek_serial_tx_dma_get_isr() 续发下一段。
+ */
+void ek_serial_tx_dma_done_isr(ek_serial_t *serial, size_t len);
 
 #    ifdef __cplusplus
 }
@@ -255,30 +273,30 @@ int ek_serial_tx_pop_isr(ek_serial_t *serial, uint8_t *ch);
 #        endif
 
 /**
- * @brief 自动绑定 SPSC 缓冲句柄并注册静态串口设备对象
+ * @brief 自动绑定字节流缓冲句柄并注册静态串口设备对象
  * @param serial_ptr   已存在的 ek_serial_t 对象指针（如 &s_uart0）
  * @param name         设备名（单段，不含 '/'，如 "uart0"）
  * @param ops          底层串口硬件操作表指针（const ek_serial_ops_t *）
  * @param priv         BSP 私有上下文指针（存入 serial->dev.priv，可为 NULL）
  * @param flags        设备属性标志（如 EK_DEV_FLAG_NONE / EK_DEV_FLAG_NO_VFS）
- * @param rx_rb_handle EK_DEFINE_RINGBUF_SPSC 定义的 RX 句柄（可为 NULL）
- * @param tx_rb_handle EK_DEFINE_RINGBUF_SPSC 定义的 TX 句柄（可为 NULL）
+ * @param rx_sb_handle EK_DEFINE_STREAMBUF 定义的 RX 句柄（可为 NULL）
+ * @param tx_sb_handle EK_DEFINE_STREAMBUF 定义的 TX 句柄（可为 NULL）
  */
-#        define EK_DEFINE_DEV_SERIAL(serial_ptr, name, ops, priv, flags, rx_rb_handle, tx_rb_handle) \
+#        define EK_DEFINE_DEV_SERIAL(serial_ptr, name, ops, priv, flags, rx_sb_handle, tx_sb_handle) \
             _EK_DEFINE_DEV_SERIAL_IMPL(                                                              \
-                _EK_SERIAL_UNIQUE_ID, serial_ptr, name, ops, priv, flags, rx_rb_handle, tx_rb_handle)
-#        define _EK_DEFINE_DEV_SERIAL_IMPL(id, serial_ptr, name, ops, priv, flags, rx_rb_handle, tx_rb_handle) \
-            _EK_DEFINE_DEV_SERIAL_IMPL2(id, serial_ptr, name, ops, priv, flags, rx_rb_handle, tx_rb_handle)
-#        define _EK_DEFINE_DEV_SERIAL_IMPL2(id, serial_ptr, name, ops, priv, flags, rx_rb_handle, tx_rb_handle) \
+                _EK_SERIAL_UNIQUE_ID, serial_ptr, name, ops, priv, flags, rx_sb_handle, tx_sb_handle)
+#        define _EK_DEFINE_DEV_SERIAL_IMPL(id, serial_ptr, name, ops, priv, flags, rx_sb_handle, tx_sb_handle) \
+            _EK_DEFINE_DEV_SERIAL_IMPL2(id, serial_ptr, name, ops, priv, flags, rx_sb_handle, tx_sb_handle)
+#        define _EK_DEFINE_DEV_SERIAL_IMPL2(id, serial_ptr, name, ops, priv, flags, rx_sb_handle, tx_sb_handle) \
             static int _static_alloc_init_dev_serial_##id(void)                                                 \
             {                                                                                                   \
-                (serial_ptr)->rx_rb = (rx_rb_handle);                                                           \
-                (serial_ptr)->tx_rb = (tx_rb_handle);                                                           \
+                (serial_ptr)->rx_sb = (rx_sb_handle);                                                           \
+                (serial_ptr)->tx_sb = (tx_sb_handle);                                                           \
                 return ek_serial_register((serial_ptr), (name), (ops), (priv), (flags));                        \
             }                                                                                                   \
             EK_STATIC_ALLOC_REGISTER(dev_serial_##id, EK_STATIC_ALLOC_ORDER_DEV, _static_alloc_init_dev_serial_##id)
 #    endif /* EKCFG_STATIC_ALLOC == 1 */
 
-#endif /* (EKCFG_DEV == 1) && (EKCFG_RINGBUF_SPSC == 1) */
+#endif /* (EKCFG_DEV == 1) && (EKCFG_STREAMBUF == 1) */
 
 #endif /* EK_DEV_SERIAL_H */
