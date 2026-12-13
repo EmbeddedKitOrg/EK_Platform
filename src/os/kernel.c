@@ -605,6 +605,15 @@ int ek_os_kernel_current_tid(void)
     return g_cur_thrd ? g_cur_thrd->tid : -ESRCH;
 }
 
+const char *ek_os_kernel_thread_name(int tid)
+{
+    uint32_t flags = ek_os_kernel_spin_lock();
+    os_thread_t *thrd = kernel_tid_to_thread_locked(tid);
+    const char *name = thrd ? thrd->name : NULL;
+    ek_os_kernel_spin_unlock(flags);
+    return name;
+}
+
 int ek_os_kernel_sched_lock(void)
 {
     if (ek_arch_in_isr()) return -EPERM;
