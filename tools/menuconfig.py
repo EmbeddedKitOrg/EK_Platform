@@ -219,6 +219,7 @@ def render_ek_conf_h(kconf, config_name: str) -> str:
         "EKCFG_VEC",
         "EKCFG_RINGBUF",
         "EKCFG_RINGBUF_SPSC",
+        "EKCFG_STREAMBUF",
         "EKCFG_STACK",
         "EKCFG_BITSTREAM",
         "EKCFG_SNAPSHOT",

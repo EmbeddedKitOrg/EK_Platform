@@ -36,6 +36,7 @@ set(EK_CONTAINER_SRCS
     ${CMAKE_CURRENT_SOURCE_DIR}/src/container/snapshot.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/container/stack.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/container/bitstream.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/container/streambuf.c
 )
 
 set(EK_SCHED_SRCS

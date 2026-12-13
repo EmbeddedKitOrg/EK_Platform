@@ -62,6 +62,7 @@ typedef struct
 #    define EK_STATIC_ALLOC_ORDER_STACK      (10)
 #    define EK_STATIC_ALLOC_ORDER_RINGBUF    (10)
 #    define EK_STATIC_ALLOC_ORDER_SNAPSHOT   (10)
+#    define EK_STATIC_ALLOC_ORDER_STREAMBUF  (10)
 #    define EK_STATIC_ALLOC_ORDER_EVOKE      (20)
 #    define EK_STATIC_ALLOC_ORDER_PT         (20)
 #    define EK_STATIC_ALLOC_ORDER_VFS_PATH   (30)

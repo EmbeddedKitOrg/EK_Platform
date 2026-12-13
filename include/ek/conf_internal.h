@@ -242,6 +242,9 @@
 #ifndef EKCFG_RINGBUF_SPSC
 #    define EKCFG_RINGBUF_SPSC (0) /**< SPSC 无锁环形缓冲区 */
 #endif
+#ifndef EKCFG_STREAMBUF
+#    define EKCFG_STREAMBUF (0) /**< 无锁 SPSC 字节流环形缓冲区 */
+#endif
 #ifndef EKCFG_STACK
 #    define EKCFG_STACK (0) /**< 通用栈 */
 #endif

@@ -89,6 +89,7 @@
 #define EKCFG_VEC          (0) /**< 动态数组 */
 #define EKCFG_RINGBUF      (0) /**< 通用环形缓冲区 */
 #define EKCFG_RINGBUF_SPSC (0) /**< SPSC 无锁环形缓冲区 */
+#define EKCFG_STREAMBUF    (0) /**< 无锁 SPSC 字节流环形缓冲区 */
 #define EKCFG_STACK        (0) /**< 通用栈 */
 #define EKCFG_BITSTREAM    (0) /**< 比特流读写 */
 #define EKCFG_SNAPSHOT     (0) /**< 快照 */
