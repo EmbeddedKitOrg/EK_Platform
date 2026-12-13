@@ -2,7 +2,7 @@ English | [简体中文](README.md)
 
 # EmbeddedKit (ek_platform)
 
-A lightweight embedded C foundation library (v7) for resource-constrained MCUs, providing data structures, TLSF memory management, leveled logging, assertions, an event-driven scheduler (evoke), cooperative microthreads (picothread), a Virtual File System (VFS), an embedded command-line Shell, a dual-slot Bootloader with OTA image packing/verification (boot), and a built-in tickless preemptive RTOS kernel (threads, semaphores, mutexes with priority inheritance, condition variables with Wait Morphing, barriers, message queues, zero-copy intrusive kfifo, work queues with delayed scheduling and threaded ISRs, stack overflow detection, and stack high-water-mark tracking). Supports both bare-metal and built-in RTOS modes with zero third-party RTOS dependencies, tailored on demand at compile time via configuration macros.
+A lightweight embedded C foundation library (v7) for resource-constrained MCUs, providing data structures, TLSF memory management, leveled logging, assertions, an event-driven scheduler (evoke), cooperative microthreads (picothread), a Virtual File System (VFS), an embedded command-line Shell, a dual-slot Bootloader with OTA image packing/verification (boot), and a built-in tickless preemptive RTOS kernel (threads, semaphores, mutexes with priority inheritance, condition variables with Wait Morphing, barriers, message queues, zero-copy intrusive fifo, work queues with delayed scheduling and threaded ISRs, stack overflow detection, and stack high-water-mark tracking). Supports both bare-metal and built-in RTOS modes with zero third-party RTOS dependencies, tailored on demand at compile time via configuration macros.
 
 ## Quick Start (CMake)
 
@@ -147,7 +147,7 @@ Attach a `POST_BUILD` step to a `SLOT0`-linked application target that invokes `
 | Macro | Default | Description |
 |---|---|---|
 | `EKCFG_MINIMAL` | `0` | Minimal preset: `1`=disable optional modules by default and enable via whitelist (also defaults `STATIC_ALLOC` / `EXPORT` / `ASSERT` / `LOG` / `HEAP_TLSF` / `ARCH_RAM_VECTOR` to `0`) |
-| `EKCFG_RTOS` | `0` | `0`=bare-metal, `1`=enable built-in tickless RTOS kernel (requires `EKCFG_ARCH=1`, `EKCFG_LIST=1`, and `EKCFG_ARCH_RAM_VECTOR=1` on Cortex-M; mutually exclusive with `EKCFG_EVOKE`; provides `thread`, `sem`, `mutex`, `condvar`, `barrier`, `msgq`, `kfifo`, `workq`) |
+| `EKCFG_RTOS` | `0` | `0`=bare-metal, `1`=enable built-in tickless RTOS kernel (requires `EKCFG_ARCH=1`, `EKCFG_LIST=1`, and `EKCFG_ARCH_RAM_VECTOR=1` on Cortex-M; mutually exclusive with `EKCFG_EVOKE`; provides `thread`, `sem`, `mutex`, `condvar`, `barrier`, `msgq`, `fifo`, `workq`) |
 | `EKCFG_PICOLIBC` | `1` | `1`=use picolibc adaptation layer (overridden by CMake `PICOLIBC`; forces `EKCFG_NEWLIB=0` and `EKCFG_IO_LWPRTF=0` when enabled) |
 | `EKCFG_NEWLIB` | `0` | `1`=enable bare-metal newlib/nanolibc syscall stubs (mutually exclusive with `EKCFG_PICOLIBC`) |
 | `EKCFG_IO_LWPRTF` | `0` | `1`=use built-in lwprintf (forced to `0` when `EKCFG_PICOLIBC=1`, delegating to standard `printf`) |
