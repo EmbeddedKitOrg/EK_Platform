@@ -13,7 +13,7 @@
 #define _EKLD_ARCH_CORTEXM (1)
 #include "ek/board_internal.h"
 
-ENTRY(Reset_Handler)
+ENTRY(ek_reset_handler)
 
 _sp = ORIGIN(RAM) + LENGTH(RAM);
 

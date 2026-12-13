@@ -3,7 +3,7 @@
  * @brief 通用 Cortex-M 启动文件
  * @author N1netyNine99
  *
- * 提供向量表、Reset_Handler、默认异常处理和 SystemInit 弱桩。
+ * 提供向量表、ek_reset_handler、默认异常处理和 SystemInit 弱桩。
  * Cortex-M 目标由 ek_platform 默认编译，编译时必须能通过 include
  * 搜索路径找到 ek_conf.h；EK_CONF_PATH 仅用于配置校验。
  *
@@ -53,21 +53,21 @@
 .type __ek_vectors, %object
 __ek_vectors:
     .word _sp
-    .word Reset_Handler
-    .word NMI_Handler
-    .word HardFault_Handler
-    .word MemManage_Handler
-    .word BusFault_Handler
-    .word UsageFault_Handler
+    .word ek_reset_handler
+    .word ek_nmi_handler
+    .word ek_hardfault_handler
+    .word ek_memmanage_handler
+    .word ek_busfault_handler
+    .word ek_usagefault_handler
     .word 0
     .word 0
     .word 0
     .word 0
-    .word SVC_Handler
-    .word DebugMon_Handler
+    .word ek_svc_handler
+    .word ek_debugmon_handler
     .word 0
-    .word PendSV_Handler
-    .word SysTick_Handler
+    .word ek_pendsv_handler
+    .word ek_systick_handler
 
 .rept EKCFG_ARCH_IRQ_COUNT
     .word ek_default_irq_handler
@@ -82,38 +82,38 @@ ek_default_irq_handler:
     b ek_default_irq_handler
 .size ek_default_irq_handler, . - ek_default_irq_handler
 
-.weak NMI_Handler
-.thumb_set NMI_Handler, ek_default_irq_handler
+.weak ek_nmi_handler
+.thumb_set ek_nmi_handler, ek_default_irq_handler
 
-.weak HardFault_Handler
-.thumb_set HardFault_Handler, ek_default_irq_handler
+.weak ek_hardfault_handler
+.thumb_set ek_hardfault_handler, ek_default_irq_handler
 
-.weak MemManage_Handler
-.thumb_set MemManage_Handler, ek_default_irq_handler
+.weak ek_memmanage_handler
+.thumb_set ek_memmanage_handler, ek_default_irq_handler
 
-.weak BusFault_Handler
-.thumb_set BusFault_Handler, ek_default_irq_handler
+.weak ek_busfault_handler
+.thumb_set ek_busfault_handler, ek_default_irq_handler
 
-.weak UsageFault_Handler
-.thumb_set UsageFault_Handler, ek_default_irq_handler
+.weak ek_usagefault_handler
+.thumb_set ek_usagefault_handler, ek_default_irq_handler
 
-.weak SVC_Handler
-.thumb_set SVC_Handler, ek_default_irq_handler
+.weak ek_svc_handler
+.thumb_set ek_svc_handler, ek_default_irq_handler
 
-.weak DebugMon_Handler
-.thumb_set DebugMon_Handler, ek_default_irq_handler
+.weak ek_debugmon_handler
+.thumb_set ek_debugmon_handler, ek_default_irq_handler
 
-.weak PendSV_Handler
-.thumb_set PendSV_Handler, ek_default_irq_handler
+.weak ek_pendsv_handler
+.thumb_set ek_pendsv_handler, ek_default_irq_handler
 
-.weak SysTick_Handler
-.thumb_set SysTick_Handler, ek_default_irq_handler
+.weak ek_systick_handler
+.thumb_set ek_systick_handler, ek_default_irq_handler
 
-.section .text.Reset_Handler, "ax", %progbits
-.weak Reset_Handler
-.type Reset_Handler, %function
+.section .text.ek_reset_handler, "ax", %progbits
+.weak ek_reset_handler
+.type ek_reset_handler, %function
 .thumb_func
-Reset_Handler:
+ek_reset_handler:
     ldr r0, =_sp
     mov sp, r0
 
@@ -185,7 +185,7 @@ Reset_Handler:
 #endif
 .Lek_main_returned:
     b .Lek_main_returned
-.size Reset_Handler, . - Reset_Handler
+.size ek_reset_handler, . - ek_reset_handler
 
 .section .text.SystemInit, "ax", %progbits
 .weak SystemInit
