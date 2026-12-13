@@ -298,7 +298,7 @@ int ek_dev_close(ek_dev_t *dev);
 /**
  * @brief 静态声明一个独立设备对象并自动注册
  *
- * @param handle 同一翻译单元内唯一的设备对象变量名（static ek_dev_t）
+ * @param handle 同一翻译单元内唯一的设备对象变量名（ek_dev_t）
  * @param name   设备名（单段，不含 '/'）
  * @param ops    设备操作表
  * @param priv   驱动私有上下文
@@ -308,7 +308,7 @@ int ek_dev_close(ek_dev_t *dev);
  *       此时 VFS 根节点已就绪。
  */
 #        define EK_DEFINE_DEV(handle, name, ops, priv, flags)                      \
-            static ek_dev_t handle;                                                \
+            ek_dev_t handle;                                                       \
             static int _static_alloc_init_##handle(void)                           \
             {                                                                      \
                 return ek_dev_register(&(handle), (name), (ops), (priv), (flags)); \

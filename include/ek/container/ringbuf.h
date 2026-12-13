@@ -119,7 +119,7 @@ void ek_ringbuf_destroy(ek_ringbuf_t *rb);
 
 /**
  * @brief 静态声明一个环形缓冲区并自动注册初始化
- * @param handle 缓冲区句柄变量名（static ek_ringbuf_t *）
+ * @param handle 缓冲区句柄变量名（ek_ringbuf_t *）
  * @param type   元素数据类型
  * @param amount 缓冲区容量（元素个数）
  *
@@ -133,7 +133,7 @@ void ek_ringbuf_destroy(ek_ringbuf_t *rb);
                     type align_; /* 把 union 对齐抬到元素对齐 */                                     \
                     uint8_t storage[EK_RINGBUF_STATIC_BUF_SIZE(sizeof(type), (amount))];             \
                 } handle##_mem;                                                                      \
-                static ek_ringbuf_t *handle;                                                         \
+                ek_ringbuf_t *handle;                                                                \
                 static int _static_alloc_init_##handle(void)                                         \
                 {                                                                                    \
                     handle = ek_ringbuf_create_static(                                               \
@@ -256,7 +256,7 @@ void ek_ringbuf_destroy_spsc(ek_ringbuf_spsc_t *rb);
 
 /**
  * @brief 静态声明一个 SPSC 环形缓冲区并自动注册初始化
- * @param handle 缓冲区句柄变量名（static ek_ringbuf_spsc_t *）
+ * @param handle 缓冲区句柄变量名（ek_ringbuf_spsc_t *）
  * @param type   元素数据类型
  * @param amount 底层槽位数量（须大于 1，实际最大可存元素数为 amount - 1）
  *
@@ -270,7 +270,7 @@ void ek_ringbuf_destroy_spsc(ek_ringbuf_spsc_t *rb);
                     type align_; /* 把 union 对齐抬到元素对齐 */                                     \
                     uint8_t storage[EK_RINGBUF_SPSC_STATIC_BUF_SIZE(sizeof(type), (amount))];        \
                 } handle##_mem;                                                                      \
-                static ek_ringbuf_spsc_t *handle;                                                    \
+                ek_ringbuf_spsc_t *handle;                                                           \
                 static int _static_alloc_init_##handle(void)                                         \
                 {                                                                                    \
                     handle = ek_ringbuf_create_spsc_static(                                          \

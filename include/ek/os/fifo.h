@@ -164,7 +164,7 @@ bool ek_os_fifo_is_empty(const ek_os_fifo_t *fifo);
 
 /**
  * @brief 静态声明一个侵入式 FIFO 队列并自动注册初始化
- * @param handle FIFO 句柄变量名（static ek_os_fifo_t *，初始化后指向静态缓冲区内的控制块）
+ * @param handle FIFO 句柄变量名（ek_os_fifo_t *，初始化后指向静态缓冲区内的控制块）
  *
  * @note 缓冲区按 alignof(ek_os_fifo_t) 对齐，大小为 EK_OS_FIFO_STATIC_BUF_SIZE。
  * @note 必须在 .c 文件作用域使用，且同一翻译单元内重复使用 handle 会重定义。
@@ -176,7 +176,7 @@ bool ek_os_fifo_is_empty(const ek_os_fifo_t *fifo);
                 ek_os_fifo_t fifo; /* 抬高 union 的对齐到 alignof(ek_os_fifo_t) */                     \
                 uint8_t storage[EK_OS_FIFO_STATIC_BUF_SIZE];                                           \
             } handle##_mem;                                                                            \
-            static ek_os_fifo_t *handle;                                                               \
+            ek_os_fifo_t *handle;                                                                      \
             static int _static_alloc_init_##handle(void)                                               \
             {                                                                                          \
                 handle = ek_os_fifo_create_static(handle##_mem.storage, sizeof(handle##_mem.storage)); \

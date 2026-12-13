@@ -156,7 +156,7 @@ int ek_os_msgq_count(ek_os_msgq_t *msgq);
 
 /**
  * @brief 静态声明一个消息队列并自动注册初始化
- * @param handle    消息队列句柄变量名（static ek_os_msgq_t *）
+ * @param handle    消息队列句柄变量名（ek_os_msgq_t *）
  * @param item_size 单条消息字节数（须为常量表达式）
  * @param depth     队列深度（须为常量表达式）
  *
@@ -170,7 +170,7 @@ int ek_os_msgq_count(ek_os_msgq_t *msgq);
                 ek_os_msgq_t msgq; /* 抬高 union 的对齐到 alignof(ek_os_msgq_t) */             \
                 uint8_t storage[EK_OS_MSGQ_STATIC_BUF_SIZE(item_size, depth)];                 \
             } handle##_mem;                                                                    \
-            static ek_os_msgq_t *handle;                                                       \
+            ek_os_msgq_t *handle;                                                              \
             static int _static_alloc_init_##handle(void)                                       \
             {                                                                                  \
                 handle = ek_os_msgq_create_static(                                             \

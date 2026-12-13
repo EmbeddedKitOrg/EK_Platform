@@ -77,7 +77,7 @@ ek_snapshot_t *ek_snapshot_create_static(void *buf, size_t size, size_t data_siz
 
 /**
  * @brief 定义静态初始化的快照对象
- * @param handle 快照对象名（static ek_snapshot_t *）
+ * @param handle 快照对象名（ek_snapshot_t *）
  * @param size 数据存储大小（字节）
  *
  * 展开 union 容器（快照对象与数据连续）与自动初始化函数，并注册到静态初始化机制
@@ -88,7 +88,7 @@ ek_snapshot_t *ek_snapshot_create_static(void *buf, size_t size, size_t data_siz
                 ek_snapshot_t snapshot;                                                                         \
                 uint8_t storage[EK_SNAPSHOT_STATIC_BUF_SIZE(size)];                                             \
             } handle##_mem;                                                                                     \
-            static ek_snapshot_t *handle;                                                                       \
+            ek_snapshot_t *handle;                                                                              \
             static int _static_alloc_init_##handle(void)                                                        \
             {                                                                                                   \
                 handle = ek_snapshot_create_static(handle##_mem.storage, sizeof(handle##_mem.storage), (size)); \

@@ -123,7 +123,7 @@ void ek_stack_destroy(ek_stack_t *sk);
 
 /**
  * @brief 静态声明一个栈并自动注册初始化
- * @param handle 栈句柄变量名（static ek_stack_t *）
+ * @param handle 栈句柄变量名（ek_stack_t *）
  * @param type   元素数据类型
  * @param amount 栈容量（元素个数）
  *
@@ -137,7 +137,7 @@ void ek_stack_destroy(ek_stack_t *sk);
                 type align_; /* 把 union 对齐抬到元素对齐 */                                     \
                 uint8_t storage[EK_STACK_STATIC_BUF_SIZE(sizeof(type), (amount))];               \
             } handle##_mem;                                                                      \
-            static ek_stack_t *handle;                                                           \
+            ek_stack_t *handle;                                                                  \
             static int _static_alloc_init_##handle(void)                                         \
             {                                                                                    \
                 handle = ek_stack_create_static(                                                 \

@@ -4,7 +4,7 @@
  * @author N1netyNine99
  *
  * 提供基于单工作线程的异步任务队列与延时执行机制：
- * 多个工作项（ek_os_work_t / ek_os_delay_work_t）可共享同一工作队列线程的栈空间，
+ * 多个工作项（ek_os_work_t / ek_os_work_delay_t）可共享同一工作队列线程的栈空间，
  * 由工作线程按序串行调用回调函数。
  *
  * @note 静态创建的对象在 destroy 后仍占用调用者缓冲区，内核通过内部生命周期标记
@@ -179,6 +179,55 @@ int ek_os_work_init(ek_os_work_t *w, ek_os_work_fn_t fn);
 int ek_os_work_delay_init(ek_os_work_delay_t *w, ek_os_work_fn_t fn);
 
 /**
+ * @brief 静态初始化普通工作项（适用于结构体嵌入等场景）
+ * @param name  工作项变量名或成员路径（如 s_ctx.work）
+ * @param fn_cb 工作项回调函数
+ */
+#    define EK_OS_WORK_INIT(name, fn_cb)            \
+        {                                           \
+            .node = EK_LIST_HEAD_INIT((name).node), \
+            .fn = (fn_cb),                          \
+            .q = NULL,                              \
+            .flag = 0U,                             \
+        }
+
+/**
+ * @brief 静态初始化延时工作项（适用于结构体嵌入等场景）
+ * @param name  延时工作项变量名或成员路径（如 s_ctx.dwork）
+ * @param fn_cb 工作项回调函数
+ */
+#    define EK_OS_WORK_DELAY_INIT(name, fn_cb)           \
+        {                                                \
+            .work = EK_OS_WORK_INIT((name).work, fn_cb), \
+            .deadline = 0,                               \
+        }
+
+/**
+ * @brief 快速静态定义一个普通工作项变量
+ * @param name  工作项变量名（类型为 ek_os_work_t）
+ * @param fn_cb 工作项回调函数
+ */
+#    define EK_DEFINE_OS_WORK(name, fn_cb) ek_os_work_t name = EK_OS_WORK_INIT(name, fn_cb)
+
+/**
+ * @brief 快速静态定义一个延时工作项变量
+ * @param name  延时工作项变量名（类型为 ek_os_work_delay_t）
+ * @param fn_cb 工作项回调函数
+ */
+#    define EK_DEFINE_OS_WORK_DELAY(name, fn_cb) ek_os_work_delay_t name = EK_OS_WORK_DELAY_INIT(name, fn_cb)
+
+/**
+ * @brief 将延时工作项的内嵌 work 指针还原为外层延时工作项指针
+ * @param work 回调收到的工作项指针（必须指向 ek_os_work_delay_t::work）
+ * @return 对应的延时工作项指针；work 为 NULL 时返回 NULL
+ */
+__EK_STATIC_INLINE ek_os_work_delay_t *ek_os_work_to_delay(ek_os_work_t *work)
+{
+    if (!work) return NULL;
+    return EK_CONTAINER_OF(work, ek_os_work_delay_t, work);
+}
+
+/**
  * @brief 查询工作项当前状态位掩码
  * @param w 工作项句柄
  * @return 非负状态位掩码（取值见 enum ek_os_work_state_e 组合，空闲为 0）
@@ -293,7 +342,7 @@ int ek_os_workq_flush(ek_os_workq_t *wq, int64_t timeout);
 
 /**
  * @brief 静态声明一个工作队列并自动注册初始化
- * @param handle     工作队列句柄变量名（static ek_os_workq_t *，初始化后指向静态缓冲区内的控制块）
+ * @param handle     工作队列句柄变量名（ek_os_workq_t *，初始化后指向静态缓冲区内的控制块）
  * @param prio       工作线程基础优先级（数值越小优先级越高）
  * @param stack_size 工作线程栈大小（字节，不得小于 EKCFG_OS_THREAD_MIN_STACK）
  *
@@ -307,7 +356,7 @@ int ek_os_workq_flush(ek_os_workq_t *wq, int64_t timeout);
                 uint64_t align; /* 确保同时满足 alignof(ek_os_workq_t) 与 8 字节栈对齐 */                           \
                 uint8_t storage[EK_OS_WORKQ_STATIC_BUF_SIZE(stack_size)];                                           \
             } handle##_mem;                                                                                         \
-            static ek_os_workq_t *handle;                                                                           \
+            ek_os_workq_t *handle;                                                                                  \
             static int _static_alloc_init_##handle(void)                                                            \
             {                                                                                                       \
                 handle =                                                                                            \
@@ -335,12 +384,7 @@ ek_os_workq_t *ek_os_workq_isr(void);
 
 #        if (defined(__arm__) || defined(__thumb__)) && (EKCFG_EXPORT == 1 || EKCFG_STATIC_ALLOC == 1)
 #            define _EK_DEFINE_OS_WORKQ_ISR_IMPL2(id, irqn, top_fn, bottom_fn)              \
-                static ek_os_work_t _ek_wq_isr_work_##id = {                                \
-                    EK_LIST_HEAD_INIT(_ek_wq_isr_work_##id.node),                           \
-                    (bottom_fn),                                                            \
-                    NULL,                                                                   \
-                    0U,                                                                     \
-                };                                                                          \
+                EK_DEFINE_OS_WORK(_ek_wq_isr_work_##id, bottom_fn);                         \
                 static void _ek_wq_isr_entry_##id(void)                                     \
                 {                                                                           \
                     ek_os_work_isr_top_fn_t top = (top_fn);                                 \
