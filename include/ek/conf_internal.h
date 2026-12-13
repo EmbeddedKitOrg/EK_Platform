@@ -242,6 +242,9 @@
 #ifndef EKCFG_RINGBUF_SPSC
 #    define EKCFG_RINGBUF_SPSC (0) /**< SPSC 无锁环形缓冲区 */
 #endif
+#ifndef EKCFG_STREAMBUF
+#    define EKCFG_STREAMBUF (0) /**< 无锁 SPSC 字节流环形缓冲区 */
+#endif
 #ifndef EKCFG_STACK
 #    define EKCFG_STACK (0) /**< 通用栈 */
 #endif
@@ -288,6 +291,14 @@
 #    if EKCFG_PT_PRIO_LOWEST > 31
 #        error "EKCFG_PT_PRIO_LOWEST must be <= 31 (ready mask is 32-bit)"
 #    endif
+#endif
+
+/* ========================================================================
+ * 设备与总线框架 (dev)
+ * ======================================================================== */
+
+#ifndef EKCFG_DEV
+#    define EKCFG_DEV (0) /**< 设备与总线框架 (ek/dev) */
 #endif
 
 /* ========================================================================
@@ -471,6 +482,10 @@
 #    if defined(EKCFG_PICOTHREAD_MSG) && (EKCFG_PICOTHREAD_MSG)
 #        error "EKCFG_PICOTHREAD_MSG requires EKCFG_PICOTHREAD=1"
 #    endif
+#endif
+
+#if !DEPEND_ON(EKCFG_DEV, EKCFG_LIST)
+#    error "EKCFG_DEV requires EKCFG_LIST=1"
 #endif
 
 #if !DEPEND_ON(EKCFG_SHELL, EKCFG_VFS)

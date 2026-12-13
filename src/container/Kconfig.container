@@ -24,6 +24,10 @@ menu "Containers"
         bool "Lock-free SPSC ring buffer (ringbuf_spsc)"
         default n
 
+    config EKCFG_STREAMBUF
+        bool "Lock-free SPSC byte stream buffer (streambuf)"
+        default n
+
     config EKCFG_STACK
         bool "Generic stack (stack)"
         default n

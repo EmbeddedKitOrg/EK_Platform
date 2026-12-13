@@ -89,6 +89,7 @@
 #define EKCFG_VEC          (0) /**< 动态数组 */
 #define EKCFG_RINGBUF      (0) /**< 通用环形缓冲区 */
 #define EKCFG_RINGBUF_SPSC (0) /**< SPSC 无锁环形缓冲区 */
+#define EKCFG_STREAMBUF    (0) /**< 无锁 SPSC 字节流环形缓冲区 */
 #define EKCFG_STACK        (0) /**< 通用栈 */
 #define EKCFG_BITSTREAM    (0) /**< 比特流读写 */
 #define EKCFG_SNAPSHOT     (0) /**< 快照 */
@@ -113,6 +114,12 @@
 #    define EKCFG_PICOTHREAD_MSG (0) /**< 微线程消息队列 (依赖 RINGBUF) */
 #    define EKCFG_PT_PRIO_LOWEST (31) /**< 微线程最低优先级，就绪队列档位数为该值 + 1 */
 #endif
+
+/* ========================================================================
+ * 设备与总线框架 (dev)
+ * ======================================================================== */
+
+#define EKCFG_DEV (0) /**< 设备与总线框架 (依赖 LIST，开启 VFS 时自动挂载 /dev/<name>) */
 
 /* ========================================================================
  * VFS 虚拟文件系统

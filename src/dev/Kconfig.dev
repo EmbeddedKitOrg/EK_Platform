@@ -1,0 +1,11 @@
+menu "Device & Bus Framework (dev)"
+
+    config EKCFG_DEV
+        bool "Enable Device & Bus Framework"
+        default n
+        select EKCFG_LIST
+        help
+            Enable the unified ek/dev device object model, SPI/I2C bus
+            controllers, and serial character device abstraction.
+
+endmenu

@@ -219,6 +219,7 @@ def render_ek_conf_h(kconf, config_name: str) -> str:
         "EKCFG_VEC",
         "EKCFG_RINGBUF",
         "EKCFG_RINGBUF_SPSC",
+        "EKCFG_STREAMBUF",
         "EKCFG_STACK",
         "EKCFG_BITSTREAM",
         "EKCFG_SNAPSHOT",
@@ -256,6 +257,15 @@ def render_ek_conf_h(kconf, config_name: str) -> str:
         if _sym_bool(kconf, "EKCFG_OS_ISR_WORKQ"):
             _emit_int(lines, kconf, "EKCFG_OS_ISR_WORKQ_PRIO")
             _emit_int(lines, kconf, "EKCFG_OS_ISR_WORKQ_STACK")
+
+    lines.extend([
+        "",
+        "/* ========================================================================",
+        " * 设备与总线框架 (dev)",
+        " * ======================================================================== */",
+        "",
+    ])
+    _emit_bool(lines, kconf, "EKCFG_DEV")
 
     lines.extend([
         "",

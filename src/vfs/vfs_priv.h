@@ -30,15 +30,15 @@ struct vfs_node
     struct vfs_node *parent; /**< 父节点；根节点为 NULL */
     struct vfs_node *child; /**< 第一个子节点 */
     struct vfs_node *sibling; /**< 下一个兄弟节点 */
-    const ek_vfs_ops_t *ops; /**< 文件操作表；DIR/BUS 为 NULL */
-    void *priv; /**< 节点私有数据；BUS 指向 ek_vfs_bus_t */
+    const ek_vfs_ops_t *ops; /**< 文件操作表；DIR 为 NULL */
+    void *priv; /**< 节点私有数据 */
 
     union
     {
         uint32_t attr; /**< 节点属性原始值 */
         struct
         {
-            uint8_t type; /**< 节点类型：DIR / BUS / DEV / MOUNT */
+            uint8_t type; /**< 节点类型：DIR / DEV / MOUNT */
             uint8_t flags; /**< 节点标志位，当前保留 */
             uint8_t ref_count; /**< 当前打开实例数量；非 0 时 unregister 返回 -EBUSY */
             uint8_t name_len; /**< 节点名长度，不包含结尾 '\0' */
@@ -64,11 +64,11 @@ struct vfs_file
 /**
  * @brief 判断节点类型是否可作为目录遍历
  * @param type VFS 节点类型
- * @return true 表示 DIR 或 BUS
+ * @return true 表示 DIR
  */
 static inline bool vfs_type_is_dir(uint8_t type)
 {
-    return type == EK_VFS_DIR || type == EK_VFS_BUS;
+    return type == EK_VFS_DIR;
 }
 
 /**

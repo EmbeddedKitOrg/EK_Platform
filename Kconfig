@@ -50,6 +50,7 @@ mainmenu "EmbeddedKit (ek_platform) Configuration"
 
     endmenu
 
+    rsource "src/dev/Kconfig.dev"
     rsource "src/vfs/Kconfig.vfs"
     rsource "src/shell/Kconfig.shell"
     rsource "src/boot/Kconfig.boot"

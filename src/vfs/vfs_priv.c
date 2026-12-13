@@ -197,7 +197,7 @@ vfs_node_t *look_up(const char *path, const char **remain_path)
             return curr;
         }
 
-        // 只有目录类节点（DIR/BUS）才可以继续向下遍历
+        // 只有目录节点（DIR）才可以继续向下遍历
         if (!vfs_type_is_dir(curr->type)) return NULL;
 
         // 在当前的层级里找到了对应的 token

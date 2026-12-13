@@ -36,6 +36,7 @@ set(EK_CONTAINER_SRCS
     ${CMAKE_CURRENT_SOURCE_DIR}/src/container/snapshot.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/container/stack.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/container/bitstream.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/container/streambuf.c
 )
 
 set(EK_SCHED_SRCS
@@ -43,10 +44,16 @@ set(EK_SCHED_SRCS
     ${CMAKE_CURRENT_SOURCE_DIR}/src/sched/picothread.c
 )
 
+set(EK_DEV_SRCS
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/dev/dev.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/dev/spi_bus.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/dev/i2c_bus.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/dev/serial.c
+)
+
 set(EK_VFS_SRCS
     ${CMAKE_CURRENT_SOURCE_DIR}/src/vfs/vfs_priv.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/vfs/vfs_core.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/vfs/vfs_bus.c
 )
 
 set(EK_SHELL_SRCS
@@ -61,7 +68,7 @@ set(EK_OS_SRCS
     ${CMAKE_CURRENT_SOURCE_DIR}/src/os/sem.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/os/condvar.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/os/barrier.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/os/kfifo.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/os/fifo.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/os/workq.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/os/rwlock.c
 )
@@ -109,6 +116,7 @@ set(EK_SRCS
     ${EK_CORES_SRCS}
     ${EK_MEM_SRCS}
     ${EK_CONTAINER_SRCS}
+    ${EK_DEV_SRCS}
     ${EK_SCHED_SRCS}
     ${EK_VFS_SRCS}
     ${EK_SHELL_SRCS}
