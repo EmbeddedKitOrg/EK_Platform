@@ -1,0 +1,176 @@
+/**
+ * @defgroup ek_core 核心基础 (core)
+ * @brief 基础类型与宏、编译器抽象、硬件架构层、分级日志、断言、标准 IO 与自动初始化导出。
+ * @{
+ *   @defgroup ek_core_def 基础定义与版本号 (def.h)
+ *   @brief 版本号常量、构建模式宏、基础类型与通用数学/位运算/错误处理宏。
+ *
+ *   @defgroup ek_core_compiler 编译器抽象 (compiler.h)
+ *   @brief 跨 GCC / Clang / ARMCC 编译器属性、内联与段放置宏。
+ *
+ *   @defgroup ek_core_arch 硬件架构抽象 (arch.h)
+ *   @brief 内存屏障、临界区、中断管理、VTOR 重定向、固件跳转、系统重启与 Coredump 钩子。
+ *
+ *   @defgroup ek_core_io 标准输入输出 (io.h)
+ *   @brief 统一标准流读写接口，支持 VFS 控制台绑定与非 VFS 回调适配。
+ *
+ *   @defgroup ek_core_log 分级日志 (log.h)
+ *   @brief 支持颜色、标签与时间戳的多级日志输出宏及端口钩子。
+ *
+ *   @defgroup ek_core_assert 断言 (assert.h)
+ *   @brief 运行期断言宏、精简模式与可覆写断言钩子。
+ *
+ *   @defgroup ek_core_export 自动初始化导出 (export.h)
+ *   @brief 五阶段（BOOT / CORE / BOARD / SERVICE / APP）链接器段自动初始化机制。
+ * @}
+ */
+
+/**
+ * @defgroup ek_mem 内存管理 (mem)
+ * @brief O(1) 实时动态堆分配器（TLSF）与链接器段静态对象注册机制。
+ * @{
+ *   @defgroup ek_mem_heap 实时内存堆 (heap.h)
+ *   @brief 基于 TLSF 的实时内存分配接口与多池管理。
+ *
+ *   @defgroup ek_mem_static_alloc 静态对象分配 (static_alloc.h)
+ *   @brief 编译期静态对象链接器段登记、顺序常量与统一初始化入口。
+ * @}
+ */
+
+/**
+ * @defgroup ek_container 数据结构与容器 (container)
+ * @brief 面向嵌入式场景的零额外依赖通用容器与无锁缓冲区。
+ * @{
+ *   @defgroup ek_container_list 侵入式双向循环链表 (list.h)
+ *   @brief 零堆分配侵入式双向循环链表及遍历宏。
+ *
+ *   @defgroup ek_container_vec 动态数组 (vec.h)
+ *   @brief 类型安全的可自动扩容动态数组。
+ *
+ *   @defgroup ek_container_str 动态字符串 (str.h)
+ *   @brief 自动管理容量的动态字符串容器。
+ *
+ *   @defgroup ek_container_str_view 字符串视图 (str_view.h)
+ *   @brief 零拷贝只读字符串切片视图。
+ *
+ *   @defgroup ek_container_ringbuf 环形缓冲区 (ringbuf.h)
+ *   @brief 通用定长元素环形缓冲区与无锁 SPSC 环形缓冲区。
+ *
+ *   @defgroup ek_container_streambuf 无锁字节流缓冲区 (streambuf.h)
+ *   @brief 仿 Linux kfifo 的 2 的幂容量 SPSC 无锁字节流容器（支持 DMA 线性区间零拷贝）。
+ *
+ *   @defgroup ek_container_stack 通用栈 (stack.h)
+ *   @brief 支持动态与静态内存创建的通用 LIFO 栈。
+ *
+ *   @defgroup ek_container_snapshot 状态快照 (snapshot.h)
+ *   @brief 多读者/单写者状态快照容器。
+ *
+ *   @defgroup ek_container_bitstream 比特流读写 (bitstream.h)
+ *   @brief 按位读写与协议封包/解包辅助工具。
+ *
+ *   @defgroup ek_container_shared_ptr 引用计数共享指针 (shared_ptr.h)
+ *   @brief 轻量级引用计数共享指针。
+ * @}
+ */
+
+/**
+ * @defgroup ek_dev 设备与总线框架 (dev)
+ * @brief 统一设备驱动抽象、串口设备以及 I2C / SPI 总线模型。
+ * @{
+ *   @defgroup ek_dev_dev 通用设备模型 (dev.h)
+ *   @brief 设备基类、操作表、静态/动态注册与 VFS 自动挂载。
+ *
+ *   @defgroup ek_dev_serial 串口设备 (serial.h)
+ *   @brief 基于 streambuf 的异步串口框架（支持中断、DMA 零拷贝与异常态轮询）。
+ *
+ *   @defgroup ek_dev_i2c_bus I2C 总线与设备 (i2c_bus.h)
+ *   @brief I2C 总线控制器抽象、设备封装与 RTOS 互斥保护。
+ *
+ *   @defgroup ek_dev_spi_bus SPI 总线与设备 (spi_bus.h)
+ *   @brief SPI 总线控制器抽象、片选与传输事务封装。
+ * @}
+ */
+
+/**
+ * @defgroup ek_vfs 虚拟文件系统 (vfs)
+ * @brief 轻量级静态节点池 VFS、文件描述符分发与标准流热重定向。
+ * @{
+ *   @defgroup ek_vfs_vfs_core VFS 核心接口 (vfs_core.h)
+ *   @brief 路径注册/注销、open/read/write/ioctl/poll/close 与标准流绑定。
+ *
+ *   @defgroup ek_vfs_vfs_type VFS 类型与常量 (vfs_type.h)
+ *   @brief VFS 节点、文件描述符、操作表与打开标志定义。
+ * @}
+ */
+
+/**
+ * @defgroup ek_shell 命令行解释器 (shell)
+ * @brief 基于 VFS 的嵌入式交互式 Shell，支持静态命令段导出、VT100 行编辑与 UTF-8。
+ * @{
+ *   @defgroup ek_shell_shell Shell 核心接口 (shell.h)
+ *   @brief Shell 实例管理、命令注册宏 EK_DEFINE_SHELL_CMD 与轮询入口。
+ *
+ *   @defgroup ek_shell_shell_keys 终端按键定义 (shell_keys.h)
+ *   @brief VT100/ANSI 控制字符与行编辑按键常量。
+ * @}
+ */
+
+/**
+ * @defgroup ek_sched 裸机调度器 (sched)
+ * @brief 适用于无 RTOS 场景的轻量级事件驱动与协作式微线程调度器。
+ * @{
+ *   @defgroup ek_sched_evoke 事件驱动调度器 (evoke.h)
+ *   @brief 事件、定时器与深度睡眠回调驱动的裸机任务框架。
+ *
+ *   @defgroup ek_sched_picothread 协作式微线程 (picothread.h)
+ *   @brief 无栈协程风格微线程，支持优先级调度、信号量与消息队列。
+ * @}
+ */
+
+/**
+ * @defgroup ek_os 内置 RTOS 内核 (os)
+ * @brief 零第三方依赖的无滴答抢占式 RTOS 内核与全套同步/通信原语。
+ * @{
+ *   @defgroup ek_os_kernel 内核调度与时间 (kernel.h)
+ *   @brief 调度器启停、无滴答时间基、临界区、调度器锁、线程查询与内核钩子。
+ *
+ *   @defgroup ek_os_thread 线程管理 (thread.h)
+ *   @brief 线程动态/静态创建、挂起恢复、优先级控制、join/exit、休眠与栈高水位查询。
+ *
+ *   @defgroup ek_os_sem 信号量 (sem.h)
+ *   @brief 计数信号量与二进制信号量（支持中断安全释放）。
+ *
+ *   @defgroup ek_os_mutex 互斥量 (mutex.h)
+ *   @brief 支持递归重入与级联优先级继承的互斥锁。
+ *
+ *   @defgroup ek_os_rwlock 读写锁 (rwlock.h)
+ *   @brief 写者优先防饥饿读写锁（支持 tryrdlock / trywrlock 与超时）。
+ *
+ *   @defgroup ek_os_condvar 条件变量 (condvar.h)
+ *   @brief 支持 Wait Morphing 优化的线程条件变量。
+ *
+ *   @defgroup ek_os_barrier 同步屏障 (barrier.h)
+ *   @brief 多线程周期性汇合同步屏障。
+ *
+ *   @defgroup ek_os_msgq 消息队列 (msgq.h)
+ *   @brief 定长元素阻塞式消息队列（支持中断安全投递）。
+ *
+ *   @defgroup ek_os_fifo 侵入式 FIFO (fifo.h)
+ *   @brief 零拷贝侵入式阻塞队列。
+ *
+ *   @defgroup ek_os_workq 工作队列 (workq.h)
+ *   @brief 支持即时/延时提交、取消、排空与中断线程化（EK_DEFINE_OS_WORKQ_ISR）的工作队列。
+ *
+ *   @defgroup ek_os_osal OSAL 聚合头文件 (osal.h)
+ *   @brief 一键引入全部 RTOS 原语头文件的聚合入口。
+ * @}
+ */
+
+/**
+ * @defgroup ek_boot 启动引导与 OTA (boot)
+ * @brief 双槽 Bootloader 启动仲裁、双层 IEEE 802.3 CRC-32 校验与 SLOT1 流式写入。
+ * @{
+ *   @defgroup ek_boot_boot Bootloader 与 OTA 接口 (boot.h)
+ *   @brief 32B 镜像元数据、单/双介质 Flash 抽象、启动仲裁 ek_boot_run 与流式写入器。
+ * @}
+ */

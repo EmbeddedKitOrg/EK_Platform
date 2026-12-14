@@ -1,0 +1,169 @@
+# Doxyfile for EmbeddedKit (ek_platform)
+# 本地生成：在 lib/ek_platform 目录下执行 `doxygen Doxyfile`
+# 输出位置：build/html/index.html
+
+# ---------------------------------------------------------------------------
+# 项目基本信息
+# ---------------------------------------------------------------------------
+PROJECT_NAME           = "ek_platform"
+PROJECT_NUMBER         = "v7.2.1"
+PROJECT_BRIEF          = "面向资源受限 MCU 的轻量级嵌入式 C 基础库与内置无滴答 RTOS"
+OUTPUT_DIRECTORY       = build
+CREATE_SUBDIRS         = NO
+OUTPUT_LANGUAGE        = Chinese
+OPTIMIZE_OUTPUT_FOR_C  = YES
+MARKDOWN_SUPPORT       = YES
+AUTOLINK_SUPPORT       = YES
+TOC_INCLUDE_HEADINGS   = 3
+
+# ---------------------------------------------------------------------------
+# 输入与过滤
+# ---------------------------------------------------------------------------
+INPUT                  = README.md \
+                         CHANGELOG.md \
+                         docs/groups.dox \
+                         include/ek
+INPUT_ENCODING         = UTF-8
+FILE_PATTERNS          = *.h *.md *.dox
+RECURSIVE              = YES
+EXCLUDE                = include/ek/conf_internal.h \
+                         include/ek/board_internal.h
+INPUT_FILTER           = "python3 docs/doxy_filter.py"
+USE_MDFILE_AS_MAINPAGE = README.md
+LAYOUT_FILE            = docs/DoxygenLayout.xml
+STRIP_FROM_PATH        = .
+STRIP_FROM_INC_PATH    = include
+
+# ---------------------------------------------------------------------------
+# 提取与展示控制
+# ---------------------------------------------------------------------------
+EXTRACT_ALL            = NO
+EXTRACT_PRIVATE        = NO
+EXTRACT_STATIC         = NO
+EXTRACT_LOCAL_CLASSES  = NO
+HIDE_UNDOC_MEMBERS     = YES
+HIDE_UNDOC_CLASSES     = YES
+SHOW_INCLUDE_FILES     = YES
+SHOW_GROUPED_MEMB_INC  = YES
+SORT_MEMBER_DOCS       = NO
+SORT_BRIEF_DOCS        = NO
+FULL_PATH_NAMES        = YES
+JAVADOC_AUTOBRIEF      = NO
+QT_AUTOBRIEF           = NO
+BUILTIN_STL_SUPPORT    = NO
+WARN_IF_UNDOCUMENTED   = NO
+WARN_IF_DOC_ERROR      = YES
+WARN_NO_PARAMDOC       = YES
+WARN_AS_ERROR          = NO
+
+# ---------------------------------------------------------------------------
+# 预处理（展开所有模块开关，确保互斥模块 API 同时进入文档）
+# ---------------------------------------------------------------------------
+ENABLE_PREPROCESSING   = YES
+MACRO_EXPANSION        = YES
+EXPAND_ONLY_PREDEF     = YES
+SKIP_FUNCTION_MACROS   = NO
+SEARCH_INCLUDES        = YES
+INCLUDE_PATH           = include
+
+PREDEFINED             = __DOXYGEN__=1 \
+                         EK_CONF_INTERNAL_H=1 \
+                         EK_BOARD_INTERNAL_H=1 \
+                         EKCFG_MINIMAL=0 \
+                         EKCFG_DEBUG=1 \
+                         EKCFG_RELEASE=0 \
+                         EKCFG_PICOLIBC=0 \
+                         EKCFG_NEWLIB=0 \
+                         EKCFG_IO_LWPRTF=0 \
+                         EKCFG_STATIC_ALLOC=1 \
+                         EKCFG_EXPORT=1 \
+                         EKCFG_ASSERT=1 \
+                         EKCFG_ASSERT_TINY=0 \
+                         EKCFG_ASSERT_LOG=1 \
+                         EKCFG_LOG=1 \
+                         EKCFG_LOG_DEBUG=1 \
+                         EKCFG_LOG_COLOR=1 \
+                         EKCFG_LOG_BUF_SIZE=128 \
+                         EKCFG_ARCH=1 \
+                         EKCFG_ARCH_RAM_VECTOR=1 \
+                         EKCFG_ARCH_IRQ_COUNT=91 \
+                         EKCFG_HEAP_TLSF=1 \
+                         EKCFG_HEAP_SIZE=30720 \
+                         EKCFG_STR=1 \
+                         EKCFG_STR_VIEW=1 \
+                         EKCFG_LIST=1 \
+                         EKCFG_VEC=1 \
+                         EKCFG_RINGBUF=1 \
+                         EKCFG_RINGBUF_SPSC=1 \
+                         EKCFG_STREAMBUF=1 \
+                         EKCFG_STACK=1 \
+                         EKCFG_BITSTREAM=1 \
+                         EKCFG_SNAPSHOT=1 \
+                         EKCFG_SHARED_PTR=1 \
+                         EKCFG_EVOKE=1 \
+                         EKCFG_PICOTHREAD=1 \
+                         EKCFG_PICOTHREAD_SEM=1 \
+                         EKCFG_PICOTHREAD_MSG=1 \
+                         EKCFG_DEV=1 \
+                         EKCFG_VFS=1 \
+                         EKCFG_VFS_TREE_DUMP_UTF8=1 \
+                         EKCFG_SHELL=1 \
+                         EKCFG_SHELL_UTF8=1 \
+                         EKCFG_SHELL_BUILTIN_CMDS=1 \
+                         EKCFG_RTOS=1 \
+                         EKCFG_OS_KERNEL_TIMEBASE_HZ=1000000U \
+                         EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK=2 \
+                         EKCFG_OS_ISR_WORKQ=1 \
+                         EKCFG_BOOT=1 \
+                         EKCFG_BOOT_ROLE=0 \
+                         EKCFG_BOOT_PROG_ALIGN=4 \
+                         EKCFG_BOOT_XFER_BUF_SIZE=128 \
+                         __EK_STATIC_INLINE="static inline" \
+                         __EK_ALWAYS_INLINE="static inline" \
+                         __EK_INLINE="inline" \
+                         __EK_NO_RETURN= \
+                         __EK_WEAK= \
+                         __EK_USED= \
+                         __EK_PACKED= \
+                         __EK_PACKED_STRUCT=struct \
+                         "__EK_ALIGNED(x)=" \
+                         "__EK_SECTION(x)=" \
+                         "__EK_CLEANUP(fn)="
+
+# ---------------------------------------------------------------------------
+# HTML 输出与 doxygen-awesome-css 现代主题
+# ---------------------------------------------------------------------------
+GENERATE_HTML          = YES
+HTML_OUTPUT            = html
+HTML_HEADER            = docs/theme/header.html
+HTML_EXTRA_STYLESHEET  = docs/theme/doxygen-awesome.css \
+                         docs/theme/doxygen-awesome-sidebar-only.css \
+                         docs/theme/doxygen-awesome-sidebar-only-darkmode-toggle.css \
+                         docs/theme/custom.css
+HTML_EXTRA_FILES       = docs/theme/doxygen-awesome-darkmode-toggle.js \
+                         docs/theme/doxygen-awesome-fragment-copy-button.js \
+                         docs/theme/doxygen-awesome-interactive-toc.js
+HTML_COLORSTYLE        = LIGHT
+HTML_DYNAMIC_SECTIONS  = YES
+HTML_COPY_CLIPBOARD    = NO
+GENERATE_TREEVIEW      = YES
+DISABLE_INDEX          = NO
+FULL_SIDEBAR           = NO
+SEARCHENGINE           = YES
+SOURCE_BROWSER         = YES
+INLINE_SOURCES         = NO
+STRIP_CODE_COMMENTS    = NO
+
+# 关闭不需要的其他输出格式
+GENERATE_LATEX         = NO
+GENERATE_MAN           = NO
+GENERATE_RTF           = NO
+GENERATE_XML           = NO
+
+# ---------------------------------------------------------------------------
+# 关闭杂乱的自动包含图（保持 API 页面紧凑直观）
+# ---------------------------------------------------------------------------
+HAVE_DOT               = NO
+INCLUDE_GRAPH          = NO
+INCLUDED_BY_GRAPH      = NO
+COLLABORATION_GRAPH    = NO
