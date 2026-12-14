@@ -6,6 +6,17 @@
 
 ## [Unreleased]
 
+## [7.2.2] - 2026-12-14
+
+### 变更
+
+- 版本宏更新：`EK_VERSION_PATCH` 1 → 2（`7.2.2`）。
+- 同步更新 `Doxyfile` 默认版本号为 `v7.2.2`。
+
+### 移除
+
+- 移除 `include/ek/core/arch.h` 中冗余的 `HardFault_IRQn` 宏兜底定义（Cortex-M 故障异常已在 `startup.S` 中统一提供 `.weak ek_*_handler` 覆写入口，无需通过 `EK_DEFINE_ARCH_IRQ(HardFault_IRQn, ...)` 安装）。
+
 ## [7.2.1] - 2026-12-14
 
 ### 新增
@@ -357,4 +368,5 @@
 [7.1.0]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.0.0...v7.1.0
 [7.2.0]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.1.0...v7.2.0
 [7.2.1]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.2.0...v7.2.1
-[Unreleased]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.2.1...HEAD
+[7.2.2]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.2.1...v7.2.2
+[Unreleased]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.2.2...HEAD

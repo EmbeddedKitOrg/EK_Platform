@@ -141,12 +141,6 @@ __EK_NO_RETURN void ek_arch_reboot(void);
  */
 void ek_arch_coredump_hook(void);
 
-#    if defined(__arm__) || defined(__thumb__)
-#        ifndef HardFault_IRQn
-#            define HardFault_IRQn (-13) /**< Cortex-M HardFault 异常编号（厂商 CMSIS IRQn_Type 普遍未定义该项） */
-#        endif
-#    endif
-
 #    if (defined(__arm__) || defined(__thumb__)) && (EKCFG_ARCH_RAM_VECTOR == 1) && \
         (EKCFG_EXPORT == 1 || EKCFG_STATIC_ALLOC == 1)
 
