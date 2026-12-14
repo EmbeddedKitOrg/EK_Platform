@@ -4,7 +4,7 @@
 
 > 在线 API 文档（Doxygen）：<https://embeddedkitorg.github.io/EK_Platform/>（也可在库根目录运行 `doxygen Doxyfile` 本地生成 `build/html/index.html`）
 
-面向资源受限 MCU 的轻量级嵌入式 C 基础库（v7），提供数据结构（含无锁字节流缓冲区 `streambuf`）、TLSF 内存管理、分级日志、断言、事件驱动调度器（evoke）、协作式微线程（picothread）、设备与总线框架（dev：serial / I2C / SPI）、VFS 虚拟文件系统、嵌入式命令行解释器（Shell）、双槽 Bootloader 与 OTA 固件打包/校验（boot）、Cortex-M HardFault Coredump，以及内置无滴答抢占式 RTOS 内核（线程、信号量、带优先级继承的互斥量、写者优先读写锁、支持 Wait Morphing 的条件变量、屏障、消息队列、侵入式零拷贝 fifo、支持延时调度与中断线程化的工作队列、栈溢出检测与高水位线）。支持裸机与内置 RTOS 两种模式，零第三方 RTOS 依赖，通过编译期宏按需裁剪。
+面向资源受限 MCU 的轻量级嵌入式 C 基础库（v7），提供数据结构（含无锁字节流缓冲区 `streambuf`）、TLSF 内存管理、分级日志、断言、事件驱动调度器（evoke）、协作式微线程（picothread）、设备与总线框架（dev：serial / I2C / SPI）、VFS 虚拟文件系统、嵌入式命令行解释器（Shell）、双槽 Bootloader 与 OTA 固件打包/校验（boot）、Cortex-M 故障 Coredump（HardFault / MemManage / BusFault / UsageFault），以及内置无滴答抢占式 RTOS 内核（线程、信号量、带优先级继承的互斥量、写者优先读写锁、支持 Wait Morphing 的条件变量、屏障、消息队列、侵入式零拷贝 fifo、支持延时调度与中断线程化的工作队列、栈溢出检测与高水位线）。支持裸机与内置 RTOS 两种模式，零第三方 RTOS 依赖，通过编译期宏按需裁剪。
 
 ## 快速使用（CMake）
 
@@ -60,7 +60,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 ### 3. 启动、中断与平台适配
 
 - **自动初始化**：启用 `EKCFG_EXPORT=1`（默认）时，进入 `main()` 前已自动完成堆、IO、静态对象及 `EK_EXPORT_*` 导出函数的初始化，无需手动调用。
-- **内置启动文件（Cortex-M）**：默认编译 `port/startup/cortexm/startup.S`（全部核心异常向量统一命名为 `ek_*_handler` 且默认 `.weak`，入口为 `ek_reset_handler`），**请勿再将厂商 `startup_xxx.s` 加入工程**。需在 `ek_conf.h` 中设置外部中断数 `#define EKCFG_ARCH_IRQ_COUNT (91)`（纯整数，勿加 `U`）。
+- **内置启动文件与故障 Coredump（Cortex-M）**：默认编译 `port/startup/cortexm/startup.S`（全部核心异常向量统一命名为 `ek_*_handler` 且默认 `.weak`，入口为 `ek_reset_handler`），**请勿再将厂商 `startup_xxx.s` 加入工程**。其中 4 个故障异常（`ek_hardfault_handler` / `ek_memmanage_handler` / `ek_busfault_handler` / `ek_usagefault_handler`）默认通过 `b ek_arch_coredump` 输出寄存器、SCB 故障状态与当前 RTOS 线程信息（按 `IPSR` 自动区分故障类型），应用层可按需单独覆写任一弱函数。需在 `ek_conf.h` 中设置外部中断数 `#define EKCFG_ARCH_IRQ_COUNT (91)`（纯整数，勿加 `U`）。
 - **注册外部中断（Cortex-M）**：
   ```c
   EK_DEFINE_ARCH_IRQ(USART0_IRQn, USART0_IRQHandler);          // 静态注册
@@ -81,7 +81,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
   void ek_assert_hook(const char *file, uint32_t line, const char *expr); // 断言钩子（默认调用 abort()）
   void ek_os_kernel_idle_hook(void);                                      // RTOS 空闲线程钩子
   void ek_os_kernel_stackoverflow_hook(int tid, const char *name);        // RTOS 栈溢出钩子（CHECK > 0）
-  void ek_arch_coredump_hook(void);                                       // Cortex-M HardFault Coredump 打印完成后的回调钩子
+  void ek_arch_coredump_hook(void);                                       // Cortex-M 故障 Coredump 打印完成后的回调钩子
   void *ek_malloc(size_t size);                                           // EKCFG_HEAP_TLSF=0 时自定义堆
   void *ek_realloc(void *ptr, size_t size);
   void ek_free(void *ptr);
@@ -90,7 +90,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 ### 4. 非 CMake 直接集成（可选）
 
 - **Include 路径**：`include/`、`third_party/tlsf/`、`third_party/lwprintf/inc/`，以及 `ek_conf.h`、`ek_soc.h` 所在目录。
-- **源文件**：`src/**/*.c`、`third_party/tlsf/tlsf.c`、`third_party/lwprintf/lwprintf.c`，以及对应平台的 `port/arch/*`、`port/clib/*`、`port/startup/cortexm/startup.S`。
+- **源文件**：`src/**/*.c`、`third_party/tlsf/tlsf.c`、`third_party/lwprintf/lwprintf.c`，以及 `port/arch/stub/arch_stub.c` 和对应平台的 `port/arch/<arch>/*`、`port/clib/*`、`port/startup/cortexm/startup.S`。
 - **必需编译宏**（C 与 ASM 均需添加）：`-DEK_CONF_PATH="ek_conf.h"`，Cortex-M 还需 `-DEK_SOC_PATH="ek_soc.h"`。
 
 ---

@@ -20,7 +20,7 @@
 - **Cortex-M 故障 Coredump 解耦为独立通用入口 `ek_arch_coredump`**（`port/arch/cortexm/fault.S`、`port/arch/cortexm/arch_coredump.c`、`port/startup/cortexm/startup.S`、`include/ek/core/arch.h`）：
   - `fault.S` 不再直接强定义覆盖 `ek_hardfault_handler`，而是导出强符号 `ek_arch_coredump` 并转交 `ek_arch_coredump_c()`（通过 `__get_IPSR()` 自动识别并输出 `HARDFAULT` / `MEMMANAGE` / `BUSFAULT` / `USAGEFAULT` 标题）。
   - `startup.S` 中 `ek_hardfault_handler`、`ek_memmanage_handler`、`ek_busfault_handler`、`ek_usagefault_handler` 全部定义为 `.weak` 函数体并默认 `b ek_arch_coredump`（同时提供兜底弱符号 `ek_arch_coredump`），应用层可按需单独覆写任一故障异常。
-- 在 `README.md` 与 `README.en.md` 中新增在线 API 文档链接与本地生成说明。
+- 在 `README.md` 与 `README.en.md` 中新增在线 API 文档链接、本地生成说明，并同步通用故障 Coredump（`ek_arch_coredump`）及 `port/arch/stub/arch_stub.c` 集成说明。
 
 ## [7.2.0] - 2026-12-13
 

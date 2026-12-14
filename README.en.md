@@ -4,7 +4,7 @@ English | [简体中文](README.md) | [Online API Docs](https://embeddedkitorg.g
 
 > Online API Documentation (Doxygen): <https://embeddedkitorg.github.io/EK_Platform/> (or run `doxygen Doxyfile` at the library root to build `build/html/index.html` locally)
 
-A lightweight embedded C foundation library (v7) for resource-constrained MCUs, providing data structures (including lock-free byte stream buffer `streambuf`), TLSF memory management, leveled logging, assertions, an event-driven scheduler (evoke), cooperative microthreads (picothread), a device & bus framework (dev: serial / I2C / SPI), a Virtual File System (VFS), an embedded command-line Shell, a dual-slot Bootloader with OTA image packing/verification (boot), Cortex-M HardFault Coredump, and a built-in tickless preemptive RTOS kernel (threads, semaphores, mutexes with priority inheritance, writer-preferring read-write locks, condition variables with Wait Morphing, barriers, message queues, zero-copy intrusive fifo, work queues with delayed scheduling and threaded ISRs, stack overflow detection, and stack high-water-mark tracking). Supports both bare-metal and built-in RTOS modes with zero third-party RTOS dependencies, tailored on demand at compile time via configuration macros.
+A lightweight embedded C foundation library (v7) for resource-constrained MCUs, providing data structures (including lock-free byte stream buffer `streambuf`), TLSF memory management, leveled logging, assertions, an event-driven scheduler (evoke), cooperative microthreads (picothread), a device & bus framework (dev: serial / I2C / SPI), a Virtual File System (VFS), an embedded command-line Shell, a dual-slot Bootloader with OTA image packing/verification (boot), Cortex-M fault Coredump (HardFault / MemManage / BusFault / UsageFault), and a built-in tickless preemptive RTOS kernel (threads, semaphores, mutexes with priority inheritance, writer-preferring read-write locks, condition variables with Wait Morphing, barriers, message queues, zero-copy intrusive fifo, work queues with delayed scheduling and threaded ISRs, stack overflow detection, and stack high-water-mark tracking). Supports both bare-metal and built-in RTOS modes with zero third-party RTOS dependencies, tailored on demand at compile time via configuration macros.
 
 ## Quick Start (CMake)
 
@@ -60,7 +60,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 ### 3. Startup, Interrupts, and Platform Hooks
 
 - **Auto-initialization**: When `EKCFG_EXPORT=1` (default), the heap, IO, static objects, and `EK_EXPORT_*` functions are initialized automatically before `main()`. Do not call them manually.
-- **Built-in Startup (Cortex-M)**: Compiles `port/startup/cortexm/startup.S` by default (all core exception vectors are uniformly named `ek_*_handler` with `.weak` linkage, entry point `ek_reset_handler`); **do not add the vendor `startup_xxx.s` to your project**. Set the external interrupt count in `ek_conf.h` via `#define EKCFG_ARCH_IRQ_COUNT (91)` (plain integer expression, no `U` suffix).
+- **Built-in Startup & Fault Coredump (Cortex-M)**: Compiles `port/startup/cortexm/startup.S` by default (all core exception vectors are uniformly named `ek_*_handler` with `.weak` linkage, entry point `ek_reset_handler`); **do not add the vendor `startup_xxx.s` to your project**. The four fault handlers (`ek_hardfault_handler` / `ek_memmanage_handler` / `ek_busfault_handler` / `ek_usagefault_handler`) branch to `ek_arch_coredump` by default to dump registers, SCB fault status, and the current RTOS thread (automatically identifying the fault via `IPSR`), and any individual handler can be overridden by application code. Set the external interrupt count in `ek_conf.h` via `#define EKCFG_ARCH_IRQ_COUNT (91)` (plain integer expression, no `U` suffix).
 - **Register External Interrupts (Cortex-M)**:
   ```c
   EK_DEFINE_ARCH_IRQ(USART0_IRQn, USART0_IRQHandler);          // Static registration
@@ -81,7 +81,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
   void ek_assert_hook(const char *file, uint32_t line, const char *expr); // Assertion hook (calls abort() by default)
   void ek_os_kernel_idle_hook(void);                                      // RTOS idle thread hook
   void ek_os_kernel_stackoverflow_hook(int tid, const char *name);        // RTOS stack overflow hook (CHECK > 0)
-  void ek_arch_coredump_hook(void);                                       // Cortex-M HardFault Coredump post-dump callback hook
+  void ek_arch_coredump_hook(void);                                       // Cortex-M fault Coredump post-dump callback hook
   void *ek_malloc(size_t size);                                           // Custom heap when EKCFG_HEAP_TLSF=0
   void *ek_realloc(void *ptr, size_t size);
   void ek_free(void *ptr);
@@ -90,7 +90,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 ### 4. Direct Source Integration without CMake (Optional)
 
 - **Include Paths**: `include/`, `third_party/tlsf/`, `third_party/lwprintf/inc/`, plus the directories containing `ek_conf.h` and `ek_soc.h`.
-- **Sources**: `src/**/*.c`, `third_party/tlsf/tlsf.c`, `third_party/lwprintf/lwprintf.c`, and the matching `port/arch/*`, `port/clib/*`, and `port/startup/cortexm/startup.S`.
+- **Sources**: `src/**/*.c`, `third_party/tlsf/tlsf.c`, `third_party/lwprintf/lwprintf.c`, `port/arch/stub/arch_stub.c`, and the matching `port/arch/<arch>/*`, `port/clib/*`, and `port/startup/cortexm/startup.S`.
 - **Required Compile Definitions** (for both C and ASM): `-DEK_CONF_PATH="ek_conf.h"`, plus `-DEK_SOC_PATH="ek_soc.h"` on Cortex-M.
 
 ---
