@@ -1,6 +1,6 @@
 /**
  * @file arch_coredump.c
- * @brief Cortex-M HardFault 现场捕获与 Coredump 输出
+ * @brief Cortex-M 故障现场捕获与 Coredump 输出
  * @author N1netyNine99
  */
 
@@ -15,28 +15,48 @@
 #        include "ek/os/kernel.h"
 #    endif
 
-static volatile bool s_in_hardfault;
+static volatile bool s_in_coredump;
 
-__EK_NO_RETURN void ek_arch_hardfault_c(const struct cm_hw_frame *hw, const struct cm_sf_frame *sf, uint32_t exc_return)
+#    if EKCFG_LOG == 1
+static const char *_fault_name(uint32_t ipsr)
+{
+    switch (ipsr)
+    {
+        case 3U:
+            return "HARDFAULT";
+        case 4U:
+            return "MEMMANAGE";
+        case 5U:
+            return "BUSFAULT";
+        case 6U:
+            return "USAGEFAULT";
+        default:
+            return "FAULT";
+    }
+}
+#    endif
+
+__EK_NO_RETURN void ek_arch_coredump_c(const struct cm_hw_frame *hw, const struct cm_sf_frame *sf, uint32_t exc_return)
 {
     __disable_irq();
 
-    if (s_in_hardfault)
+    if (s_in_coredump)
     {
         for (;;)
         {
         }
     }
-    s_in_hardfault = true;
+    s_in_coredump = true;
 
 #    if EKCFG_LOG == 1
     EK_LOG_FILE_TAG("coredump");
 
     bool from_psp = (exc_return & 0x4U) != 0U;
+    uint32_t ipsr = __get_IPSR();
     uint32_t msp = __get_MSP();
     uint32_t psp = __get_PSP();
 
-    EK_LOG_ERROR("========== HARDFAULT COREDUMP ==========");
+    EK_LOG_ERROR("========== %s COREDUMP (IPSR=%" PRIu32 ") ==========", _fault_name(ipsr), ipsr);
 
 #        if defined(EKCFG_RTOS) && (EKCFG_RTOS == 1)
     if (ek_os_kernel_is_running())

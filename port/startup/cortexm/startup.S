@@ -82,20 +82,26 @@ ek_default_irq_handler:
     b ek_default_irq_handler
 .size ek_default_irq_handler, . - ek_default_irq_handler
 
+.weak ek_arch_coredump
+.thumb_set ek_arch_coredump, ek_default_irq_handler
+
+.macro EK_FAULT_HANDLER name
+.section .text.\name, "ax", %progbits
+.weak \name
+.type \name, %function
+.thumb_func
+\name:
+    b ek_arch_coredump
+.size \name, . - \name
+.endm
+
+EK_FAULT_HANDLER ek_hardfault_handler
+EK_FAULT_HANDLER ek_memmanage_handler
+EK_FAULT_HANDLER ek_busfault_handler
+EK_FAULT_HANDLER ek_usagefault_handler
+
 .weak ek_nmi_handler
 .thumb_set ek_nmi_handler, ek_default_irq_handler
-
-.weak ek_hardfault_handler
-.thumb_set ek_hardfault_handler, ek_default_irq_handler
-
-.weak ek_memmanage_handler
-.thumb_set ek_memmanage_handler, ek_default_irq_handler
-
-.weak ek_busfault_handler
-.thumb_set ek_busfault_handler, ek_default_irq_handler
-
-.weak ek_usagefault_handler
-.thumb_set ek_usagefault_handler, ek_default_irq_handler
 
 .weak ek_svc_handler
 .thumb_set ek_svc_handler, ek_default_irq_handler
