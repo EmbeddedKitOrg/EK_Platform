@@ -6,6 +6,22 @@
 
 ## [Unreleased]
 
+## [7.2.1] - 2026-12-14
+
+### 新增
+
+- **Doxygen 分模块 API 文档与 GitHub Pages 自动部署**（`Doxyfile`、`docs/`、`.github/workflows/deploy-docs.yml`）：
+  - 新增零侵入式模块分组配置（`docs/groups.dox`、`docs/doxy_filter.py`、`docs/DoxygenLayout.xml`），自动将 9 大子系统、41 个公共头文件按模块树分层呈现，并集成 `doxygen-awesome-css` v2.5.0 明暗双色主题与自定义样式覆写。
+  - 新增 GitHub Actions 文档构建与部署工作流（自动匹配 `def.h` 版本号并发布至 `https://embeddedkitorg.github.io/EK_Platform/`）。
+
+### 变更
+
+- 版本宏更新：`EK_VERSION_PATCH` 0 → 1（`7.2.1`）。
+- **Cortex-M 故障 Coredump 解耦为独立通用入口 `ek_arch_coredump`**（`port/arch/cortexm/fault.S`、`port/arch/cortexm/arch_coredump.c`、`port/startup/cortexm/startup.S`、`include/ek/core/arch.h`）：
+  - `fault.S` 不再直接强定义覆盖 `ek_hardfault_handler`，而是导出强符号 `ek_arch_coredump` 并转交 `ek_arch_coredump_c()`（通过 `__get_IPSR()` 自动识别并输出 `HARDFAULT` / `MEMMANAGE` / `BUSFAULT` / `USAGEFAULT` 标题）。
+  - `startup.S` 中 `ek_hardfault_handler`、`ek_memmanage_handler`、`ek_busfault_handler`、`ek_usagefault_handler` 全部定义为 `.weak` 函数体并默认 `b ek_arch_coredump`（同时提供兜底弱符号 `ek_arch_coredump`），应用层可按需单独覆写任一故障异常。
+- 在 `README.md` 与 `README.en.md` 中新增在线 API 文档链接与本地生成说明。
+
 ## [7.2.0] - 2026-12-13
 
 ### 新增
@@ -340,4 +356,5 @@
 [7.0.0]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v6.2.1...v7.0.0
 [7.1.0]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.0.0...v7.1.0
 [7.2.0]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.1.0...v7.2.0
-[Unreleased]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.2.0...HEAD
+[7.2.1]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.2.0...v7.2.1
+[Unreleased]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.2.1...HEAD

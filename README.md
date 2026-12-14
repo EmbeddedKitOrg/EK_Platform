@@ -1,6 +1,8 @@
-[English](README.en.md) | 简体中文
+[English](README.en.md) | 简体中文 | [在线 API 文档](https://embeddedkitorg.github.io/EK_Platform/)
 
 # EmbeddedKit (ek_platform)
+
+> 在线 API 文档（Doxygen）：<https://embeddedkitorg.github.io/EK_Platform/>（也可在库根目录运行 `doxygen Doxyfile` 本地生成 `build/html/index.html`）
 
 面向资源受限 MCU 的轻量级嵌入式 C 基础库（v7），提供数据结构（含无锁字节流缓冲区 `streambuf`）、TLSF 内存管理、分级日志、断言、事件驱动调度器（evoke）、协作式微线程（picothread）、设备与总线框架（dev：serial / I2C / SPI）、VFS 虚拟文件系统、嵌入式命令行解释器（Shell）、双槽 Bootloader 与 OTA 固件打包/校验（boot）、Cortex-M HardFault Coredump，以及内置无滴答抢占式 RTOS 内核（线程、信号量、带优先级继承的互斥量、写者优先读写锁、支持 Wait Morphing 的条件变量、屏障、消息队列、侵入式零拷贝 fifo、支持延时调度与中断线程化的工作队列、栈溢出检测与高水位线）。支持裸机与内置 RTOS 两种模式，零第三方 RTOS 依赖，通过编译期宏按需裁剪。
 

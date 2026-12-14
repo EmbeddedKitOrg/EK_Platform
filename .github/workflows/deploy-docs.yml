@@ -1,0 +1,81 @@
+name: Deploy Doxygen Docs
+
+on:
+  push:
+    branches:
+      - main
+      - v7.x.x
+    paths:
+      - "include/**"
+      - "docs/**"
+      - "Doxyfile"
+      - "README.md"
+      - "CHANGELOG.md"
+      - ".github/workflows/deploy-docs.yml"
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      DOXYGEN_VERSION: "1.18.0"
+      DOXYGEN_TAG: "Release_1_18_0"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Doxygen ${{ env.DOXYGEN_VERSION }}
+        run: |
+          curl -fsSL \
+            "https://github.com/doxygen/doxygen/releases/download/${DOXYGEN_TAG}/doxygen-${DOXYGEN_VERSION}.linux.bin.tar.gz" \
+            -o /tmp/doxygen.tar.gz
+          mkdir -p /tmp/doxygen
+          tar -xzf /tmp/doxygen.tar.gz -C /tmp/doxygen --strip-components=1
+          echo "/tmp/doxygen/bin" >> "$GITHUB_PATH"
+
+      - name: Generate Doxygen HTML
+        run: |
+          VERSION=$(python3 -c '
+          import re
+          with open("include/ek/core/def.h", encoding="utf-8") as f:
+              text = f.read()
+          maj = re.search(r"#define\s+EK_VERSION_MAJOR\s+(\d+)", text).group(1)
+          min_ = re.search(r"#define\s+EK_VERSION_MINOR\s+(\d+)", text).group(1)
+          pat = re.search(r"#define\s+EK_VERSION_PATCH\s+(\d+)", text).group(1)
+          print(f"v{maj}.{min_}.{pat}")
+          ')
+          echo "Generating docs for ${VERSION}"
+          doxygen --version
+          (cat Doxyfile; echo "PROJECT_NUMBER = \"${VERSION}\"") | doxygen -
+          touch build/html/.nojekyll
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/html
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

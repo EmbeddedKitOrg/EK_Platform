@@ -1,6 +1,8 @@
-English | [简体中文](README.md)
+English | [简体中文](README.md) | [Online API Docs](https://embeddedkitorg.github.io/EK_Platform/)
 
 # EmbeddedKit (ek_platform)
+
+> Online API Documentation (Doxygen): <https://embeddedkitorg.github.io/EK_Platform/> (or run `doxygen Doxyfile` at the library root to build `build/html/index.html` locally)
 
 A lightweight embedded C foundation library (v7) for resource-constrained MCUs, providing data structures (including lock-free byte stream buffer `streambuf`), TLSF memory management, leveled logging, assertions, an event-driven scheduler (evoke), cooperative microthreads (picothread), a device & bus framework (dev: serial / I2C / SPI), a Virtual File System (VFS), an embedded command-line Shell, a dual-slot Bootloader with OTA image packing/verification (boot), Cortex-M HardFault Coredump, and a built-in tickless preemptive RTOS kernel (threads, semaphores, mutexes with priority inheritance, writer-preferring read-write locks, condition variables with Wait Morphing, barriers, message queues, zero-copy intrusive fifo, work queues with delayed scheduling and threaded ISRs, stack overflow detection, and stack high-water-mark tracking). Supports both bare-metal and built-in RTOS modes with zero third-party RTOS dependencies, tailored on demand at compile time via configuration macros.
 
