@@ -159,18 +159,25 @@ static inline bool _is_block_head(const os_thread_t *thrd)
            (ek_list_get_first(&s_block_thrds) == &thrd->sched.state_node);
 }
 
-static void _block_timer_sync(void)
+static void _timer_sync(void)
 {
     if (!s_timer_ops.now || !s_timer_ops.set_timeout) return;
 
-    int64_t delta = EK_OS_FOREVER;
+    int64_t earliest = EK_OS_FOREVER;
     if (!ek_list_is_empty(&s_block_thrds))
     {
         os_thread_t *head = EK_CONTAINER_OF(ek_list_get_first(&s_block_thrds), os_thread_t, sched.state_node);
-        int64_t now = (int64_t)s_timer_ops.now();
-        delta = (head->wait.deadline > now) ? (head->wait.deadline - now) : 0;
+        earliest = head->wait.deadline;
     }
-    s_timer_ops.set_timeout(delta);
+
+    if (earliest == EK_OS_FOREVER)
+    {
+        s_timer_ops.set_timeout(EK_OS_FOREVER);
+        return;
+    }
+
+    int64_t now = (int64_t)s_timer_ops.now();
+    s_timer_ops.set_timeout((earliest > now) ? (earliest - now) : 0);
 }
 
 void kernel_thread_suspend_locked(os_thread_t *thrd)
@@ -197,7 +204,7 @@ void kernel_thread_suspend_locked(os_thread_t *thrd)
     _clear_ready_bit(thrd->sched.prio);
 
     if (wlock && wlock->owner) kernel_thread_recalc_prio_locked((os_thread_t *)wlock->owner);
-    if (was_block_head) _block_timer_sync();
+    if (was_block_head) _timer_sync();
 }
 
 void kernel_thread_resume_locked(os_thread_t *thrd)
@@ -293,7 +300,7 @@ void kernel_thread_block_locked(os_thread_t *thrd, int64_t timeout)
 
     if (ek_list_get_first(&s_block_thrds) == &thrd->sched.state_node)
     {
-        s_timer_ops.set_timeout(thrd->wait.deadline - now);
+        _timer_sync();
     }
 }
 
@@ -311,7 +318,7 @@ void kernel_thread_unblock_locked(os_thread_t *thrd, int err)
 
     if (was_head)
     {
-        _block_timer_sync();
+        _timer_sync();
     }
 }
 
@@ -380,7 +387,7 @@ void kernel_wait_morph_to_mutex_locked(os_thread_t *thrd, ek_os_mutex_t *mutex)
         bool was_block_head = _is_block_head(thrd);
         ek_list_remove(&thrd->sched.state_node);
         thrd->wait.deadline = EK_OS_FOREVER;
-        if (was_block_head) _block_timer_sync();
+        if (was_block_head) _timer_sync();
     }
 
     thrd->wait.data = NULL;
@@ -586,17 +593,8 @@ void ek_os_kernel_announce_isr(void)
         woke = true;
     }
 
-    if (ek_list_is_empty(&s_block_thrds))
-    {
-        s_timer_ops.set_timeout(-1);
-    }
-    else
-    {
-        os_thread_t *head = EK_CONTAINER_OF(ek_list_get_first(&s_block_thrds), os_thread_t, sched.state_node);
-        s_timer_ops.set_timeout(head->wait.deadline - now);
-    }
-
     if (woke) kernel_schedule_locked();
+    _timer_sync();
     ek_os_kernel_spin_unlock(flags);
 }
 
