@@ -154,6 +154,11 @@
 #if EKCFG_RTOS == 1
 #    define EKCFG_OS_KERNEL_TIMEBASE_HZ         (1000000U) /**< OS 内核频率 */
 #    define EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK (0U) /**< 0=关闭 1=边界指针检查 2=魔数染色 + 高水位线  */
+#    define EKCFG_OS_KERNEL_TIMESLICE           (0) /**< 是否启用同优先级时间片轮转 (0=关闭 1=启用) */
+#    if EKCFG_OS_KERNEL_TIMESLICE == 1
+#        define EKCFG_OS_KERNEL_TIMESLICE_MS   (1U) /**< 时间片长度（毫秒） */
+#        define EKCFG_OS_KERNEL_TIMESLICE_PRIO (0U) /**< 允许参与轮转的最高优先级阈值（0=全优先级参与） */
+#    endif
 #    define EKCFG_OS_THREAD_NAME_LEN            (16) /**< OS 线程名字的最大长度 */
 #    define EKCFG_OS_THREADS_MAX                (16) /**< OS 最大线程数 (<= 64) */
 #    define EKCFG_OS_THREAD_MIN_STACK           (256) /**< OS 线程最小栈大小（字节） */
