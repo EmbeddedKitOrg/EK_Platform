@@ -52,6 +52,24 @@ menu "Builtin RTOS Options"
         default 1 if EKCFG_KCONF_STACKOVERFLOW_BOUNDS
         default 2 if EKCFG_KCONF_STACKOVERFLOW_CANARY
 
+    config EKCFG_OS_KERNEL_TIMESLICE
+        bool "Enable round-robin time-slicing"
+        default n
+
+    if EKCFG_OS_KERNEL_TIMESLICE
+
+        config EKCFG_OS_KERNEL_TIMESLICE_MS
+            int "Time-slice length (ms)"
+            range 1 10000
+            default 1
+
+        config EKCFG_OS_KERNEL_TIMESLICE_PRIO
+            int "Highest priority eligible for time-slicing (0 = all)"
+            range 0 31
+            default 0
+
+    endif # EKCFG_OS_KERNEL_TIMESLICE
+
     config EKCFG_OS_ISR_WORKQ
         bool "Enable built-in kernel ISR work queue"
         default n

@@ -51,6 +51,10 @@ static int _thread_setup(os_thread_t *thrd,
     // 数值越低 优先级越高
     thrd->sched.base_prio = EK_MIN(prio, (uint8_t)EKCFG_OS_THREAD_MIN_PRIO);
 
+#    if EKCFG_OS_KERNEL_TIMESLICE == 1
+    thrd->sched.time_slice = TIMESLICE_TICKS;
+#    endif
+
 #    if EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK == 2
     memset(stack_base, EK_OS_STACK_MAGIC_BYTE, stack_size);
     thrd->debug.high_water_mark = 0U;

@@ -11,6 +11,7 @@
 
 #if EKCFG_RTOS == 1
 
+#    include "ek/os/kernel.h"
 #    include "ek/os/thread.h"
 #    include "ek/os/mutex.h"
 #    include "ek/container/list.h"
@@ -25,6 +26,12 @@ extern "C"
 #        define EK_OS_STACK_MAGIC_BYTE  (0xA5U) /**< 线程栈染色填充字节魔数 */
 #        define EK_OS_STACK_MAGIC_WORD  (0xA5A5A5A5UL) /**< 线程栈底哨兵检测字魔数 */
 #        define EK_OS_STACK_GUARD_WORDS (4U) /**< 线程栈底哨兵检查字数（16 字节） */
+#    endif
+
+#    if EKCFG_OS_KERNEL_TIMESLICE == 1
+#        define TIMESLICE_TICKS ((uint32_t)EK_MAX(EK_OS_MSEC(EKCFG_OS_KERNEL_TIMESLICE_MS), 1LL))
+static_assert(EK_OS_MSEC(EKCFG_OS_KERNEL_TIMESLICE_MS) <= UINT32_MAX,
+              "EKCFG_OS_KERNEL_TIMESLICE_MS exceeds uint32_t tick range");
 #    endif
 
 typedef struct os_thread os_thread_t;
@@ -49,6 +56,9 @@ struct os_thread
         uint8_t prio; /**< 当前有效调度优先级，数值越小优先级越高 */
         uint8_t base_prio; /**< 线程固有基础优先级 */
         uint8_t sched_lock; /**< 调度器锁嵌套层数；> 0 时禁止被更高优先级线程抢占 */
+#    if EKCFG_OS_KERNEL_TIMESLICE == 1
+        uint32_t time_slice; /**< 当前剩余时间片（内核时间基计数） */
+#    endif
     } sched;
 
     struct
