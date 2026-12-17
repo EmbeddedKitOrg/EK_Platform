@@ -52,7 +52,7 @@ static int _thread_setup(os_thread_t *thrd,
     thrd->sched.base_prio = EK_MIN(prio, (uint8_t)EKCFG_OS_THREAD_MIN_PRIO);
 
 #    if EKCFG_OS_KERNEL_TIMESLICE == 1
-    thrd->sched.time_slice = EK_OS_TIMESLICE_TICKS;
+    thrd->sched.time_slice = TIMESLICE_TICKS;
 #    endif
 
 #    if EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK == 2

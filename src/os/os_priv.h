@@ -29,7 +29,7 @@ extern "C"
 #    endif
 
 #    if EKCFG_OS_KERNEL_TIMESLICE == 1
-#        define EK_OS_TIMESLICE_TICKS ((uint32_t)EK_MAX(EK_OS_MSEC(EKCFG_OS_KERNEL_TIMESLICE_MS), 1LL))
+#        define TIMESLICE_TICKS ((uint32_t)EK_MAX(EK_OS_MSEC(EKCFG_OS_KERNEL_TIMESLICE_MS), 1LL))
 static_assert(EK_OS_MSEC(EKCFG_OS_KERNEL_TIMESLICE_MS) <= UINT32_MAX,
               "EKCFG_OS_KERNEL_TIMESLICE_MS exceeds uint32_t tick range");
 #    endif
