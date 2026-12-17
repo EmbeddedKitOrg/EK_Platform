@@ -39,6 +39,57 @@ static ek_os_timer_ops_t s_timer_ops;
 os_thread_t *g_next_thrd;
 os_thread_t *g_cur_thrd;
 
+static inline os_thread_t *_get_cur_thread(void)
+{
+    return g_next_thrd ? g_next_thrd : g_cur_thrd;
+}
+
+#    if EKCFG_OS_KERNEL_TIMESLICE == 1
+static uint64_t s_slice_ddl = (uint64_t)EK_OS_FOREVER;
+
+// 当前线程是否满足时间片轮转的条件
+static inline bool _valid_for_slice(const os_thread_t *thrd)
+{
+    if (!thrd || thrd->sched.state != EK_OS_THREAD_RUNNING || thrd->sched.prio < EKCFG_OS_KERNEL_TIMESLICE_PRIO ||
+        !(s_ready_bitmap & (1UL << thrd->sched.prio)))
+        return false;
+    return true;
+}
+
+static inline void _update_slice_ddl(uint32_t slice)
+{
+    if (!s_timer_ops.now) return;
+    s_slice_ddl = s_timer_ops.now() + (uint64_t)slice;
+}
+
+static inline void _clear_slice_ddl(void)
+{
+    s_slice_ddl = (uint64_t)EK_OS_FOREVER;
+}
+
+static inline void _clear_slice(os_thread_t *thrd)
+{
+    thrd->sched.time_slice = 0U;
+}
+
+static inline void _update_slice(os_thread_t *thrd)
+{
+    if (s_slice_ddl == (uint64_t)EK_OS_FOREVER || !s_timer_ops.now) return;
+    uint64_t now = s_timer_ops.now();
+    thrd->sched.time_slice = (s_slice_ddl > now) ? (uint32_t)(s_slice_ddl - now) : 0U;
+}
+
+static inline void _fullfill_slice(os_thread_t *thrd)
+{
+    thrd->sched.time_slice = TIMESLICE_TICKS;
+}
+
+static inline bool _slice_ddl_used(void)
+{
+    return s_slice_ddl != (uint64_t)EK_OS_FOREVER;
+}
+#    endif
+
 void kernel_thread_exit(void)
 {
     ek_os_thread_exit(NULL);
@@ -110,6 +161,32 @@ static inline void _clear_ready_bit(uint8_t prio)
     }
 }
 
+static void _timer_sync(void)
+{
+    if (!s_timer_ops.now || !s_timer_ops.set_timeout) return;
+
+    uint64_t earliest = (uint64_t)EK_OS_FOREVER;
+
+    if (!ek_list_is_empty(&s_block_thrds))
+    {
+        os_thread_t *head = EK_CONTAINER_OF(ek_list_get_first(&s_block_thrds), os_thread_t, sched.state_node);
+        earliest = head->wait.deadline;
+    }
+
+#    if EKCFG_OS_KERNEL_TIMESLICE
+    earliest = EK_MIN(earliest, s_slice_ddl);
+#    endif
+
+    if (earliest == (uint64_t)EK_OS_FOREVER)
+    {
+        s_timer_ops.set_timeout(EK_OS_FOREVER);
+        return;
+    }
+
+    uint64_t now = s_timer_ops.now();
+    s_timer_ops.set_timeout((earliest > now) ? (int64_t)(earliest - now) : 0);
+}
+
 void kernel_thread_dead_locked(os_thread_t *thrd, void *retval)
 {
     if (thrd->sched.state == EK_OS_THREAD_DEAD || thrd->sched.state == EK_OS_THREAD_UNUSED) return;
@@ -133,6 +210,17 @@ void kernel_thread_dead_locked(os_thread_t *thrd, void *retval)
     }
 
     kernel_wake_all_locked(&thrd->join_wait, 0);
+
+#    if EKCFG_OS_KERNEL_TIMESLICE
+    // 可能会终止一个线程导致正在运行的线程不满足
+    // 时间片轮转的条件，需要清除全局 ddl 并且
+    // 更新硬件定时器
+    os_thread_t *cur = _get_cur_thread();
+    if (!_slice_ddl_used() || _valid_for_slice(cur)) return;
+
+    _clear_slice_ddl();
+    _timer_sync();
+#    endif
 }
 
 void kernel_thread_ready_locked(os_thread_t *thrd)
@@ -140,10 +228,25 @@ void kernel_thread_ready_locked(os_thread_t *thrd)
     if (thrd->sched.state == EK_OS_THREAD_DEAD) return;
 
     if (!s_ready_thrds[thrd->sched.prio].next) ek_list_init(&s_ready_thrds[thrd->sched.prio]);
+
     thrd->sched.state = EK_OS_THREAD_READY;
     ek_list_remove(&thrd->sched.state_node);
     ek_list_insert_tail(&s_ready_thrds[thrd->sched.prio], &thrd->sched.state_node);
     s_ready_bitmap |= (1UL << thrd->sched.prio);
+
+#    if EKCFG_OS_KERNEL_TIMESLICE
+    // 有新线程就绪就判断一下是否让当前的线程的就绪链表不止一个
+    // 如果是的话，并且满足合法性，而且当前线程从未触发过时间片轮转，
+    // 那么就更新全局的时间片 ddl，并且更新一次硬件定时器
+    os_thread_t *cur = _get_cur_thread();
+    if (!cur || !_valid_for_slice(cur) || _slice_ddl_used()) return;
+
+    if (cur->sched.time_slice > 0U)
+    {
+        _update_slice_ddl(cur->sched.time_slice);
+        _timer_sync();
+    }
+#    endif
 }
 
 void kernel_thread_run_locked(os_thread_t *thrd)
@@ -157,20 +260,6 @@ static inline bool _is_block_head(const os_thread_t *thrd)
 {
     return (thrd->sched.state == EK_OS_THREAD_BLOCK) && !ek_list_is_empty(&s_block_thrds) &&
            (ek_list_get_first(&s_block_thrds) == &thrd->sched.state_node);
-}
-
-static void _block_timer_sync(void)
-{
-    if (!s_timer_ops.now || !s_timer_ops.set_timeout) return;
-
-    int64_t delta = EK_OS_FOREVER;
-    if (!ek_list_is_empty(&s_block_thrds))
-    {
-        os_thread_t *head = EK_CONTAINER_OF(ek_list_get_first(&s_block_thrds), os_thread_t, sched.state_node);
-        int64_t now = (int64_t)s_timer_ops.now();
-        delta = (head->wait.deadline > now) ? (head->wait.deadline - now) : 0;
-    }
-    s_timer_ops.set_timeout(delta);
 }
 
 void kernel_thread_suspend_locked(os_thread_t *thrd)
@@ -197,7 +286,20 @@ void kernel_thread_suspend_locked(os_thread_t *thrd)
     _clear_ready_bit(thrd->sched.prio);
 
     if (wlock && wlock->owner) kernel_thread_recalc_prio_locked((os_thread_t *)wlock->owner);
-    if (was_block_head) _block_timer_sync();
+
+    bool need_sync = was_block_head;
+#    if EKCFG_OS_KERNEL_TIMESLICE
+    // 可能会挂起一个线程导致正在运行的线程不满足
+    // 时间片轮转的条件，需要清除全局 ddl 并且
+    // 更新硬件定时器
+    os_thread_t *cur = _get_cur_thread();
+    if (_slice_ddl_used() && !_valid_for_slice(cur))
+    {
+        _clear_slice_ddl();
+        need_sync = true;
+    }
+#    endif
+    if (need_sync) _timer_sync();
 }
 
 void kernel_thread_resume_locked(os_thread_t *thrd)
@@ -223,6 +325,36 @@ void kernel_thread_set_prio_locked(os_thread_t *thrd, uint8_t prio)
         _clear_ready_bit(old_prio);
         kernel_thread_ready_locked(thrd);
     }
+
+#    if EKCFG_OS_KERNEL_TIMESLICE
+    os_thread_t *cur = _get_cur_thread();
+    if (!cur) return;
+
+    // 如果更改的是当前运行线程本身，按新优先级重新判断
+    if (cur == thrd)
+    {
+        if (_valid_for_slice(cur))
+        {
+            if (!_slice_ddl_used() && cur->sched.time_slice > 0U)
+            {
+                _update_slice_ddl(cur->sched.time_slice);
+                _timer_sync();
+            }
+        }
+        else if (_slice_ddl_used())
+        {
+            _clear_slice_ddl();
+            _timer_sync();
+        }
+    }
+    // 从当前线程的就绪链表移出，需要判断当前线程是否不再满足轮转条件
+    // （移入当前线程链表的情况已由上方 kernel_thread_ready_locked 处理）
+    else if (cur->sched.prio == old_prio && _slice_ddl_used() && !_valid_for_slice(cur))
+    {
+        _clear_slice_ddl();
+        _timer_sync();
+    }
+#    endif
 }
 
 static void _requeue_wait_list(ek_list_node_t *wait_list, os_thread_t *thrd)
@@ -293,7 +425,7 @@ void kernel_thread_block_locked(os_thread_t *thrd, int64_t timeout)
 
     if (ek_list_get_first(&s_block_thrds) == &thrd->sched.state_node)
     {
-        s_timer_ops.set_timeout(thrd->wait.deadline - now);
+        _timer_sync();
     }
 }
 
@@ -309,10 +441,7 @@ void kernel_thread_unblock_locked(os_thread_t *thrd, int err)
     thrd->wait.err = err;
     kernel_thread_ready_locked(thrd);
 
-    if (was_head)
-    {
-        _block_timer_sync();
-    }
+    if (was_head) _timer_sync();
 }
 
 void kernel_wait_enqueue_locked(ek_list_node_t *wait_list)
@@ -380,7 +509,7 @@ void kernel_wait_morph_to_mutex_locked(os_thread_t *thrd, ek_os_mutex_t *mutex)
         bool was_block_head = _is_block_head(thrd);
         ek_list_remove(&thrd->sched.state_node);
         thrd->wait.deadline = EK_OS_FOREVER;
-        if (was_block_head) _block_timer_sync();
+        if (was_block_head) _timer_sync();
     }
 
     thrd->wait.data = NULL;
@@ -413,23 +542,52 @@ void kernel_schedule_locked(void)
 {
     if (!g_cur_thrd) return;
 
-    os_thread_t *cur = g_next_thrd ? g_next_thrd : g_cur_thrd;
+    os_thread_t *cur = _get_cur_thread();
+
     if (cur->sched.state == EK_OS_THREAD_RUNNING)
     {
+        // 高优先级线程抢占当前的线程
         if (s_ready_bitmap && !cur->sched.sched_lock)
         {
             int highest_prio = __builtin_ctz(s_ready_bitmap);
+
             if ((uint8_t)highest_prio < cur->sched.prio)
             {
+#    if EKCFG_OS_KERNEL_TIMESLICE
+                // 抢占前先结算旧线程的剩余时间片
+                if (_slice_ddl_used()) _update_slice(cur);
+                _clear_slice_ddl();
+#    endif
                 kernel_thread_ready_locked(cur);
                 g_next_thrd = _get_next_thread_locked();
+#    if EKCFG_OS_KERNEL_TIMESLICE
+                if (_valid_for_slice(g_next_thrd))
+                {
+                    if (g_next_thrd->sched.time_slice == 0U) _fullfill_slice(g_next_thrd);
+                    _update_slice_ddl(g_next_thrd->sched.time_slice);
+                }
+                _timer_sync();
+#    endif
                 ek_arch_switch_yield();
             }
         }
         return;
     }
 
+    // 当前线程非运行态
+#    if EKCFG_OS_KERNEL_TIMESLICE
+    _fullfill_slice(cur);
+    _clear_slice_ddl();
+#    endif
     g_next_thrd = _get_next_thread_locked();
+#    if EKCFG_OS_KERNEL_TIMESLICE
+    if (_valid_for_slice(g_next_thrd))
+    {
+        if (g_next_thrd->sched.time_slice == 0U) _fullfill_slice(g_next_thrd);
+        _update_slice_ddl(g_next_thrd->sched.time_slice);
+    }
+    _timer_sync();
+#    endif
     if (g_next_thrd != g_cur_thrd)
     {
         ek_arch_switch_yield();
@@ -438,15 +596,26 @@ void kernel_schedule_locked(void)
 
 void kernel_thread_yield_locked(void)
 {
-    os_thread_t *cur = g_next_thrd ? g_next_thrd : g_cur_thrd;
+    os_thread_t *cur = _get_cur_thread();
     if (!cur || cur->sched.state != EK_OS_THREAD_RUNNING || cur->sched.sched_lock) return;
 
-    /* 同优先级无人竞争时无需轮转，避免无谓的 PendSV 往返 */
-    ek_list_node_t *head = &s_ready_thrds[cur->sched.prio];
-    if (!head->next || ek_list_is_empty(head)) return;
+    // 同优先级无人竞争时无需轮转，避免无谓的 PendSV 往返
+    if (!(s_ready_bitmap & (1UL << cur->sched.prio))) return;
 
+#    if EKCFG_OS_KERNEL_TIMESLICE
+    _fullfill_slice(cur);
+    _clear_slice_ddl();
+#    endif
     kernel_thread_ready_locked(cur);
     g_next_thrd = _get_next_thread_locked();
+#    if EKCFG_OS_KERNEL_TIMESLICE
+    if (_valid_for_slice(g_next_thrd))
+    {
+        if (g_next_thrd->sched.time_slice == 0U) _fullfill_slice(g_next_thrd);
+        _update_slice_ddl(g_next_thrd->sched.time_slice);
+    }
+    _timer_sync();
+#    endif
     ek_arch_switch_yield();
 }
 
@@ -540,6 +709,14 @@ __EK_NO_RETURN void ek_os_kernel_start(const ek_os_timer_ops_t *ops)
         s_idle_thrd = kernel_tid_to_thread_locked(tid);
         g_cur_thrd = _get_next_thread_locked();
         g_next_thrd = g_cur_thrd;
+
+#    if EKCFG_OS_KERNEL_TIMESLICE
+        if (_valid_for_slice(g_cur_thrd))
+        {
+            _update_slice_ddl(g_cur_thrd->sched.time_slice);
+            _timer_sync();
+        }
+#    endif
         ek_os_kernel_spin_unlock(flags);
         ek_arch_sched_start();
 
@@ -586,17 +763,26 @@ void ek_os_kernel_announce_isr(void)
         woke = true;
     }
 
-    if (ek_list_is_empty(&s_block_thrds))
-    {
-        s_timer_ops.set_timeout(-1);
-    }
-    else
-    {
-        os_thread_t *head = EK_CONTAINER_OF(ek_list_get_first(&s_block_thrds), os_thread_t, sched.state_node);
-        s_timer_ops.set_timeout(head->wait.deadline - now);
-    }
-
     if (woke) kernel_schedule_locked();
+
+#    if EKCFG_OS_KERNEL_TIMESLICE
+    // 时间片到期：
+    // 调度器未锁住时直接轮转切走；锁住时将时间片清零，待解锁后让出
+    os_thread_t *cur = _get_cur_thread();
+    if (_slice_ddl_used() && (uint64_t)now >= s_slice_ddl)
+    {
+        _clear_slice_ddl();
+        if (cur && cur->sched.state == EK_OS_THREAD_RUNNING && cur->sched.sched_lock > 0U)
+        {
+            _clear_slice(cur);
+        }
+        else if (_valid_for_slice(cur))
+        {
+            kernel_thread_yield_locked();
+        }
+    }
+#    endif
+    _timer_sync();
     ek_os_kernel_spin_unlock(flags);
 }
 
@@ -657,7 +843,17 @@ int ek_os_kernel_sched_unlock(void)
     cur->sched.sched_lock--;
     int depth = cur->sched.sched_lock;
 
-    if (!depth) kernel_schedule_locked();
+    if (!depth)
+    {
+        kernel_schedule_locked();
+#    if EKCFG_OS_KERNEL_TIMESLICE
+        if (_get_cur_thread() == cur && cur->sched.time_slice == 0U)
+        {
+            if (_valid_for_slice(cur)) kernel_thread_yield_locked();
+            else _fullfill_slice(cur);
+        }
+#    endif
+    }
     ek_os_kernel_spin_unlock(flags);
 
     return depth;
