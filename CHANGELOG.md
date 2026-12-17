@@ -6,6 +6,23 @@
 
 ## [Unreleased]
 
+## [7.3.0] - 2026-12-17
+
+### 新增
+
+- **无滴答 RTOS 同优先级时间片轮转（Round-Robin）**（`src/os/kernel.c`、`src/os/os_priv.h`、`src/os/thread.c`、`include/ek/os/thread.h`、`include/ek/conf_internal.h`、`ek_conf_template.h`、`src/os/Kconfig.os`、`tools/menuconfig.py`）：
+  - 新增配置项 `EKCFG_OS_KERNEL_TIMESLICE`（默认 `0`）、`EKCFG_OS_KERNEL_TIMESLICE_MS`（默认 `1U`，`>= 1`）与 `EKCFG_OS_KERNEL_TIMESLICE_PRIO`（默认 `0U`，数值 `>=` 该阈值的线程参与轮转，用于保护高优先级硬实时任务不被时间片打断），并同步接入 Kconfig 树与 `menuconfig.py` 校验及代码生成。
+  - 在 TCB 中新增剩余时间片字段 `sched.time_slice`（同步调整 `EK_OS_THREAD_TCB_SIZE` 预留大小），内核采用全局单例 `s_slice_ddl` 跟踪当前线程时间片截止时刻，仅在同优先级就绪队列非空且优先级达标时武装定时器（无竞争者时零额外中断开销）。
+  - 支持高优先级抢占时扣减并保留剩余时间片、`sched_lock` 持锁期间到期延后至 `ek_os_kernel_sched_unlock()` 归零后立即让出，以及线程退出/挂起/改优先级时的自动装载与撤防。
+- **RTOS 硬件定时器位宽扩展内联助手（`ek/os/timer_ext.h`）**（`include/ek/os/timer_ext.h`、`docs/groups.dox`）：
+  - 新增纯头文件状态结构 `ek_os_timer_ext_t`（`EK_OS_TIMER_EXT_INIT(bit_width)`）与 7 个零开销 `static inline` 辅助函数（`ek_os_timer_ext_mask()`、`ek_os_timer_ext_reset()`、`ek_os_timer_ext_overflow()`、`ek_os_timer_ext_sync_overflow()`、`ek_os_timer_ext_now()`、`ek_os_timer_ext_calc_target()`、`ek_os_timer_ext_is_expired()`），统一封装 16/24/32 位递增硬件计数器的 64 位高位扩展、溢出竞态同步、半量程截断与回绕越界判定，大幅降低 BSP 定时器移植复杂度。
+
+### 变更
+
+- 版本宏更新：`EK_VERSION_MINOR` 2 → 3、`EK_VERSION_PATCH` 2 → 0（`7.3.0`）；同步更新 `Doxyfile` 默认版本号为 `v7.3.0`。
+- **收敛 RTOS 内核硬件定时闹钟入口**（`src/os/kernel.c`）：将 `kernel_thread_block_locked()` 与 `ek_os_kernel_announce_isr()` 中对 `s_timer_ops.set_timeout()` 的直接调用统一收敛至 `_timer_sync()`，复用同一硬件单次闹钟比较并下发阻塞超时与时间片的最早截止时刻。
+- 同步更新 `README.md` 与 `README.en.md` 补充时间片轮转特性、配置项及 `ek/os/timer_ext.h` 移植辅助说明。
+
 ## [7.2.2] - 2026-12-14
 
 ### 变更
@@ -369,4 +386,5 @@
 [7.2.0]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.1.0...v7.2.0
 [7.2.1]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.2.0...v7.2.1
 [7.2.2]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.2.1...v7.2.2
-[Unreleased]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.2.2...HEAD
+[7.3.0]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.2.2...v7.3.0
+[Unreleased]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.3.0...HEAD

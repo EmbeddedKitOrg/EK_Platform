@@ -4,7 +4,7 @@ English | [简体中文](README.md) | [Online API Docs](https://embeddedkitorg.g
 
 > Online API Documentation (Doxygen): <https://embeddedkitorg.github.io/EK_Platform/> (or run `doxygen Doxyfile` at the library root to build `build/html/index.html` locally)
 
-A lightweight embedded C foundation library (v7) for resource-constrained MCUs, providing data structures (including lock-free byte stream buffer `streambuf`), TLSF memory management, leveled logging, assertions, an event-driven scheduler (evoke), cooperative microthreads (picothread), a device & bus framework (dev: serial / I2C / SPI), a Virtual File System (VFS), an embedded command-line Shell, a dual-slot Bootloader with OTA image packing/verification (boot), Cortex-M fault Coredump (HardFault / MemManage / BusFault / UsageFault), and a built-in tickless preemptive RTOS kernel (threads, semaphores, mutexes with priority inheritance, writer-preferring read-write locks, condition variables with Wait Morphing, barriers, message queues, zero-copy intrusive fifo, work queues with delayed scheduling and threaded ISRs, stack overflow detection, and stack high-water-mark tracking). Supports both bare-metal and built-in RTOS modes with zero third-party RTOS dependencies, tailored on demand at compile time via configuration macros.
+A lightweight embedded C foundation library (v7) for resource-constrained MCUs, providing data structures (including lock-free byte stream buffer `streambuf`), TLSF memory management, leveled logging, assertions, an event-driven scheduler (evoke), cooperative microthreads (picothread), a device & bus framework (dev: serial / I2C / SPI), a Virtual File System (VFS), an embedded command-line Shell, a dual-slot Bootloader with OTA image packing/verification (boot), Cortex-M fault Coredump (HardFault / MemManage / BusFault / UsageFault), and a built-in tickless preemptive RTOS kernel (threads, equal-priority round-robin time-slicing, semaphores, mutexes with priority inheritance, writer-preferring read-write locks, condition variables with Wait Morphing, barriers, message queues, zero-copy intrusive fifo, work queues with delayed scheduling and threaded ISRs, stack overflow detection, and stack high-water-mark tracking). Supports both bare-metal and built-in RTOS modes with zero third-party RTOS dependencies, tailored on demand at compile time via configuration macros.
 
 ## Quick Start (CMake)
 
@@ -70,7 +70,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 - **Standard I/O Adaptation (`ek/core/io.h`)**:
   - **With VFS (`EKCFG_VFS=1`)**: Standard streams route directly to VFS `fd 0/1/2`. Defining `#define EKCFG_IO_CONSOLE_PATH "/dev/uart0"` in `ek_conf.h` automatically binds `stdin/stdout/stderr` during `ek_io_init()`, and streams can be hot-rebound at runtime via `ek_vfs_bind_fd()` / `ek_vfs_bind_stdio()`.
   - **Without VFS (`EKCFG_VFS=0`)**: Register an `ek_io_ops_t` table (`put_ch` / `get_ch` / `write` / `read`) via `ek_io_set_ops(&ops)` to handle `ek_printf` / `printf`.
-- **Built-in RTOS Integration (`EKCFG_RTOS=1`)**: Implement `ek_os_timer_ops_t` (`now` and `set_timeout`), call `ek_os_kernel_announce_isr()` from your hardware timer alarm ISR, and start the scheduler with `ek_os_kernel_start(&timer_ops)` in `main()`.
+- **Built-in RTOS Integration (`EKCFG_RTOS=1`)**: Implement `ek_os_timer_ops_t` (`now` and `set_timeout`), call `ek_os_kernel_announce_isr()` from your hardware timer alarm ISR, and start the scheduler with `ek_os_kernel_start(&timer_ops)` in `main()`. BSPs can include [ek/os/timer_ext.h](include/ek/os/timer_ext.h) (`ek_os_timer_ext_t`, `sync_overflow`, `now`, `calc_target`, `is_expired`) to extend any 16/24/32-bit up-counting hardware timer into a 64-bit monotonic clock and one-shot compare alarm with zero overhead.
 - **Dual-Slot Bootloader (`EKCFG_BOOT=1`)**:
   - Replace the single-region `EKLD_FLASH_*` macros in `ek_board.h` with `EKLD_BOOT_*`, `EKLD_SLOT0_*`, and `EKLD_SLOT1_*`; set `EKLD_SLOT1_EXTERNAL=1` when `SLOT1` resides on external non-XIP SPI Flash.
   - **Bootloader Image (`EKCFG_BOOT_ROLE=0`)**: Override `ek_boot_main(void)`, initialize required peripherals, assemble `ek_boot_ops_t` (composing per-slot `ek_boot_flash_ops_t` via `.slot0`/`.slot1`), and call `ek_boot_run(&boot_ops)`.
@@ -212,6 +212,9 @@ Attach a `POST_BUILD` step to a `SLOT0`-linked application target that invokes `
 | `EKCFG_SHELL_BUILTIN_CMDS` | `0` | Enable built-in Shell commands (`hello` / `echo` / `tree` / `clear` / `version` / `help`) |
 | `EKCFG_OS_KERNEL_TIMEBASE_HZ` | `(1000000U)` | RTOS kernel timebase frequency in Hz |
 | `EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK` | `(0U)` | Stack overflow check level: `0`=off, `1`=SP bounds/alignment check, `2`=magic canary paint + high-water-mark tracking |
+| `EKCFG_OS_KERNEL_TIMESLICE` | `0` | Enable equal-priority round-robin time-slicing (`0`=off, `1`=on; shares the tickless one-shot alarm with zero extra interrupts when uncontended) |
+| `EKCFG_OS_KERNEL_TIMESLICE_MS` | `(1U)` | Time-slice duration in milliseconds (`>= 1`, active when `EKCFG_OS_KERNEL_TIMESLICE=1`) |
+| `EKCFG_OS_KERNEL_TIMESLICE_PRIO` | `(0U)` | Highest priority eligible for time-slicing (threads with priority `>=` this threshold participate; `0`=all priorities, higher values protect real-time threads) |
 | `EKCFG_OS_THREAD_NAME_LEN` | `(16)` | Maximum RTOS thread name length |
 | `EKCFG_OS_THREADS_MAX` | `(16)` | Maximum concurrent RTOS threads (`<= 64`) |
 | `EKCFG_OS_THREAD_MIN_STACK` | `(256)` | Minimum RTOS thread stack size in bytes |

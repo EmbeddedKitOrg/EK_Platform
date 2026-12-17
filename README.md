@@ -4,7 +4,7 @@
 
 > 在线 API 文档（Doxygen）：<https://embeddedkitorg.github.io/EK_Platform/>（也可在库根目录运行 `doxygen Doxyfile` 本地生成 `build/html/index.html`）
 
-面向资源受限 MCU 的轻量级嵌入式 C 基础库（v7），提供数据结构（含无锁字节流缓冲区 `streambuf`）、TLSF 内存管理、分级日志、断言、事件驱动调度器（evoke）、协作式微线程（picothread）、设备与总线框架（dev：serial / I2C / SPI）、VFS 虚拟文件系统、嵌入式命令行解释器（Shell）、双槽 Bootloader 与 OTA 固件打包/校验（boot）、Cortex-M 故障 Coredump（HardFault / MemManage / BusFault / UsageFault），以及内置无滴答抢占式 RTOS 内核（线程、信号量、带优先级继承的互斥量、写者优先读写锁、支持 Wait Morphing 的条件变量、屏障、消息队列、侵入式零拷贝 fifo、支持延时调度与中断线程化的工作队列、栈溢出检测与高水位线）。支持裸机与内置 RTOS 两种模式，零第三方 RTOS 依赖，通过编译期宏按需裁剪。
+面向资源受限 MCU 的轻量级嵌入式 C 基础库（v7），提供数据结构（含无锁字节流缓冲区 `streambuf`）、TLSF 内存管理、分级日志、断言、事件驱动调度器（evoke）、协作式微线程（picothread）、设备与总线框架（dev：serial / I2C / SPI）、VFS 虚拟文件系统、嵌入式命令行解释器（Shell）、双槽 Bootloader 与 OTA 固件打包/校验（boot）、Cortex-M 故障 Coredump（HardFault / MemManage / BusFault / UsageFault），以及内置无滴答抢占式 RTOS 内核（线程、同优先级时间片轮转、信号量、带优先级继承的互斥量、写者优先读写锁、支持 Wait Morphing 的条件变量、屏障、消息队列、侵入式零拷贝 fifo、支持延时调度与中断线程化的工作队列、栈溢出检测与高水位线）。支持裸机与内置 RTOS 两种模式，零第三方 RTOS 依赖，通过编译期宏按需裁剪。
 
 ## 快速使用（CMake）
 
@@ -70,7 +70,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 - **标准 IO 适配（`ek/core/io.h`）**：
   - **开启 VFS（`EKCFG_VFS=1`）**：标准流直接路由到 VFS `fd 0/1/2`；在 `ek_conf.h` 中定义 `#define EKCFG_IO_CONSOLE_PATH "/dev/uart0"` 可在 `ek_io_init()` 启动阶段自动绑定 `stdin/stdout/stderr`，运行期可通过 `ek_vfs_bind_fd()` / `ek_vfs_bind_stdio()` 热重定向。
   - **关闭 VFS（`EKCFG_VFS=0`）**：通过 `ek_io_set_ops(&ops)` 注册 `ek_io_ops_t`（`put_ch` / `get_ch` / `write` / `read`）即可接管 `ek_printf` / `printf`。
-- **接入内置 RTOS（`EKCFG_RTOS=1`）**：实现 `ek_os_timer_ops_t`（`now` 与 `set_timeout`），在定时闹钟中断中调用 `ek_os_kernel_announce_isr()`，并在 `main()` 中通过 `ek_os_kernel_start(&timer_ops)` 启动调度器。
+- **接入内置 RTOS（`EKCFG_RTOS=1`）**：实现 `ek_os_timer_ops_t`（`now` 与 `set_timeout`），在定时闹钟中断中调用 `ek_os_kernel_announce_isr()`，并在 `main()` 中通过 `ek_os_kernel_start(&timer_ops)` 启动调度器。BSP 可直接引入 [ek/os/timer_ext.h](include/ek/os/timer_ext.h) 提供的内联助手（`ek_os_timer_ext_t` / `sync_overflow` / `now` / `calc_target` / `is_expired`），将 16/24/32 位硬件计数器零开销扩展为 64 位单调时钟与单次比较闹钟。
 - **双槽 Bootloader（`EKCFG_BOOT=1`）**：
   - 在 `ek_board.h` 中将整片 `EKLD_FLASH_*` 替换为 `EKLD_BOOT_*`、`EKLD_SLOT0_*` 与 `EKLD_SLOT1_*` 分区；若备选槽 `SLOT1` 位于普通非 XIP 片外 SPI Flash，可设置 `EKLD_SLOT1_EXTERNAL=1`。
   - **Bootloader 镜像（`EKCFG_BOOT_ROLE=0`）**：在用户代码覆写 `ek_boot_main(void)`，初始化所需外设后组装 `ek_boot_ops_t`（按 `.slot0`/`.slot1` 组合 `ek_boot_flash_ops_t`）并调用 `ek_boot_run(&boot_ops)`。
@@ -212,6 +212,9 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 | `EKCFG_SHELL_BUILTIN_CMDS` | `0` | 是否启用内置命令（`hello` / `echo` / `tree` / `clear` / `version` / `help`） |
 | `EKCFG_OS_KERNEL_TIMEBASE_HZ` | `(1000000U)` | RTOS 内核时基频率（Hz） |
 | `EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK` | `(0U)` | 栈溢出检测级别：`0`=关闭，`1`=SP 越界/对齐检查，`2`=魔数染色哨兵 + 高水位线统计 |
+| `EKCFG_OS_KERNEL_TIMESLICE` | `0` | 是否启用同优先级时间片轮转（`0`=关闭，`1`=启用；复用无滴答单次闹钟，无同级竞争者时零额外中断） |
+| `EKCFG_OS_KERNEL_TIMESLICE_MS` | `(1U)` | 时间片长度（毫秒，`>= 1`，`EKCFG_OS_KERNEL_TIMESLICE=1` 时生效） |
+| `EKCFG_OS_KERNEL_TIMESLICE_PRIO` | `(0U)` | 允许参与轮转的最高优先级阈值（数值 `>=` 此值的线程参与轮转，`0`=全优先级参与；设为更大值可保护高优先级实时线程不被时间片打断） |
 | `EKCFG_OS_THREAD_NAME_LEN` | `(16)` | RTOS 线程名最大长度 |
 | `EKCFG_OS_THREADS_MAX` | `(16)` | RTOS 最大并发线程数（`<= 64`） |
 | `EKCFG_OS_THREAD_MIN_STACK` | `(256)` | RTOS 线程最小栈大小（字节） |
