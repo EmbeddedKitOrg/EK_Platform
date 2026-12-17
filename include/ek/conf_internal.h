@@ -394,7 +394,8 @@
 #            define EKCFG_OS_KERNEL_TIMESLICE_MS (1U) /**< 时间片长度（毫秒） */
 #        endif
 #        ifndef EKCFG_OS_KERNEL_TIMESLICE_PRIO
-#            define EKCFG_OS_KERNEL_TIMESLICE_PRIO (0U) /**< 允许参与轮转的最高优先级阈值（数值 >= 此值的线程参与轮转） */
+#            define EKCFG_OS_KERNEL_TIMESLICE_PRIO \
+                (0U) /**< 允许参与轮转的最高优先级阈值（数值 >= 此值的线程参与轮转） */
 #        endif
 #        if EKCFG_OS_KERNEL_TIMESLICE_MS < 1
 #            error "EKCFG_OS_KERNEL_TIMESLICE_MS must be >= 1"
