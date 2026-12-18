@@ -128,9 +128,17 @@ void ek_shell_cmd_unregister(const char *name);
  * @param data 待输入的字节流指针
  * @param len  数据字节长度
  * @return 0 成功，-EINVAL 参数无效
- * @note 本函数会同步执行回显与命令回调，不可在中断上下文直接调用。
+ * @note 同步模式下会原地执行命令回调，不可在中断上下文直接调用。
  */
 int ek_shell_input(const void *data, size_t len);
+
+/**
+ * @brief 查询当前前台 Shell 命令是否已收到 Ctrl+C 取消请求
+ *
+ * @param sh 命令回调收到的 Shell 上下文指针（可传 NULL，默认查询主 Shell 实例）
+ * @return true 已收到 Ctrl+C 协作取消请求，命令应尽快清理资源并退出；false 未收到或未启用命令线程化
+ */
+bool ek_shell_is_cancelled(const void *sh);
 
 #    ifdef __cplusplus
 }

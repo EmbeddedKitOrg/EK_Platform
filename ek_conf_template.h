@@ -144,6 +144,13 @@
 #    define EKCFG_SHELL_CMD_MAX_ARGS (8) /**< Shell 命令中最大参数数量 */
 #    define EKCFG_SHELL_UTF8         (0) /**< Shell 支持 UTF-8 处理 */
 #    define EKCFG_SHELL_BUILTIN_CMDS (0) /**< 启动几个默认的 Shell 命令 */
+#    if EKCFG_OS == 1
+#        define EKCFG_SHELL_CMD_THREAD (1) /**< 是否在独立线程中运行 Shell 命令（支持 Ctrl+C 打断） */
+#        if EKCFG_SHELL_CMD_THREAD == 1
+#            define EKCFG_SHELL_CMD_THREAD_DYNAMIC (0) /**< 命令线程栈分配方式 (0=静态复用缓冲 1=动态堆) */
+#            define EKCFG_SHELL_CMD_THREAD_STACK   (2048) /**< 命令线程可用栈大小（字节） */
+#        endif
+#    endif
 #endif
 
 /* ========================================================================

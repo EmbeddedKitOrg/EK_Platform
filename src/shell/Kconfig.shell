@@ -29,6 +29,27 @@ menu "Shell"
             bool "Built-in commands (hello/echo/tree/clear/version/help)"
             default n
 
+        if EKCFG_KCONF_SCHED_RTOS
+
+            config EKCFG_SHELL_CMD_THREAD
+                bool "Run commands in dedicated thread (enable Ctrl+C)"
+                default y
+
+            if EKCFG_SHELL_CMD_THREAD
+
+                config EKCFG_SHELL_CMD_THREAD_DYNAMIC
+                    bool "Dynamically allocate command thread stack on heap"
+                    default n
+
+                config EKCFG_SHELL_CMD_THREAD_STACK
+                    int "Command thread stack size (bytes)"
+                    range 256 16384
+                    default 2048
+
+            endif # EKCFG_SHELL_CMD_THREAD
+
+        endif # EKCFG_KCONF_SCHED_RTOS
+
     endif # EKCFG_SHELL
 
 endmenu

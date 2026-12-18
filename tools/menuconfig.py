@@ -102,6 +102,14 @@ def validate_config(kconf) -> list[str]:
                 f"EKCFG_OS_ISR_WORKQ_STACK ({workq_stack}) must be >= EKCFG_OS_THREAD_MIN_STACK ({min_stack})"
             )
 
+    if _sym_bool(kconf, "EKCFG_SHELL") and _sym_bool(kconf, "EKCFG_OS") and _sym_bool(kconf, "EKCFG_SHELL_CMD_THREAD"):
+        min_stack = _sym_int(kconf, "EKCFG_OS_THREAD_MIN_STACK", 256)
+        cmd_stack = _sym_int(kconf, "EKCFG_SHELL_CMD_THREAD_STACK", 2048)
+        if cmd_stack < min_stack:
+            errors.append(
+                f"EKCFG_SHELL_CMD_THREAD_STACK ({cmd_stack}) must be >= EKCFG_OS_THREAD_MIN_STACK ({min_stack})"
+            )
+
     if _sym_bool(kconf, "EKCFG_HEAP_TLSF") and _sym_bool(kconf, "EKCFG_KCONF_TLSF_ADVANCED"):
         heap_sz = _sym_int(kconf, "EKCFG_HEAP_SIZE", 4096)
         max_pool = _sym_int(kconf, "EKCFG_HEAP_MAX_POOL_SIZE", heap_sz)
@@ -310,6 +318,11 @@ def render_ek_conf_h(kconf, config_name: str) -> str:
         _emit_int(lines, kconf, "EKCFG_SHELL_CMD_MAX_ARGS")
         _emit_bool(lines, kconf, "EKCFG_SHELL_UTF8")
         _emit_bool(lines, kconf, "EKCFG_SHELL_BUILTIN_CMDS")
+        if _sym_bool(kconf, "EKCFG_OS"):
+            _emit_bool(lines, kconf, "EKCFG_SHELL_CMD_THREAD")
+            if _sym_bool(kconf, "EKCFG_SHELL_CMD_THREAD"):
+                _emit_bool(lines, kconf, "EKCFG_SHELL_CMD_THREAD_DYNAMIC")
+                _emit_int(lines, kconf, "EKCFG_SHELL_CMD_THREAD_STACK")
 
     lines.extend([
         "",

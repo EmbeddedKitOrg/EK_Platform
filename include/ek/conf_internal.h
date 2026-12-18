@@ -427,6 +427,28 @@
 #    ifndef EKCFG_SHELL_BUILTIN_CMDS
 #        define EKCFG_SHELL_BUILTIN_CMDS (0) /**< 是否启用内置默认 Shell 命令 (1=启用, 0=禁用) */
 #    endif
+#    if EKCFG_OS == 1
+#        ifndef EKCFG_SHELL_CMD_THREAD
+#            define EKCFG_SHELL_CMD_THREAD (1) /**< 是否在独立线程中运行 Shell 命令（支持 Ctrl+C 打断） */
+#        endif
+#        if EKCFG_SHELL_CMD_THREAD == 1
+#            ifndef EKCFG_SHELL_CMD_THREAD_DYNAMIC
+#                define EKCFG_SHELL_CMD_THREAD_DYNAMIC (0) /**< Shell 命令线程栈分配方式 (1=动态堆, 0=静态缓冲) */
+#            endif
+#            ifndef EKCFG_SHELL_CMD_THREAD_STACK
+#                define EKCFG_SHELL_CMD_THREAD_STACK (2048) /**< Shell 命令线程可用栈大小（字节） */
+#            endif
+#            if EKCFG_SHELL_CMD_THREAD_STACK < EKCFG_OS_THREAD_MIN_STACK
+#                error "EKCFG_SHELL_CMD_THREAD_STACK must be >= EKCFG_OS_THREAD_MIN_STACK"
+#            endif
+#        endif
+#    else
+#        ifndef EKCFG_SHELL_CMD_THREAD
+#            define EKCFG_SHELL_CMD_THREAD (0)
+#        elif EKCFG_SHELL_CMD_THREAD == 1
+#            error "EKCFG_SHELL_CMD_THREAD requires EKCFG_OS == 1"
+#        endif
+#    endif
 #endif
 
 /* ========================================================================

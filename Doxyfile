@@ -110,6 +110,9 @@ PREDEFINED             = __DOXYGEN__=1 \
                          EKCFG_SHELL=1 \
                          EKCFG_SHELL_UTF8=1 \
                          EKCFG_SHELL_BUILTIN_CMDS=1 \
+                         EKCFG_SHELL_CMD_THREAD=1 \
+                         EKCFG_SHELL_CMD_THREAD_DYNAMIC=0 \
+                         EKCFG_SHELL_CMD_THREAD_STACK=2048 \
                          EKCFG_OS=1 \
                          EKCFG_OS_KERNEL_TIMEBASE_HZ=1000000U \
                          EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK=2 \
