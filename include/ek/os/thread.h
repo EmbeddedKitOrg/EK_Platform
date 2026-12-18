@@ -186,18 +186,18 @@ int ek_os_thread_stack_high_water_mark(int tid, size_t *used, size_t *total);
  */
 int ek_os_thread_sleep(int64_t timeout);
 
-#    if EKCFG_STATIC_ALLOC == 1
-#        include "ek/mem/static_alloc.h"
-
-#        if EKCFG_OS_KERNEL_TIMESLICE == 1
-#            define _EK_OS_TCB_SLICE_SIZE sizeof(uint32_t)
-#        else
-#            define _EK_OS_TCB_SLICE_SIZE (0U)
-#        endif
+#    if EKCFG_OS_KERNEL_TIMESLICE == 1
+#        define _EK_OS_TCB_SLICE_SIZE sizeof(uint32_t)
+#    else
+#        define _EK_OS_TCB_SLICE_SIZE (0U)
+#    endif
 
 /** @brief 静态线程缓冲区中为内核 TCB 预留的字节数 */
-#        define EK_OS_THREAD_TCB_SIZE \
-            EK_ALIGN_UP(sizeof(void *) * 18U + 24U + _EK_OS_TCB_SLICE_SIZE + (EKCFG_OS_THREAD_NAME_LEN), 8)
+#    define EK_OS_THREAD_TCB_SIZE \
+        EK_ALIGN_UP(sizeof(void *) * 18U + 24U + _EK_OS_TCB_SLICE_SIZE + (EKCFG_OS_THREAD_NAME_LEN), 8)
+
+#    if EKCFG_STATIC_ALLOC == 1
+#        include "ek/mem/static_alloc.h"
 
 /**
  * @brief 静态声明一个线程并自动注册初始化
