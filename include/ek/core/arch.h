@@ -187,7 +187,7 @@ void ek_arch_coredump_hook(void);
 #        endif
 #    endif /* ARM && EKCFG_ARCH_RAM_VECTOR && (EKCFG_EXPORT || EKCFG_STATIC_ALLOC) */
 
-#    if EKCFG_RTOS == 1
+#    if EKCFG_OS == 1
 /**
  * @brief 在线程栈顶构造初始寄存器上下文
  *

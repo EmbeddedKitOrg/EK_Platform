@@ -54,7 +54,7 @@ int ek_spi_bus_register(ek_spi_bus_t *bus, const char *name, const ek_spi_bus_op
     bus->owner = NULL;
     bus->flags = EK_SPI_BUS_FLAG_REGISTERED;
 
-#    if EKCFG_RTOS == 1
+#    if EKCFG_OS == 1
     bus->lock = ek_os_mutex_create_static(bus->lock_buf, sizeof(bus->lock_buf));
     if (!bus->lock)
     {
@@ -84,7 +84,7 @@ int ek_spi_bus_unregister(ek_spi_bus_t *bus)
 
     if (!found) return -EINVAL;
 
-#    if EKCFG_RTOS == 1
+#    if EKCFG_OS == 1
     if (bus->lock) ek_os_mutex_destroy(bus->lock);
 #    endif
 
@@ -111,7 +111,7 @@ int ek_spi_bus_lock(ek_spi_bus_t *bus, int64_t timeout)
 {
     if (!_spi_bus_is_ready(bus)) return -EINVAL;
 
-#    if EKCFG_RTOS == 1
+#    if EKCFG_OS == 1
     if (!ek_os_kernel_is_running()) return 0;
     return ek_os_mutex_lock(bus->lock, (timeout < 0) ? EK_OS_FOREVER : timeout);
 #    else
@@ -124,7 +124,7 @@ int ek_spi_bus_unlock(ek_spi_bus_t *bus)
 {
     if (!_spi_bus_is_ready(bus)) return -EINVAL;
 
-#    if EKCFG_RTOS == 1
+#    if EKCFG_OS == 1
     if (!ek_os_kernel_is_running()) return 0;
     return ek_os_mutex_unlock(bus->lock);
 #    else

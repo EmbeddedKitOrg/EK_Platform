@@ -4,7 +4,17 @@
 
 > 在线 API 文档（Doxygen）：<https://embeddedkitorg.github.io/EK_Platform/>（也可在库根目录运行 `doxygen Doxyfile` 本地生成 `build/html/index.html`）
 
-面向资源受限 MCU 的轻量级嵌入式 C 基础库（v7），提供数据结构（含无锁字节流缓冲区 `streambuf`）、TLSF 内存管理、分级日志、断言、事件驱动调度器（evoke）、协作式微线程（picothread）、设备与总线框架（dev：serial / I2C / SPI）、VFS 虚拟文件系统、嵌入式命令行解释器（Shell）、双槽 Bootloader 与 OTA 固件打包/校验（boot）、Cortex-M 故障 Coredump（HardFault / MemManage / BusFault / UsageFault），以及内置无滴答抢占式 RTOS 内核（线程、同优先级时间片轮转、信号量、带优先级继承的互斥量、写者优先读写锁、支持 Wait Morphing 的条件变量、屏障、消息队列、侵入式零拷贝 fifo、支持延时调度与中断线程化的工作队列、栈溢出检测与高水位线）。支持裸机与内置 RTOS 两种模式，零第三方 RTOS 依赖，通过编译期宏按需裁剪。
+面向资源受限 MCU 的轻量级嵌入式 C 基础库（v7），支持裸机与内置 RTOS 两种模式，所有模块均可按需裁剪：
+
+- **`core`**：基础定义、错误处理（`err`）、硬件架构抽象（`arch`）、标准 IO、分级日志、断言、自动初始化导出
+- **`mem`**：TLSF 动态内存堆、静态对象注册
+- **`container`**：链表、动态数组、字符串、字符串视图、环形缓冲区、字节流缓冲区（`streambuf`）、栈、快照、比特流、共享指针
+- **`sched`**：事件驱动调度器（`evoke`）、协作式微线程（`picothread`）
+- **`os`**：内置无滴答抢占式 RTOS 内核（线程、信号量、互斥量、读写锁、条件变量、屏障、消息队列、FIFO、工作队列）
+- **`dev`**：设备驱动框架、串口、I2C / SPI 总线
+- **`vfs`**：虚拟文件系统
+- **`shell`**：命令行解释器
+- **`boot`**：双槽 Bootloader 与 OTA 镜像校验/写入
 
 ## 快速使用（CMake）
 
@@ -70,14 +80,14 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 - **标准 IO 适配（`ek/core/io.h`）**：
   - **开启 VFS（`EKCFG_VFS=1`）**：标准流直接路由到 VFS `fd 0/1/2`；在 `ek_conf.h` 中定义 `#define EKCFG_IO_CONSOLE_PATH "/dev/uart0"` 可在 `ek_io_init()` 启动阶段自动绑定 `stdin/stdout/stderr`，运行期可通过 `ek_vfs_bind_fd()` / `ek_vfs_bind_stdio()` 热重定向。
   - **关闭 VFS（`EKCFG_VFS=0`）**：通过 `ek_io_set_ops(&ops)` 注册 `ek_io_ops_t`（`put_ch` / `get_ch` / `write` / `read`）即可接管 `ek_printf` / `printf`。
-- **接入内置 RTOS（`EKCFG_RTOS=1`）**：实现 `ek_os_timer_ops_t`（`now` 与 `set_timeout`），在定时闹钟中断中调用 `ek_os_kernel_announce_isr()`，并在 `main()` 中通过 `ek_os_kernel_start(&timer_ops)` 启动调度器。BSP 可直接引入 [ek/os/timer_ext.h](include/ek/os/timer_ext.h) 提供的内联助手（`ek_os_timer_ext_t` / `sync_overflow` / `now` / `calc_target` / `is_expired`），将 16/24/32 位硬件计数器零开销扩展为 64 位单调时钟与单次比较闹钟。
+- **接入内置 RTOS（`EKCFG_OS=1`）**：实现 `ek_os_timer_ops_t`（`now` 与 `set_timeout`），在定时闹钟中断中调用 `ek_os_kernel_announce_isr()`，并在 `main()` 中通过 `ek_os_kernel_start(&timer_ops)` 启动调度器。BSP 可直接引入 [ek/os/timer_ext.h](include/ek/os/timer_ext.h) 提供的内联助手（`ek_os_timer_ext_t` / `sync_overflow` / `now` / `calc_target` / `is_expired`），将 16/24/32 位硬件计数器零开销扩展为 64 位单调时钟与单次比较闹钟。
 - **双槽 Bootloader（`EKCFG_BOOT=1`）**：
   - 在 `ek_board.h` 中将整片 `EKLD_FLASH_*` 替换为 `EKLD_BOOT_*`、`EKLD_SLOT0_*` 与 `EKLD_SLOT1_*` 分区；若备选槽 `SLOT1` 位于普通非 XIP 片外 SPI Flash，可设置 `EKLD_SLOT1_EXTERNAL=1`。
   - **Bootloader 镜像（`EKCFG_BOOT_ROLE=0`）**：在用户代码覆写 `ek_boot_main(void)`，初始化所需外设后组装 `ek_boot_ops_t`（按 `.slot0`/`.slot1` 组合 `ek_boot_flash_ops_t`）并调用 `ek_boot_run(&boot_ops)`。
   - **App 镜像（`EKCFG_BOOT_ROLE=1`）**：通过 `ek_boot_writer_init()` / `ek_boot_writer_write()` / `ek_boot_writer_finish()` 以零静态缓冲、流式分片方式接收 OTA 镜像（`[32B ek_boot_meta_t][image]`）并校验写入 `SLOT1`，随后调用 `ek_arch_reboot()` 重启升级。
 - **覆盖弱函数适配硬件**：按需实现同名强函数覆盖默认弱实现：
   ```c
-  uint32_t ek_port_log_get_tick(void);                                    // 日志时间戳（EKCFG_RTOS=1 时默认取 EK_OS_TO_MSEC(ek_os_kernel_time())）
+  uint32_t ek_port_log_get_tick(void);                                    // 日志时间戳（EKCFG_OS=1 时默认取 EK_OS_TO_MSEC(ek_os_kernel_time())）
   void ek_assert_hook(const char *file, uint32_t line, const char *expr); // 断言钩子（默认调用 abort()）
   void ek_os_kernel_idle_hook(void);                                      // RTOS 空闲线程钩子
   void ek_os_kernel_stackoverflow_hook(int tid, const char *name);        // RTOS 栈溢出钩子（CHECK > 0）
@@ -149,18 +159,19 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 
 | 宏 | 默认值 | 说明 |
 |---|---|---|
-| `EKCFG_MINIMAL` | `0` | 极简预设：`1`=所有可选模块默认关闭，按白名单显式启用（联动关闭 `STATIC_ALLOC` / `EXPORT` / `ASSERT` / `LOG` / `HEAP_TLSF` / `ARCH_RAM_VECTOR`） |
-| `EKCFG_RTOS` | `0` | `0`=裸机，`1`=启用内置无滴答 RTOS 内核（依赖 `EKCFG_ARCH=1` 与 `EKCFG_LIST=1`，在 Cortex-M 另依赖 `EKCFG_ARCH_RAM_VECTOR=1`，与 `EKCFG_EVOKE` 互斥；提供 `thread`、`sem`、`mutex`、`rwlock`、`condvar`、`barrier`、`msgq`、`fifo`、`workq` 原语） |
+| `EKCFG_MINIMAL` | `0` | 极简预设：`1`=所有可选模块默认关闭，按白名单显式启用（联动关闭 `STATIC_ALLOC` / `EXPORT` / `ERR_NAME` / `ASSERT` / `LOG` / `HEAP_TLSF` / `ARCH_RAM_VECTOR`） |
+| `EKCFG_OS` | `0` | `0`=裸机，`1`=启用内置无滴答 RTOS 内核（依赖 `EKCFG_ARCH=1` 与 `EKCFG_LIST=1`，在 Cortex-M 另依赖 `EKCFG_ARCH_RAM_VECTOR=1`，与 `EKCFG_EVOKE` 互斥；提供 `thread`、`sem`、`mutex`、`rwlock`、`condvar`、`barrier`、`msgq`、`fifo`、`workq` 原语） |
 | `EKCFG_PICOLIBC` | `1` | `1`=使用 picolibc 适配层（CMake `PICOLIBC` 选项优先级更高；开启时自动关闭 `EKCFG_NEWLIB` 与 `EKCFG_IO_LWPRTF`） |
 | `EKCFG_NEWLIB` | `0` | `1`=启用裸机 newlib/nanolibc 系统调用桩（与 `EKCFG_PICOLIBC` 互斥） |
 | `EKCFG_IO_LWPRTF` | `0` | `1`=使用内置 lwprintf（启用 `EKCFG_PICOLIBC=1` 时自动强制为 `0` 并由标准 `printf` 接管） |
 | `EKCFG_IO_CONSOLE_PATH` | 未定义（可选） | 开启 `EKCFG_VFS=1` 时指定默认控制台设备路径（如 `"/dev/uart0"`），启动时自动绑定 `stdin/stdout/stderr` |
 | `EKCFG_STATIC_ALLOC` | `!EKCFG_MINIMAL` | 启用 `EK_DEFINE_*` 静态对象链接器段注册 |
 | `EKCFG_EXPORT` | `!EKCFG_MINIMAL` | 启用 `EK_EXPORT_*` 自动初始化机制 |
+| `EKCFG_ERR_NAME` | `!EKCFG_MINIMAL` | 启用错误名查询表 `ek_errname()`（关闭时内联返回 `""`） |
 | `EKCFG_ASSERT` | `EKCFG_MINIMAL ? 0 : EKCFG_DEBUG` | 启用断言模块（未显式配置时跟随 Debug 模式，极简模式默认关闭；为 `0` 时 `ek_assert()` 直接回退至标准库 `assert()`） |
 | `EKCFG_LOG` | `!EKCFG_MINIMAL` | 启用分级日志模块（为 `0` 时 `EK_LOG_*` 为空实现） |
 | `EKCFG_ARCH` | `1` | 启用硬件架构抽象层（中断管理、临界区、VTOR 重定向、跳转与重启等） |
-| `EKCFG_ARCH_RAM_VECTOR` | `!EKCFG_MINIMAL` | Cortex-M 是否将中断向量表重定位到 SRAM（开启 `EKCFG_RTOS=1` 时须为 `1`） |
+| `EKCFG_ARCH_RAM_VECTOR` | `!EKCFG_MINIMAL` | Cortex-M 是否将中断向量表重定位到 SRAM（开启 `EKCFG_OS=1` 时须为 `1`） |
 
 #### 模块开关（`1`=启用，`0`=关闭）
 
@@ -175,12 +186,12 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 | `EKCFG_SNAPSHOT` | `0` | 状态快照组件 |
 | `EKCFG_BITSTREAM` | `0` | 比特流读写 |
 | `EKCFG_SHARED_PTR` | `0` | 引用计数共享指针 |
-| `EKCFG_EVOKE` | `0` | 事件驱动协作式调度器（仅裸机，依赖 `EKCFG_LIST` 与 `EKCFG_RINGBUF_SPSC`，与 `EKCFG_RTOS` 互斥；平台回调通过 `ek_evoke_ops_t` 传入） |
+| `EKCFG_EVOKE` | `0` | 事件驱动协作式调度器（仅裸机，依赖 `EKCFG_LIST` 与 `EKCFG_RINGBUF_SPSC`，与 `EKCFG_OS` 互斥；平台回调通过 `ek_evoke_ops_t` 传入） |
 | `EKCFG_PICOTHREAD` | `0` | 协作式微线程（依赖 `EKCFG_LIST`） |
 | `EKCFG_PICOTHREAD_SEM` / `MSG` | `0` | 微线程信号量 / 消息队列（依赖 `EKCFG_PICOTHREAD`，消息队列另依赖 `EKCFG_RINGBUF`） |
 | `EKCFG_DEV` | `0` | 设备与总线框架（依赖 `EKCFG_LIST=1`，提供 `dev`、`serial`、`i2c_bus`、`spi_bus`；开启 `EKCFG_VFS=1` 时自动挂载至 `/dev/<name>`） |
 | `EKCFG_VFS` | `0` | 虚拟文件系统（含 `EK_DEFINE_VFS_PATH` 静态设备节点注册与 `ek_vfs_bind_fd` 标准流绑定） |
-| `EKCFG_SHELL` | `0` | 嵌入式命令行解释器（依赖 `EKCFG_VFS=1`，支持 `.ek_shell_cmd` 静态导出、动态命令注册与 VT100 行编辑） |
+| `EKCFG_SHELL` | `0` | 嵌入式命令行解释器（依赖 `EKCFG_VFS=1`，支持静态/动态命令注册、VT100 行编辑与独立命令线程） |
 | `EKCFG_BOOT` | `0` | 双槽 Bootloader、双层 CRC-32 校验与 `SLOT1` 流式 OTA 写入接口（依赖 `EKCFG_ARCH=1`） |
 
 #### 模块参数配置
@@ -210,6 +221,9 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 | `EKCFG_SHELL_CMD_MAX_ARGS` | `(8)` | 单条 Shell 命令最大参数数量（`argc` 上限） |
 | `EKCFG_SHELL_UTF8` | `0` | 是否启用 Shell UTF-8 多字节显示与删除支持 |
 | `EKCFG_SHELL_BUILTIN_CMDS` | `0` | 是否启用内置命令（`hello` / `echo` / `tree` / `clear` / `version` / `help`） |
+| `EKCFG_SHELL_CMD_THREAD` | `EKCFG_OS` | 在独立线程中执行 Shell 命令并支持 `Ctrl+C` 打断（依赖 `EKCFG_OS=1`） |
+| `EKCFG_SHELL_CMD_THREAD_DYNAMIC` | `0` | 命令线程栈分配方式（`0`=静态缓冲，`1`=动态堆） |
+| `EKCFG_SHELL_CMD_THREAD_STACK` | `(2048)` | Shell 命令线程栈大小（字节，须 `>= EKCFG_OS_THREAD_MIN_STACK`） |
 | `EKCFG_OS_KERNEL_TIMEBASE_HZ` | `(1000000U)` | RTOS 内核时基频率（Hz） |
 | `EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK` | `(0U)` | 栈溢出检测级别：`0`=关闭，`1`=SP 越界/对齐检查，`2`=魔数染色哨兵 + 高水位线统计 |
 | `EKCFG_OS_KERNEL_TIMESLICE` | `0` | 是否启用同优先级时间片轮转（`0`=关闭，`1`=启用；复用无滴答单次闹钟，无同级竞争者时零额外中断） |

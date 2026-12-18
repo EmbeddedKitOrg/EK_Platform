@@ -114,11 +114,97 @@
 #endif
 
 /* ========================================================================
+ * OS / RTOS 内核模块
+ * ======================================================================== */
+
+#ifndef EKCFG_OS
+#    define EKCFG_OS (0) /**< 是否使用 RTOS (0=裸机 1=内置 RTOS) */
+#endif
+#if EKCFG_OS == 1
+#    ifndef EKCFG_OS_KERNEL_TIMEBASE_HZ
+#        define EKCFG_OS_KERNEL_TIMEBASE_HZ (1000000U) /**< OS 内核时基频率（Hz） */
+#    endif
+#    ifndef EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK
+#        define EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK (0U) /**< 0=关闭 1=边界指针检查 2=魔数染色 + 高水位线  */
+#    endif
+#    ifndef EKCFG_OS_KERNEL_TIMESLICE
+#        define EKCFG_OS_KERNEL_TIMESLICE (0) /**< 是否启用同优先级时间片轮转 (0=关闭 1=启用) */
+#    endif
+#    ifndef EKCFG_OS_THREAD_NAME_LEN
+#        define EKCFG_OS_THREAD_NAME_LEN (16) /**< OS 线程名字的最大长度 */
+#    endif
+#    ifndef EKCFG_OS_THREADS_MAX
+#        define EKCFG_OS_THREADS_MAX (16) /**< OS 最大线程数 */
+#    endif
+#    ifndef EKCFG_OS_THREAD_MIN_STACK
+#        define EKCFG_OS_THREAD_MIN_STACK (256) /**< OS 线程最小的栈大小（字节） */
+#    endif
+#    ifndef EKCFG_OS_THREAD_MIN_PRIO
+#        define EKCFG_OS_THREAD_MIN_PRIO (31U) /**< OS 线程最低优先级，就绪队列档位数为该值 + 1 */
+#    endif
+#    ifndef EKCFG_OS_IDLE_THREAD_STACK
+#        define EKCFG_OS_IDLE_THREAD_STACK (512) /**< OS 空闲线程的栈大小（字节） */
+#    endif
+#    ifndef EKCFG_OS_ISR_WORKQ
+#        define EKCFG_OS_ISR_WORKQ (0) /**< 是否启用内核内置 ISR 工作队列 (0=关闭 1=启用) */
+#    endif
+#    if EKCFG_OS_KERNEL_TIMESLICE == 1
+#        ifndef EKCFG_OS_KERNEL_TIMESLICE_MS
+#            define EKCFG_OS_KERNEL_TIMESLICE_MS (1U) /**< 时间片长度（毫秒） */
+#        endif
+#        ifndef EKCFG_OS_KERNEL_TIMESLICE_PRIO
+#            define EKCFG_OS_KERNEL_TIMESLICE_PRIO \
+                (0U) /**< 允许参与轮转的最高优先级阈值（数值 >= 此值的线程参与轮转） */
+#        endif
+#        if EKCFG_OS_KERNEL_TIMESLICE_MS < 1
+#            error "EKCFG_OS_KERNEL_TIMESLICE_MS must be >= 1"
+#        endif
+#        if EKCFG_OS_KERNEL_TIMESLICE_PRIO > EKCFG_OS_THREAD_MIN_PRIO
+#            error "EKCFG_OS_KERNEL_TIMESLICE_PRIO must be <= EKCFG_OS_THREAD_MIN_PRIO"
+#        endif
+#    endif
+#    if EKCFG_OS_ISR_WORKQ == 1
+#        ifndef EKCFG_OS_ISR_WORKQ_PRIO
+#            define EKCFG_OS_ISR_WORKQ_PRIO (0U) /**< 内核内置 ISR 工作队列线程优先级 */
+#        endif
+#        ifndef EKCFG_OS_ISR_WORKQ_STACK
+#            define EKCFG_OS_ISR_WORKQ_STACK (1024U) /**< 内核内置 ISR 工作队列线程栈大小（字节） */
+#        endif
+#        if EKCFG_OS_ISR_WORKQ_PRIO > EKCFG_OS_THREAD_MIN_PRIO
+#            error "EKCFG_OS_ISR_WORKQ_PRIO must be <= EKCFG_OS_THREAD_MIN_PRIO"
+#        endif
+#        if EKCFG_OS_ISR_WORKQ_STACK < EKCFG_OS_THREAD_MIN_STACK
+#            error "EKCFG_OS_ISR_WORKQ_STACK must be >= EKCFG_OS_THREAD_MIN_STACK"
+#        endif
+#    endif
+#    if EKCFG_OS_THREADS_MAX > 64
+#        error "EKCFG_OS_THREADS_MAX must be <= 64"
+#    endif
+#    if EKCFG_OS_THREAD_MIN_PRIO > 31
+#        error "EKCFG_OS_THREAD_MIN_PRIO must be <= 31"
+#    endif
+#    if EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK > 2U
+#        error "EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK must be 0, 1, or 2"
+#    endif
+#endif
+
+/* ========================================================================
  * Export 自动初始化模块
  * ======================================================================== */
 
 #ifndef EKCFG_EXPORT
 #    define EKCFG_EXPORT (!EKCFG_MINIMAL) /**< 自动初始化机制 */
+#endif
+
+/* ========================================================================
+ * Err 错误名查询表
+ * ======================================================================== */
+
+#ifndef EKCFG_ERR_NAME
+#    define EKCFG_ERR_NAME (!EKCFG_MINIMAL) /**< 错误名查询表 ek_errname() (1=启用, 0=裁剪返回空串) */
+#endif
+#if (EKCFG_ERR_NAME != 0) && (EKCFG_ERR_NAME != 1)
+#    error "EKCFG_ERR_NAME must be 0 or 1"
 #endif
 
 /* ========================================================================
@@ -352,80 +438,27 @@
 #    ifndef EKCFG_SHELL_BUILTIN_CMDS
 #        define EKCFG_SHELL_BUILTIN_CMDS (0) /**< 是否启用内置默认 Shell 命令 (1=启用, 0=禁用) */
 #    endif
-#endif
-
-/* ========================================================================
- * OS / RTOS 内核模块
- * ======================================================================== */
-
-#ifndef EKCFG_RTOS
-#    define EKCFG_RTOS (0) /**< 是否使用 RTOS (0=裸机 1=内置 RTOS) */
-#endif
-#if EKCFG_RTOS == 1
-#    ifndef EKCFG_OS_KERNEL_TIMEBASE_HZ
-#        define EKCFG_OS_KERNEL_TIMEBASE_HZ (1000000U) /**< OS 内核时基频率（Hz） */
-#    endif
-#    ifndef EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK
-#        define EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK (0U) /**< 0=关闭 1=边界指针检查 2=魔数染色 + 高水位线  */
-#    endif
-#    ifndef EKCFG_OS_KERNEL_TIMESLICE
-#        define EKCFG_OS_KERNEL_TIMESLICE (0) /**< 是否启用同优先级时间片轮转 (0=关闭 1=启用) */
-#    endif
-#    ifndef EKCFG_OS_THREAD_NAME_LEN
-#        define EKCFG_OS_THREAD_NAME_LEN (16) /**< OS 线程名字的最大长度 */
-#    endif
-#    ifndef EKCFG_OS_THREADS_MAX
-#        define EKCFG_OS_THREADS_MAX (16) /**< OS 最大线程数 */
-#    endif
-#    ifndef EKCFG_OS_THREAD_MIN_STACK
-#        define EKCFG_OS_THREAD_MIN_STACK (256) /**< OS 线程最小的栈大小（字节） */
-#    endif
-#    ifndef EKCFG_OS_THREAD_MIN_PRIO
-#        define EKCFG_OS_THREAD_MIN_PRIO (31U) /**< OS 线程最低优先级，就绪队列档位数为该值 + 1 */
-#    endif
-#    ifndef EKCFG_OS_IDLE_THREAD_STACK
-#        define EKCFG_OS_IDLE_THREAD_STACK (512) /**< OS 空闲线程的栈大小（字节） */
-#    endif
-#    ifndef EKCFG_OS_ISR_WORKQ
-#        define EKCFG_OS_ISR_WORKQ (0) /**< 是否启用内核内置 ISR 工作队列 (0=关闭 1=启用) */
-#    endif
-#    if EKCFG_OS_KERNEL_TIMESLICE == 1
-#        ifndef EKCFG_OS_KERNEL_TIMESLICE_MS
-#            define EKCFG_OS_KERNEL_TIMESLICE_MS (1U) /**< 时间片长度（毫秒） */
+#    if EKCFG_OS == 1
+#        ifndef EKCFG_SHELL_CMD_THREAD
+#            define EKCFG_SHELL_CMD_THREAD (1) /**< 是否在独立线程中运行 Shell 命令（支持 Ctrl+C 打断） */
 #        endif
-#        ifndef EKCFG_OS_KERNEL_TIMESLICE_PRIO
-#            define EKCFG_OS_KERNEL_TIMESLICE_PRIO \
-                (0U) /**< 允许参与轮转的最高优先级阈值（数值 >= 此值的线程参与轮转） */
+#        if EKCFG_SHELL_CMD_THREAD == 1
+#            ifndef EKCFG_SHELL_CMD_THREAD_DYNAMIC
+#                define EKCFG_SHELL_CMD_THREAD_DYNAMIC (0) /**< Shell 命令线程栈分配方式 (1=动态堆, 0=静态缓冲) */
+#            endif
+#            ifndef EKCFG_SHELL_CMD_THREAD_STACK
+#                define EKCFG_SHELL_CMD_THREAD_STACK (2048) /**< Shell 命令线程可用栈大小（字节） */
+#            endif
+#            if EKCFG_SHELL_CMD_THREAD_STACK < EKCFG_OS_THREAD_MIN_STACK
+#                error "EKCFG_SHELL_CMD_THREAD_STACK must be >= EKCFG_OS_THREAD_MIN_STACK"
+#            endif
 #        endif
-#        if EKCFG_OS_KERNEL_TIMESLICE_MS < 1
-#            error "EKCFG_OS_KERNEL_TIMESLICE_MS must be >= 1"
+#    else
+#        ifndef EKCFG_SHELL_CMD_THREAD
+#            define EKCFG_SHELL_CMD_THREAD (0)
+#        elif EKCFG_SHELL_CMD_THREAD == 1
+#            error "EKCFG_SHELL_CMD_THREAD requires EKCFG_OS == 1"
 #        endif
-#        if EKCFG_OS_KERNEL_TIMESLICE_PRIO > EKCFG_OS_THREAD_MIN_PRIO
-#            error "EKCFG_OS_KERNEL_TIMESLICE_PRIO must be <= EKCFG_OS_THREAD_MIN_PRIO"
-#        endif
-#    endif
-#    if EKCFG_OS_ISR_WORKQ == 1
-#        ifndef EKCFG_OS_ISR_WORKQ_PRIO
-#            define EKCFG_OS_ISR_WORKQ_PRIO (0U) /**< 内核内置 ISR 工作队列线程优先级 */
-#        endif
-#        ifndef EKCFG_OS_ISR_WORKQ_STACK
-#            define EKCFG_OS_ISR_WORKQ_STACK (1024U) /**< 内核内置 ISR 工作队列线程栈大小（字节） */
-#        endif
-#        if EKCFG_OS_ISR_WORKQ_PRIO > EKCFG_OS_THREAD_MIN_PRIO
-#            error "EKCFG_OS_ISR_WORKQ_PRIO must be <= EKCFG_OS_THREAD_MIN_PRIO"
-#        endif
-#        if EKCFG_OS_ISR_WORKQ_STACK < EKCFG_OS_THREAD_MIN_STACK
-#            error "EKCFG_OS_ISR_WORKQ_STACK must be >= EKCFG_OS_THREAD_MIN_STACK"
-#        endif
-#    endif
-#    if EKCFG_OS_THREADS_MAX > 64
-#        error "EKCFG_OS_THREADS_MAX must be <= 64"
-#    endif
-#    if EKCFG_OS_THREAD_MIN_PRIO > 31
-#        error "EKCFG_OS_THREAD_MIN_PRIO must be <= 31"
-#    endif
-#    if EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK > 2U
-#        error "EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK must be 0, 1, or 2"
 #    endif
 #endif
 
@@ -475,8 +508,8 @@
 #if MUTUAL_EXCLUSION(EKCFG_PICOLIBC, EKCFG_NEWLIB)
 #    error "EKCFG_PICOLIBC and EKCFG_NEWLIB are mutually exclusive"
 #endif
-#if MUTUAL_EXCLUSION(EKCFG_EVOKE, EKCFG_RTOS)
-#    error "EKCFG_EVOKE and EKCFG_RTOS are mutually exclusive"
+#if MUTUAL_EXCLUSION(EKCFG_EVOKE, EKCFG_OS)
+#    error "EKCFG_EVOKE and EKCFG_OS are mutually exclusive"
 #endif
 
 #if !DEPEND_ON(EKCFG_EVOKE, EKCFG_LIST)
@@ -510,16 +543,16 @@
 #    error "EKCFG_SHELL requires EKCFG_VFS=1"
 #endif
 
-#if !DEPEND_ON(EKCFG_RTOS, EKCFG_ARCH)
-#    error "EKCFG_RTOS requires EKCFG_ARCH=1"
+#if !DEPEND_ON(EKCFG_OS, EKCFG_ARCH)
+#    error "EKCFG_OS requires EKCFG_ARCH=1"
 #endif
 #if (defined(__arm__) || defined(__thumb__)) && (EKCFG_ARCH == 1)
-#    if !DEPEND_ON(EKCFG_RTOS, EKCFG_ARCH_RAM_VECTOR)
-#        error "EKCFG_RTOS requires EKCFG_ARCH_RAM_VECTOR=1 on Cortex-M"
+#    if !DEPEND_ON(EKCFG_OS, EKCFG_ARCH_RAM_VECTOR)
+#        error "EKCFG_OS requires EKCFG_ARCH_RAM_VECTOR=1 on Cortex-M"
 #    endif
 #endif
-#if !DEPEND_ON(EKCFG_RTOS, EKCFG_LIST)
-#    error "EKCFG_RTOS requires EKCFG_LIST=1"
+#if !DEPEND_ON(EKCFG_OS, EKCFG_LIST)
+#    error "EKCFG_OS requires EKCFG_LIST=1"
 #endif
 
 #if !DEPEND_ON(EKCFG_BOOT, EKCFG_ARCH)

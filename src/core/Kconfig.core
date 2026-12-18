@@ -6,6 +6,14 @@ menu "Core Services"
         help
             Automatically run EK_EXPORT_* functions before main().
 
+    config EKCFG_ERR_NAME
+        bool "Compact error name table (ek_errname)"
+        default y if !EKCFG_MINIMAL
+        help
+            Include compact POSIX error name lookup table for ek_errname()
+            (e.g., "-EBUSY"). Disable to save Flash; ek_errname() then
+            inlines to "".
+
     config EKCFG_NEWLIB
         bool "Newlib/nanolibc syscall stubs"
         default n

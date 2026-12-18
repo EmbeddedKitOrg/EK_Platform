@@ -7,6 +7,7 @@
 #include "ek/mem/static_alloc.h"
 
 #if EKCFG_STATIC_ALLOC == 1
+#    include "ek/core/err.h"
 #    include "ek/core/export.h"
 #    if EKCFG_LOG == 1
 #        include "ek/core/log.h"
@@ -45,7 +46,7 @@ void ek_static_alloc_init(void)
             if (s_static_alloc_failed_name == NULL) s_static_alloc_failed_name = start[i].name;
             s_static_alloc_failed_count++;
 #        if EKCFG_EXPORT == 0
-            EK_LOG_ERROR("static allocation init failed: %s: %s", start[i].name, strerror(-err));
+            EK_LOG_ERROR("static allocation init failed: %s: %s (%d)", start[i].name, ek_errname(err), err);
 #        endif
 #    endif
         }
@@ -59,10 +60,11 @@ static void _ek_static_alloc_report(void)
 {
     if (s_static_alloc_error != 0)
     {
-        EK_LOG_ERROR("static allocation init failed (%u error(s), first: %s: %s)",
+        EK_LOG_ERROR("static allocation init failed (%u error(s), first: %s: %s (%d))",
                      (unsigned)s_static_alloc_failed_count,
                      s_static_alloc_failed_name ? s_static_alloc_failed_name : "unknown",
-                     strerror(-s_static_alloc_error));
+                     ek_errname(s_static_alloc_error),
+                     s_static_alloc_error);
     }
 }
 

@@ -6,7 +6,7 @@
 
 #include "ek/sched/evoke.h"
 
-#if EKCFG_RTOS == 0 && EKCFG_EVOKE == 1
+#if EKCFG_OS == 0 && EKCFG_EVOKE == 1
 
 #    include "ek/container/ringbuf.h"
 #    include "ek/mem/heap.h"
@@ -477,4 +477,4 @@ int ek_evoke_event_loop(ek_evoke_ops_t *ops)
     }
 }
 
-#endif // EKCFG_RTOS == 0 && EKCFG_EVOKE == 1
+#endif // EKCFG_OS == 0 && EKCFG_EVOKE == 1

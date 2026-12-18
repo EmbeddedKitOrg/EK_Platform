@@ -6,7 +6,7 @@
 # 项目基本信息
 # ---------------------------------------------------------------------------
 PROJECT_NAME           = "ek_platform"
-PROJECT_NUMBER         = "v7.3.0"
+PROJECT_NUMBER         = "v7.4.0"
 PROJECT_BRIEF          = "面向资源受限 MCU 的轻量级嵌入式 C 基础库与内置无滴答 RTOS"
 OUTPUT_DIRECTORY       = build
 CREATE_SUBDIRS         = NO
@@ -77,6 +77,7 @@ PREDEFINED             = __DOXYGEN__=1 \
                          EKCFG_IO_LWPRTF=0 \
                          EKCFG_STATIC_ALLOC=1 \
                          EKCFG_EXPORT=1 \
+                         EKCFG_ERR_NAME=1 \
                          EKCFG_ASSERT=1 \
                          EKCFG_ASSERT_TINY=0 \
                          EKCFG_ASSERT_LOG=1 \
@@ -110,7 +111,10 @@ PREDEFINED             = __DOXYGEN__=1 \
                          EKCFG_SHELL=1 \
                          EKCFG_SHELL_UTF8=1 \
                          EKCFG_SHELL_BUILTIN_CMDS=1 \
-                         EKCFG_RTOS=1 \
+                         EKCFG_SHELL_CMD_THREAD=1 \
+                         EKCFG_SHELL_CMD_THREAD_DYNAMIC=0 \
+                         EKCFG_SHELL_CMD_THREAD_STACK=2048 \
+                         EKCFG_OS=1 \
                          EKCFG_OS_KERNEL_TIMEBASE_HZ=1000000U \
                          EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK=2 \
                          EKCFG_OS_ISR_WORKQ=1 \

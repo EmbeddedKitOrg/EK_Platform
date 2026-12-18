@@ -6,7 +6,7 @@
 
 #include "ek/os/kernel.h"
 
-#if EKCFG_RTOS == 1
+#if EKCFG_OS == 1
 
 #    include "os_priv.h"
 #    include "ek/mem/heap.h"
@@ -161,6 +161,12 @@ static inline void _clear_ready_bit(uint8_t prio)
     }
 }
 
+static inline bool _is_block_head(const os_thread_t *thrd)
+{
+    return (thrd->sched.state == EK_OS_THREAD_BLOCK) && !ek_list_is_empty(&s_block_thrds) &&
+           (ek_list_get_first(&s_block_thrds) == &thrd->sched.state_node);
+}
+
 static void _timer_sync(void)
 {
     if (!s_timer_ops.now || !s_timer_ops.set_timeout) return;
@@ -191,12 +197,18 @@ void kernel_thread_dead_locked(os_thread_t *thrd, void *retval)
 {
     if (thrd->sched.state == EK_OS_THREAD_DEAD || thrd->sched.state == EK_OS_THREAD_UNUSED) return;
 
+    bool was_block_head = _is_block_head(thrd);
+    ek_os_mutex_t *wlock = (ek_os_mutex_t *)thrd->lock.waiting_lock;
+
     thrd->retval = retval;
     thrd->sched.state = EK_OS_THREAD_DEAD;
     thrd->lock.waiting_lock = NULL;
+    thrd->wait.deadline = EK_OS_FOREVER;
     ek_list_remove(&thrd->sched.state_node);
     ek_list_remove(&thrd->wait.node);
     _clear_ready_bit(thrd->sched.prio);
+
+    if (wlock && wlock->owner) kernel_thread_recalc_prio_locked((os_thread_t *)wlock->owner);
 
     ek_list_node_t *pos = NULL;
     ek_list_node_t *n = NULL;
@@ -211,16 +223,19 @@ void kernel_thread_dead_locked(os_thread_t *thrd, void *retval)
 
     kernel_wake_all_locked(&thrd->join_wait, 0);
 
+    bool need_sync = was_block_head;
 #    if EKCFG_OS_KERNEL_TIMESLICE
     // 可能会终止一个线程导致正在运行的线程不满足
     // 时间片轮转的条件，需要清除全局 ddl 并且
     // 更新硬件定时器
     os_thread_t *cur = _get_cur_thread();
-    if (!_slice_ddl_used() || _valid_for_slice(cur)) return;
-
-    _clear_slice_ddl();
-    _timer_sync();
+    if (_slice_ddl_used() && !_valid_for_slice(cur))
+    {
+        _clear_slice_ddl();
+        need_sync = true;
+    }
 #    endif
+    if (need_sync) _timer_sync();
 }
 
 void kernel_thread_ready_locked(os_thread_t *thrd)
@@ -254,12 +269,6 @@ void kernel_thread_run_locked(os_thread_t *thrd)
     thrd->sched.state = EK_OS_THREAD_RUNNING;
     ek_list_remove(&thrd->sched.state_node);
     _clear_ready_bit(thrd->sched.prio);
-}
-
-static inline bool _is_block_head(const os_thread_t *thrd)
-{
-    return (thrd->sched.state == EK_OS_THREAD_BLOCK) && !ek_list_is_empty(&s_block_thrds) &&
-           (ek_list_get_first(&s_block_thrds) == &thrd->sched.state_node);
 }
 
 void kernel_thread_suspend_locked(os_thread_t *thrd)
@@ -859,4 +868,4 @@ int ek_os_kernel_sched_unlock(void)
     return depth;
 }
 
-#endif /* EKCFG_RTOS == 1 */
+#endif /* EKCFG_OS == 1 */

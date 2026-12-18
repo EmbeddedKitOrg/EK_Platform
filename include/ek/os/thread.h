@@ -9,7 +9,7 @@
 
 #include "ek/conf_internal.h"
 
-#if EKCFG_RTOS == 1
+#if EKCFG_OS == 1
 
 #    include "ek/core/def.h"
 
@@ -132,6 +132,34 @@ int ek_os_thread_yield(void);
  */
 int ek_os_thread_state(int tid);
 
+/**
+ * @brief 打断处于阻塞态的目标线程，使其从阻塞调用中以 -EINTR 唤醒返回
+ * @param tid 目标线程 ID
+ * @return 0 成功（含目标未处于阻塞态时的无害返回），负数错误码失败
+ * @retval -ESRCH 目标线程不存在或已终止
+ * @retval -EPERM 目标为空闲线程
+ *
+ * @note 允许在线程上下文及中断上下文调用。
+ * @note 若目标线程正阻塞在互斥量上，摘除等待节点后会自动重新计算锁持有者的继承优先级。
+ * @note 适合用于协作式取消（如 Shell 的 Ctrl+C 软打断）：唤醒目标后由其自行清理资源并退出。
+ */
+int ek_os_thread_interrupt(int tid);
+
+/**
+ * @brief 强制终止指定线程（标记为 EK_OS_THREAD_DEAD 并触发调度）
+ * @param tid 目标线程 ID（若为当前线程自身，本调用永不返回）
+ * @return 0 成功，负数错误码失败
+ * @retval -EPERM 在中断上下文调用，或目标为空闲线程
+ * @retval -ESRCH 目标线程不存在或已终止
+ * @retval -EBUSY 目标为其他线程且当前正持有调度器锁（保护堆等临界区不被撕裂）
+ *
+ * @note 被终止线程的退出值置为 (void *)(intptr_t)-ECANCELED，内核会自动释放其持有的所有互斥量
+ *       并唤醒等待队列及 joiner，但仍需由调用方执行 ek_os_thread_join() 回收栈与 TCB 槽位。
+ * @warning 不会自动回收目标线程动态分配的堆内存、打开的 VFS fd 或创建的子线程；
+ *          建议优先通过 ek_os_thread_interrupt() 协作退出，仅将本接口作为兜底强杀手段。
+ */
+int ek_os_thread_abort(int tid);
+
 #    if EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK == 2
 /**
  * @brief 查询指定线程自创建以来的历史最大栈使用量（高水位线）
@@ -151,22 +179,25 @@ int ek_os_thread_stack_high_water_mark(int tid, size_t *used, size_t *total);
 /**
  * @brief 使当前线程休眠指定时长
  * @param timeout 休眠时长（单位为内核时间基计数，推荐通过 EK_OS_MSEC()/EK_OS_SEC() 构造；须 >= 0，传 0 直接返回）
- * @return 0 成功，负数错误码失败（-EINVAL 参数小于 0，-EPERM 在中断上下文、空闲线程或内核未启动时调用）
+ * @return 0 休眠正常到期，负数错误码失败
+ * @retval -EINVAL timeout 小于 0
+ * @retval -EPERM  在中断上下文、空闲线程或内核未启动时调用
+ * @retval -EINTR  休眠期间被 ek_os_thread_interrupt() 或挂起操作打断
  */
 int ek_os_thread_sleep(int64_t timeout);
 
-#    if EKCFG_STATIC_ALLOC == 1
-#        include "ek/mem/static_alloc.h"
-
-#        if EKCFG_OS_KERNEL_TIMESLICE == 1
-#            define _EK_OS_TCB_SLICE_SIZE sizeof(uint32_t)
-#        else
-#            define _EK_OS_TCB_SLICE_SIZE (0U)
-#        endif
+#    if EKCFG_OS_KERNEL_TIMESLICE == 1
+#        define _EK_OS_TCB_SLICE_SIZE sizeof(uint32_t)
+#    else
+#        define _EK_OS_TCB_SLICE_SIZE (0U)
+#    endif
 
 /** @brief 静态线程缓冲区中为内核 TCB 预留的字节数 */
-#        define EK_OS_THREAD_TCB_SIZE \
-            EK_ALIGN_UP(sizeof(void *) * 18U + 24U + _EK_OS_TCB_SLICE_SIZE + (EKCFG_OS_THREAD_NAME_LEN), 8)
+#    define EK_OS_THREAD_TCB_SIZE \
+        EK_ALIGN_UP(sizeof(void *) * 18U + 24U + _EK_OS_TCB_SLICE_SIZE + (EKCFG_OS_THREAD_NAME_LEN), 8)
+
+#    if EKCFG_STATIC_ALLOC == 1
+#        include "ek/mem/static_alloc.h"
 
 /**
  * @brief 静态声明一个线程并自动注册初始化
@@ -195,6 +226,6 @@ int ek_os_thread_sleep(int64_t timeout);
 }
 #    endif
 
-#endif /* EKCFG_RTOS == 1 */
+#endif /* EKCFG_OS == 1 */
 
 #endif // EK_OS_THREAD_H

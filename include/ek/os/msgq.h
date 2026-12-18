@@ -16,7 +16,7 @@
 
 #include "ek/conf_internal.h"
 
-#if EKCFG_RTOS == 1
+#if EKCFG_OS == 1
 
 #    include "ek/core/def.h"
 #    include "ek/container/list.h"
@@ -184,6 +184,6 @@ int ek_os_msgq_count(ek_os_msgq_t *msgq);
 }
 #    endif
 
-#endif /* EKCFG_RTOS == 1 */
+#endif /* EKCFG_OS == 1 */
 
 #endif // EK_OS_MSGQ_H

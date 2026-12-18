@@ -6,7 +6,7 @@
 
 #include "ek/os/msgq.h"
 
-#if EKCFG_RTOS == 1
+#if EKCFG_OS == 1
 
 #    include "os_priv.h"
 #    include "ek/os/kernel.h"
@@ -205,4 +205,4 @@ int ek_os_msgq_count(ek_os_msgq_t *msgq)
     return count;
 }
 
-#endif /* EKCFG_RTOS == 1 */
+#endif /* EKCFG_OS == 1 */

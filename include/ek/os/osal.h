@@ -11,9 +11,9 @@
 
 #include "ek/core/def.h"
 
-#if EKCFG_RTOS
+#if EKCFG_OS
 
-#    if EKCFG_RTOS == 1
+#    if EKCFG_OS == 1
 
 #        include "ek/os/thread.h"
 #        include "ek/os/mutex.h"

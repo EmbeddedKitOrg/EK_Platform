@@ -45,6 +45,12 @@
 #define EKCFG_EXPORT (1) /**< 自动初始化机制 */
 
 /* ========================================================================
+ * Err 错误名查询表
+ * ======================================================================== */
+
+#define EKCFG_ERR_NAME (1) /**< 错误名查询表 ek_errname() (1=启用, 0=裁剪返回空串) */
+
+/* ========================================================================
  * Assert 断言模块
  * ======================================================================== */
 
@@ -144,14 +150,21 @@
 #    define EKCFG_SHELL_CMD_MAX_ARGS (8) /**< Shell 命令中最大参数数量 */
 #    define EKCFG_SHELL_UTF8         (0) /**< Shell 支持 UTF-8 处理 */
 #    define EKCFG_SHELL_BUILTIN_CMDS (0) /**< 启动几个默认的 Shell 命令 */
+#    if EKCFG_OS == 1
+#        define EKCFG_SHELL_CMD_THREAD (1) /**< 是否在独立线程中运行 Shell 命令（支持 Ctrl+C 打断） */
+#        if EKCFG_SHELL_CMD_THREAD == 1
+#            define EKCFG_SHELL_CMD_THREAD_DYNAMIC (0) /**< 命令线程栈分配方式 (0=静态复用缓冲 1=动态堆) */
+#            define EKCFG_SHELL_CMD_THREAD_STACK   (2048) /**< 命令线程可用栈大小（字节） */
+#        endif
+#    endif
 #endif
 
 /* ========================================================================
  * OS / RTOS 内核模块
  * ======================================================================== */
 
-#define EKCFG_RTOS (0) /**< 是否启用 RTOS (0=裸机 1=内置 RTOS) */
-#if EKCFG_RTOS == 1
+#define EKCFG_OS (0) /**< 是否启用 RTOS (0=裸机 1=内置 RTOS) */
+#if EKCFG_OS == 1
 #    define EKCFG_OS_KERNEL_TIMEBASE_HZ         (1000000U) /**< OS 内核频率 */
 #    define EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK (0U) /**< 0=关闭 1=边界指针检查 2=魔数染色 + 高水位线  */
 #    define EKCFG_OS_KERNEL_TIMESLICE           (0) /**< 是否启用同优先级时间片轮转 (0=关闭 1=启用) */

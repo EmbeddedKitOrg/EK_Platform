@@ -6,7 +6,7 @@
  * 提供轻量级的事件驱动机制，用于非 RTOS 环境下的任务调度和事件处理
  * 支持任务等待事件、延迟发布、ISR 请求队列等功能
  *
- * @note 仅在 EKCFG_RTOS == 0 时可用
+ * @note 仅在 EKCFG_OS == 0 时可用
  * @note 睡眠与定时器回调通过 ek_evoke_ops_t 函数表传入，不再使用弱函数覆盖
  */
 
@@ -15,7 +15,7 @@
 
 #include "ek/conf_internal.h"
 
-#if EKCFG_RTOS == 0 && EKCFG_EVOKE == 1
+#if EKCFG_OS == 0 && EKCFG_EVOKE == 1
 
 #    include "ek/core/def.h"
 #    include "ek/container/list.h"
@@ -348,6 +348,6 @@ void ek_evoke_delay_timer_callback(void);
 }
 #    endif
 
-#endif // EKCFG_RTOS == 0 && EKCFG_EVOKE == 1
+#endif // EKCFG_OS == 0 && EKCFG_EVOKE == 1
 
 #endif // EK_EVOKE_H

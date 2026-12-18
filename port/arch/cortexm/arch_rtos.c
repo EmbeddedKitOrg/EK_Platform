@@ -6,7 +6,7 @@
 
 #include "cm_priv.h"
 
-#if (EKCFG_ARCH == 1) && defined(EKCFG_RTOS) && (EKCFG_RTOS == 1)
+#if (EKCFG_ARCH == 1) && defined(EKCFG_OS) && (EKCFG_OS == 1)
 
 #    include "ek/os/thread.h"
 
@@ -55,4 +55,4 @@ void ek_arch_switch_yield(void)
     __ISB();
 }
 
-#endif /* (EKCFG_ARCH == 1) && (EKCFG_RTOS == 1) */
+#endif /* (EKCFG_ARCH == 1) && (EKCFG_OS == 1) */

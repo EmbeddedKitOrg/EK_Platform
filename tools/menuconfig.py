@@ -77,7 +77,7 @@ def validate_config(kconf) -> list[str]:
                 "and a multiple of both EKCFG_BOOT_PROG_ALIGN and 4"
             )
 
-    if _sym_bool(kconf, "EKCFG_RTOS") and _sym_bool(kconf, "EKCFG_OS_KERNEL_TIMESLICE"):
+    if _sym_bool(kconf, "EKCFG_OS") and _sym_bool(kconf, "EKCFG_OS_KERNEL_TIMESLICE"):
         min_prio = _sym_int(kconf, "EKCFG_OS_THREAD_MIN_PRIO", 31)
         ts_ms = _sym_int(kconf, "EKCFG_OS_KERNEL_TIMESLICE_MS", 1)
         ts_prio = _sym_int(kconf, "EKCFG_OS_KERNEL_TIMESLICE_PRIO", 0)
@@ -88,7 +88,7 @@ def validate_config(kconf) -> list[str]:
                 f"EKCFG_OS_KERNEL_TIMESLICE_PRIO ({ts_prio}) must be <= EKCFG_OS_THREAD_MIN_PRIO ({min_prio})"
             )
 
-    if _sym_bool(kconf, "EKCFG_RTOS") and _sym_bool(kconf, "EKCFG_OS_ISR_WORKQ"):
+    if _sym_bool(kconf, "EKCFG_OS") and _sym_bool(kconf, "EKCFG_OS_ISR_WORKQ"):
         min_prio = _sym_int(kconf, "EKCFG_OS_THREAD_MIN_PRIO", 31)
         workq_prio = _sym_int(kconf, "EKCFG_OS_ISR_WORKQ_PRIO", 0)
         min_stack = _sym_int(kconf, "EKCFG_OS_THREAD_MIN_STACK", 256)
@@ -100,6 +100,14 @@ def validate_config(kconf) -> list[str]:
         if workq_stack < min_stack:
             errors.append(
                 f"EKCFG_OS_ISR_WORKQ_STACK ({workq_stack}) must be >= EKCFG_OS_THREAD_MIN_STACK ({min_stack})"
+            )
+
+    if _sym_bool(kconf, "EKCFG_SHELL") and _sym_bool(kconf, "EKCFG_OS") and _sym_bool(kconf, "EKCFG_SHELL_CMD_THREAD"):
+        min_stack = _sym_int(kconf, "EKCFG_OS_THREAD_MIN_STACK", 256)
+        cmd_stack = _sym_int(kconf, "EKCFG_SHELL_CMD_THREAD_STACK", 2048)
+        if cmd_stack < min_stack:
+            errors.append(
+                f"EKCFG_SHELL_CMD_THREAD_STACK ({cmd_stack}) must be >= EKCFG_OS_THREAD_MIN_STACK ({min_stack})"
             )
 
     if _sym_bool(kconf, "EKCFG_HEAP_TLSF") and _sym_bool(kconf, "EKCFG_KCONF_TLSF_ADVANCED"):
@@ -187,6 +195,7 @@ def render_ek_conf_h(kconf, config_name: str) -> str:
         "",
     ])
     _emit_bool(lines, kconf, "EKCFG_EXPORT")
+    _emit_bool(lines, kconf, "EKCFG_ERR_NAME")
     _emit_tristate_macro(lines, kconf, "EKCFG_ASSERT", "EKCFG_KCONF_ASSERT")
     if not _sym_bool(kconf, "EKCFG_KCONF_ASSERT_OFF"):
         _emit_tristate_macro(lines, kconf, "EKCFG_ASSERT_TINY", "EKCFG_KCONF_ASSERT_TINY")
@@ -255,8 +264,8 @@ def render_ek_conf_h(kconf, config_name: str) -> str:
         _emit_bool(lines, kconf, "EKCFG_PICOTHREAD_MSG")
         _emit_int(lines, kconf, "EKCFG_PT_PRIO_LOWEST")
 
-    _emit_bool(lines, kconf, "EKCFG_RTOS")
-    if _sym_bool(kconf, "EKCFG_RTOS"):
+    _emit_bool(lines, kconf, "EKCFG_OS")
+    if _sym_bool(kconf, "EKCFG_OS"):
         _emit_int(lines, kconf, "EKCFG_OS_KERNEL_TIMEBASE_HZ")
         _emit_int(lines, kconf, "EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK")
         _emit_bool(lines, kconf, "EKCFG_OS_KERNEL_TIMESLICE")
@@ -310,6 +319,11 @@ def render_ek_conf_h(kconf, config_name: str) -> str:
         _emit_int(lines, kconf, "EKCFG_SHELL_CMD_MAX_ARGS")
         _emit_bool(lines, kconf, "EKCFG_SHELL_UTF8")
         _emit_bool(lines, kconf, "EKCFG_SHELL_BUILTIN_CMDS")
+        if _sym_bool(kconf, "EKCFG_OS"):
+            _emit_bool(lines, kconf, "EKCFG_SHELL_CMD_THREAD")
+            if _sym_bool(kconf, "EKCFG_SHELL_CMD_THREAD"):
+                _emit_bool(lines, kconf, "EKCFG_SHELL_CMD_THREAD_DYNAMIC")
+                _emit_int(lines, kconf, "EKCFG_SHELL_CMD_THREAD_STACK")
 
     lines.extend([
         "",

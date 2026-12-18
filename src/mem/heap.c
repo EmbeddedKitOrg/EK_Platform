@@ -8,7 +8,7 @@
 
 #if EKCFG_HEAP_TLSF == 1
 #    include "ek/core/export.h"
-#    if EKCFG_RTOS == 1
+#    if EKCFG_OS == 1
 #        include "ek/os/kernel.h"
 #        include "ek/core/arch.h"
 #    endif
@@ -31,7 +31,7 @@ static tlsf_t s_default_tlsf;
 
 static inline bool _heap_in_isr(void)
 {
-#    if EKCFG_RTOS == 1
+#    if EKCFG_OS == 1
     return ek_arch_in_isr();
 #    else
     return false;
@@ -40,7 +40,7 @@ static inline bool _heap_in_isr(void)
 
 static inline bool _heap_lock(void)
 {
-#    if EKCFG_RTOS == 1
+#    if EKCFG_OS == 1
     // 内核未启动时返回 -ESRCH，自动退化为无锁；启动后加调度器锁保护堆操作
     return ek_os_kernel_sched_lock() > 0;
 #    else
@@ -50,7 +50,7 @@ static inline bool _heap_lock(void)
 
 static inline void _heap_unlock(bool locked)
 {
-#    if EKCFG_RTOS == 1
+#    if EKCFG_OS == 1
     if (locked) ek_os_kernel_sched_unlock();
 #    else
     __EK_UNUSED(locked);

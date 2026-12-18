@@ -14,7 +14,7 @@
 #    include "ek/core/def.h"
 #    include "ek/container/list.h"
 
-#    if EKCFG_RTOS == 1
+#    if EKCFG_OS == 1
 #        include "ek/os/kernel.h"
 #        include "ek/os/mutex.h"
 #    endif
@@ -95,7 +95,7 @@ struct ek_i2c_bus_ops
 /**
  * @brief I2C 总线控制器对象
  * @note 由 BSP 持有，生命周期须覆盖挂载在该总线上的所有从机；
- *       启用 EKCFG_RTOS == 1 时内置静态互斥锁（不依赖堆分配）。
+ *       启用 EKCFG_OS == 1 时内置静态互斥锁（不依赖堆分配）。
  */
 struct ek_i2c_bus
 {
@@ -104,7 +104,7 @@ struct ek_i2c_bus
     const ek_i2c_bus_ops_t *ops; /**< 硬件操作表，不可为 NULL */
     void *priv; /**< BSP 私有上下文（如外设基址、GPIO 信息、超时配置） */
     uint16_t flags; /**< 内部状态标志，见 EK_I2C_BUS_FLAG_* */
-#    if EKCFG_RTOS == 1
+#    if EKCFG_OS == 1
     ek_os_mutex_t *lock; /**< 总线互斥锁句柄（支持同线程重入与优先级继承） */
     EK_OS_MUTEX_STATIC_BUF(lock_buf); /**< 静态互斥锁控制块存储区 */
 #    endif

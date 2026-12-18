@@ -6,7 +6,7 @@
 
 #include "ek/os/thread.h"
 
-#if EKCFG_RTOS == 1
+#if EKCFG_OS == 1
 
 #    include "os_priv.h"
 #    include "ek/mem/heap.h"
@@ -340,12 +340,14 @@ int ek_os_thread_sleep(int64_t timeout)
         return -EPERM;
     }
 
+    cur->wait.err = 0;
     kernel_thread_block_locked(cur, timeout);
     kernel_schedule_locked();
     ek_os_kernel_spin_unlock(flags);
     ek_arch_isb();
 
-    return 0;
+    int err = cur->wait.err;
+    return (err == -ETIMEDOUT) ? 0 : err;
 }
 
 int ek_os_thread_state(int tid)
@@ -361,6 +363,61 @@ int ek_os_thread_state(int tid)
     const uint8_t state = thrd->sched.state;
     ek_os_kernel_spin_unlock(flags);
     return (int)state;
+}
+
+int ek_os_thread_interrupt(int tid)
+{
+    os_thread_t *thrd = NULL;
+    uint32_t flags = ek_os_kernel_spin_lock();
+
+    int err = _thread_get_locked(tid, false, &thrd);
+    if (!err && thrd->sched.state == EK_OS_THREAD_BLOCK)
+    {
+        ek_os_mutex_t *wlock = (ek_os_mutex_t *)thrd->lock.waiting_lock;
+        kernel_thread_unblock_locked(thrd, -EINTR);
+        if (wlock && wlock->owner) kernel_thread_recalc_prio_locked((os_thread_t *)wlock->owner);
+        kernel_schedule_locked();
+    }
+
+    ek_os_kernel_spin_unlock(flags);
+    return err;
+}
+
+int ek_os_thread_abort(int tid)
+{
+    if (ek_arch_in_isr()) return -EPERM;
+
+    os_thread_t *thrd = NULL;
+    uint32_t flags = ek_os_kernel_spin_lock();
+
+    int err = _thread_get_locked(tid, false, &thrd);
+    if (err)
+    {
+        ek_os_kernel_spin_unlock(flags);
+        return err;
+    }
+
+    bool is_self = (thrd == g_cur_thrd);
+    if (!is_self && thrd->sched.sched_lock > 0U)
+    {
+        ek_os_kernel_spin_unlock(flags);
+        return -EBUSY;
+    }
+
+    kernel_thread_dead_locked(thrd, (void *)(intptr_t)-ECANCELED);
+    kernel_schedule_locked();
+
+    ek_os_kernel_spin_unlock(flags);
+
+    if (is_self)
+    {
+        for (;;)
+        {
+        }
+    }
+
+    ek_arch_isb();
+    return 0;
 }
 
 #    if EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK == 2
@@ -398,4 +455,4 @@ int ek_os_thread_stack_high_water_mark(int tid, size_t *used, size_t *total)
 
 #    endif
 
-#endif /* EKCFG_RTOS == 1 */
+#endif /* EKCFG_OS == 1 */

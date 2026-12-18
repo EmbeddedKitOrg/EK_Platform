@@ -12,7 +12,7 @@
 
 #include "ek/conf_internal.h"
 
-#if EKCFG_RTOS == 1
+#if EKCFG_OS == 1
 
 #    include "ek/core/def.h"
 
@@ -150,6 +150,6 @@ __EK_STATIC_INLINE bool ek_os_timer_ext_is_expired(const ek_os_timer_ext_t *ext,
 }
 #    endif
 
-#endif /* EKCFG_RTOS == 1 */
+#endif /* EKCFG_OS == 1 */
 
 #endif /* EK_OS_TIMER_EXT_H */

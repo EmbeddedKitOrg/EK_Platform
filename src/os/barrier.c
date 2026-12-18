@@ -6,7 +6,7 @@
 
 #include "ek/os/barrier.h"
 
-#if EKCFG_RTOS == 1
+#if EKCFG_OS == 1
 #    include "os_priv.h"
 #    include "ek/os/kernel.h"
 #    include "ek/mem/heap.h"
@@ -155,4 +155,4 @@ int ek_os_barrier_wait(ek_os_barrier_t *barrier, int64_t timeout)
     return err;
 }
 
-#endif /* EKCFG_RTOS == 1 */
+#endif /* EKCFG_OS == 1 */

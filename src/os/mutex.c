@@ -6,7 +6,7 @@
 
 #include "ek/os/mutex.h"
 
-#if EKCFG_RTOS == 1
+#if EKCFG_OS == 1
 
 #    include "os_priv.h"
 #    include "ek/mem/heap.h"
@@ -197,4 +197,4 @@ int ek_os_mutex_unlock(ek_os_mutex_t *mutex)
     return 0;
 }
 
-#endif /* EKCFG_RTOS == 1 */
+#endif /* EKCFG_OS == 1 */
