@@ -6,6 +6,32 @@
 
 ## [Unreleased]
 
+## [7.4.0] - 2026-12-19
+
+### 新增
+
+- **错误指针工具与紧凑错误名查询模块（`ek/core/err.h`）**（`include/ek/core/err.h`、`src/core/err.c`、`CMakeLists.txt`、`include/ek/conf_internal.h`、`ek_conf_template.h`、`src/core/Kconfig.core`、`tools/menuconfig.py`、`Doxyfile`、`docs/groups.dox`）：
+  - 复用标准 `<errno.h>`，新增 Linux 风格的错误指针编码/解码内联函数：`EK_MAX_ERRNO`（`4095`）、`ek_err_ptr()`、`ek_ptr_err()`、`ek_is_err()` 与 `ek_is_err_or_null()`。
+  - 新增仿 Linux `lib/errname.c` 的紧凑错误名查询接口 `ek_errname(int err)`，以静态查找表与正负偏移复用字面量覆盖 39 个常用 POSIX 错误码（`0` 返回 `"OK"`，负码返回 `"-EBUSY"`，正码返回 `"EBUSY"`，未知码返回 `"-EUNKNOWN"` / `"EUNKNOWN"`）。
+  - 新增配置项 `EKCFG_ERR_NAME`（默认 `!EKCFG_MINIMAL`，极简模式自动关闭，关闭时 `ek_errname()` 内联返回 `""`，零 Flash 占用），同步接入 Kconfig、`menuconfig.py` 与 Doxygen `ek_core_err` 分组。
+- **Shell 命令独立线程化与两段式 `Ctrl+C` 打断**（`include/ek/shell/shell.h`、`src/shell/shell.c`、`include/ek/conf_internal.h`、`ek_conf_template.h`、`src/shell/Kconfig.shell`、`tools/menuconfig.py`、`Doxyfile`）：
+  - 在 `EKCFG_OS=1` 环境下新增 `EKCFG_SHELL_CMD_THREAD`（默认 `1`）、`EKCFG_SHELL_CMD_THREAD_DYNAMIC`（默认 `0`，静态复用命令线程栈）与 `EKCFG_SHELL_CMD_THREAD_STACK`（默认 `2048`，须 `>= EKCFG_OS_THREAD_MIN_STACK`）配置项。
+  - 新增 `ek_shell_is_cancelled(const void *sh)` 查询接口，支持前台命令两段式 `Ctrl+C` 终止（首次触发软打断 `ek_os_thread_interrupt()` 并置取消标志供命令协作退出，再次触发硬强杀 `ek_os_thread_abort()`；空闲态按 `Ctrl+C` 清空当前编辑行）。
+- **RTOS 线程中断与强制终止接口**（`include/ek/os/thread.h`、`src/os/thread.c`、`src/os/kernel.c`）：
+  - 新增 `ek_os_thread_interrupt(int tid)`：支持在线程与 ISR 上下文唤醒处于 `BLOCK` 态的目标线程并返回 `-EINTR`，若阻塞在互斥量上则同步重算持有者的继承优先级。
+  - 新增 `ek_os_thread_abort(int tid)`：强制终止指定线程（标记 `DEAD` 并设置退出码 `(void *)(intptr_t)-ECANCELED`，自动释放其持有的互斥量并唤醒等待者与 joiner；禁止在 ISR 调用或终止 idle 线程，对持有 `sched_lock` 的他线程返回 `-EBUSY`）。
+  - 完善 `ek_os_thread_sleep()` 支持被 `ek_os_thread_interrupt()` 提前打断并返回 `-EINTR`；完善 `kernel_thread_dead_locked()` 在终止阻塞线程时同步硬件定时器并重算互斥量继承优先级；将 `EK_OS_THREAD_TCB_SIZE` 移出 `EKCFG_STATIC_ALLOC` 条件块以便手动静态创建线程使用。
+
+### 变更
+
+- 版本宏更新：`EK_VERSION_MINOR` 3 → 4、`EK_VERSION_PATCH` 0（`7.4.0`）；同步更新 `Doxyfile` 默认版本号为 `v7.4.0`。
+- **剥离库内 libc `strerror()` 依赖**（`src/mem/static_alloc.c`、`src/boot/boot.c`）：将库内全部 `strerror(-err)` 日志输出替换为 `ek_errname(err)` 与数字错误码并排打印（`%s (%d)`），彻底消除 `picolibc` 的 `_strerror_r` 与全量英文错误字符串表链接开销（实测 Bootloader 镜像缩减约 2.67 KB Flash）。
+- 调整 `include/ek/conf_internal.h` 中 OS 配置区块顺序并同步更新中英文 `README.md` / `README.en.md`。
+
+### 破坏性变更
+
+- **RTOS 顶层开关宏更名**：全仓库配置宏 `EKCFG_RTOS` 统一更名为 `EKCFG_OS`（涉及 `ek_conf.h`、`Kconfig`、`menuconfig.py` 及所有条件编译判断），升级时须将项目配置中的 `EKCFG_RTOS` 同步替换为 `EKCFG_OS`。
+
 ## [7.3.0] - 2026-12-17
 
 ### 新增
@@ -387,4 +413,5 @@
 [7.2.1]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.2.0...v7.2.1
 [7.2.2]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.2.1...v7.2.2
 [7.3.0]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.2.2...v7.3.0
-[Unreleased]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.3.0...HEAD
+[7.4.0]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.3.0...v7.4.0
+[Unreleased]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.4.0...HEAD

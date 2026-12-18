@@ -4,7 +4,17 @@ English | [简体中文](README.md) | [Online API Docs](https://embeddedkitorg.g
 
 > Online API Documentation (Doxygen): <https://embeddedkitorg.github.io/EK_Platform/> (or run `doxygen Doxyfile` at the library root to build `build/html/index.html` locally)
 
-A lightweight embedded C foundation library (v7) for resource-constrained MCUs, providing data structures (including lock-free byte stream buffer `streambuf`), TLSF memory management, leveled logging, assertions, an event-driven scheduler (evoke), cooperative microthreads (picothread), a device & bus framework (dev: serial / I2C / SPI), a Virtual File System (VFS), an embedded command-line Shell, a dual-slot Bootloader with OTA image packing/verification (boot), Cortex-M fault Coredump (HardFault / MemManage / BusFault / UsageFault), and a built-in tickless preemptive RTOS kernel (threads, equal-priority round-robin time-slicing, semaphores, mutexes with priority inheritance, writer-preferring read-write locks, condition variables with Wait Morphing, barriers, message queues, zero-copy intrusive fifo, work queues with delayed scheduling and threaded ISRs, stack overflow detection, and stack high-water-mark tracking). Supports both bare-metal and built-in RTOS modes with zero third-party RTOS dependencies, tailored on demand at compile time via configuration macros.
+A lightweight embedded C foundation library (v7) for resource-constrained MCUs, supporting both bare-metal and built-in RTOS modes with compile-time module selection:
+
+- **`core`**: Common definitions, error helpers (`err`), architecture abstraction (`arch`), standard I/O, leveled logging, assertions, auto-initialization
+- **`mem`**: TLSF heap allocator, static object registration
+- **`container`**: Intrusive list, vector, string, string view, ring buffer, byte stream buffer (`streambuf`), stack, snapshot, bitstream, shared pointer
+- **`sched`**: Event-driven scheduler (`evoke`), cooperative microthreads (`picothread`)
+- **`os`**: Built-in tickless preemptive RTOS kernel (threads, semaphores, mutexes, rwlocks, condition variables, barriers, message queues, FIFO, work queues)
+- **`dev`**: Device framework, serial, I2C / SPI bus
+- **`vfs`**: Virtual File System
+- **`shell`**: Command-line Shell
+- **`boot`**: Dual-slot Bootloader and OTA image verification/writing
 
 ## Quick Start (CMake)
 
@@ -149,7 +159,7 @@ Attach a `POST_BUILD` step to a `SLOT0`-linked application target that invokes `
 
 | Macro | Default | Description |
 |---|---|---|
-| `EKCFG_MINIMAL` | `0` | Minimal preset: `1`=disable optional modules by default and enable via whitelist (also defaults `STATIC_ALLOC` / `EXPORT` / `ASSERT` / `LOG` / `HEAP_TLSF` / `ARCH_RAM_VECTOR` to `0`) |
+| `EKCFG_MINIMAL` | `0` | Minimal preset: `1`=disable optional modules by default and enable via whitelist (also defaults `STATIC_ALLOC` / `EXPORT` / `ERR_NAME` / `ASSERT` / `LOG` / `HEAP_TLSF` / `ARCH_RAM_VECTOR` to `0`) |
 | `EKCFG_OS` | `0` | `0`=bare-metal, `1`=enable built-in tickless RTOS kernel (requires `EKCFG_ARCH=1`, `EKCFG_LIST=1`, and `EKCFG_ARCH_RAM_VECTOR=1` on Cortex-M; mutually exclusive with `EKCFG_EVOKE`; provides `thread`, `sem`, `mutex`, `rwlock`, `condvar`, `barrier`, `msgq`, `fifo`, `workq`) |
 | `EKCFG_PICOLIBC` | `1` | `1`=use picolibc adaptation layer (overridden by CMake `PICOLIBC`; forces `EKCFG_NEWLIB=0` and `EKCFG_IO_LWPRTF=0` when enabled) |
 | `EKCFG_NEWLIB` | `0` | `1`=enable bare-metal newlib/nanolibc syscall stubs (mutually exclusive with `EKCFG_PICOLIBC`) |
@@ -157,6 +167,7 @@ Attach a `POST_BUILD` step to a `SLOT0`-linked application target that invokes `
 | `EKCFG_IO_CONSOLE_PATH` | Undefined (optional) | When `EKCFG_VFS=1`, specifies the default console device path (e.g., `"/dev/uart0"`) to auto-bind `stdin/stdout/stderr` on boot |
 | `EKCFG_STATIC_ALLOC` | `!EKCFG_MINIMAL` | Enable `EK_DEFINE_*` static object linker-section registration |
 | `EKCFG_EXPORT` | `!EKCFG_MINIMAL` | Enable `EK_EXPORT_*` auto-initialization mechanism |
+| `EKCFG_ERR_NAME` | `!EKCFG_MINIMAL` | Enable error-name lookup table `ek_errname()` (inlines to `""` when `0`) |
 | `EKCFG_ASSERT` | `EKCFG_MINIMAL ? 0 : EKCFG_DEBUG` | Enable assertion module (follows `EKCFG_DEBUG` by default, disabled under minimal preset; when `0`, `ek_assert()` falls back to standard `assert()`) |
 | `EKCFG_LOG` | `!EKCFG_MINIMAL` | Enable leveled logging module (when `0`, `EK_LOG_*` compile to no-ops) |
 | `EKCFG_ARCH` | `1` | Enable hardware architecture abstraction layer (IRQ management, critical sections, VTOR redirection, jump, and reboot) |
@@ -180,7 +191,7 @@ Attach a `POST_BUILD` step to a `SLOT0`-linked application target that invokes `
 | `EKCFG_PICOTHREAD_SEM` / `MSG` | `0` | Microthread semaphore / message queue (requires `EKCFG_PICOTHREAD`; message queue also requires `EKCFG_RINGBUF`) |
 | `EKCFG_DEV` | `0` | Device & bus framework (requires `EKCFG_LIST=1`; provides `dev`, `serial`, `i2c_bus`, `spi_bus`; auto-mounts `/dev/<name>` when `EKCFG_VFS=1`) |
 | `EKCFG_VFS` | `0` | Virtual File System (includes `EK_DEFINE_VFS_PATH` static device node registration and `ek_vfs_bind_fd` stdio binding) |
-| `EKCFG_SHELL` | `0` | Embedded command-line Shell (requires `EKCFG_VFS=1`; supports `.ek_shell_cmd` static export, dynamic command registration, and VT100 line editing) |
+| `EKCFG_SHELL` | `0` | Embedded command-line Shell (requires `EKCFG_VFS=1`; static/dynamic commands, VT100 editing, and threaded execution) |
 | `EKCFG_BOOT` | `0` | Dual-slot Bootloader, dual-layer CRC-32 verification, and streaming `SLOT1` OTA writer API (requires `EKCFG_ARCH=1`) |
 
 #### Module Parameters
@@ -210,6 +221,9 @@ Attach a `POST_BUILD` step to a `SLOT0`-linked application target that invokes `
 | `EKCFG_SHELL_CMD_MAX_ARGS` | `(8)` | Maximum argument count (`argc` limit) per Shell command |
 | `EKCFG_SHELL_UTF8` | `0` | Enable UTF-8 multibyte width and editing support in Shell |
 | `EKCFG_SHELL_BUILTIN_CMDS` | `0` | Enable built-in Shell commands (`hello` / `echo` / `tree` / `clear` / `version` / `help`) |
+| `EKCFG_SHELL_CMD_THREAD` | `EKCFG_OS` | Run Shell commands in a dedicated thread with `Ctrl+C` cancellation (requires `EKCFG_OS=1`) |
+| `EKCFG_SHELL_CMD_THREAD_DYNAMIC` | `0` | Command thread stack allocation (`0`=static buffer, `1`=dynamic heap) |
+| `EKCFG_SHELL_CMD_THREAD_STACK` | `(2048)` | Shell command thread stack size in bytes (must be `>= EKCFG_OS_THREAD_MIN_STACK`) |
 | `EKCFG_OS_KERNEL_TIMEBASE_HZ` | `(1000000U)` | RTOS kernel timebase frequency in Hz |
 | `EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK` | `(0U)` | Stack overflow check level: `0`=off, `1`=SP bounds/alignment check, `2`=magic canary paint + high-water-mark tracking |
 | `EKCFG_OS_KERNEL_TIMESLICE` | `0` | Enable equal-priority round-robin time-slicing (`0`=off, `1`=on; shares the tickless one-shot alarm with zero extra interrupts when uncontended) |
