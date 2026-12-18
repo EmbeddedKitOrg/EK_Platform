@@ -18,6 +18,7 @@ include("${CMAKE_CURRENT_LIST_DIR}/cmake/picolibc.cmake")
 
 set(EK_CORES_SRCS
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/assert.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/err.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/export.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/io.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/log.c

@@ -2,6 +2,7 @@
 
 #if EKCFG_BOOT == 1
 #    include "ek/core/assert.h"
+#    include "ek/core/err.h"
 #    include "ek/core/log.h"
 #    include "ek/core/arch.h"
 
@@ -391,7 +392,7 @@ restore_from_slot1:
 upgrade_from_slot1:
     {
         int err = _mv_to_slot0(ops, &meta_slot1, xfer_buf, sizeof(xfer_buf));
-        if (err < 0) EK_LOG_FATAL("fail to mv slot1`s image to slot0. %s", strerror(-err));
+        if (err < 0) EK_LOG_FATAL("fail to mv slot1`s image to slot0: %s (%d)", ek_errname(err), err);
 
         uintptr_t active_addr = (uintptr_t)_ek_slot0_start;
         if (!_check_image(ops, s0, &meta_slot1, active_addr, SLOT0_SIZE, xfer_buf, sizeof(xfer_buf)))

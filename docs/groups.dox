@@ -5,6 +5,9 @@
  *   @defgroup ek_core_def 基础定义与版本号 (def.h)
  *   @brief 版本号常量、构建模式宏、基础类型与通用数学/位运算/错误处理宏。
  *
+ *   @defgroup ek_core_err 错误码与错误指针 (err.h)
+ *   @brief Linux 风格错误指针编码/解码工具与可裁剪的紧凑 errno 名称查询表。
+ *
  *   @defgroup ek_core_compiler 编译器抽象 (compiler.h)
  *   @brief 跨 GCC / Clang / ARMCC 编译器属性、内联与段放置宏。
  *

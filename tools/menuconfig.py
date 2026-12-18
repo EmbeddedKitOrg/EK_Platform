@@ -195,6 +195,7 @@ def render_ek_conf_h(kconf, config_name: str) -> str:
         "",
     ])
     _emit_bool(lines, kconf, "EKCFG_EXPORT")
+    _emit_bool(lines, kconf, "EKCFG_ERR_NAME")
     _emit_tristate_macro(lines, kconf, "EKCFG_ASSERT", "EKCFG_KCONF_ASSERT")
     if not _sym_bool(kconf, "EKCFG_KCONF_ASSERT_OFF"):
         _emit_tristate_macro(lines, kconf, "EKCFG_ASSERT_TINY", "EKCFG_KCONF_ASSERT_TINY")
