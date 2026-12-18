@@ -16,7 +16,7 @@
 
 #include "ek/conf_internal.h"
 
-#if EKCFG_RTOS == 1
+#if EKCFG_OS == 1
 
 #    include "ek/core/def.h"
 #    include "ek/container/list.h"
@@ -160,6 +160,6 @@ int ek_os_condvar_broadcast(ek_os_condvar_t *condvar);
 }
 #    endif
 
-#endif /* EKCFG_RTOS == 1 */
+#endif /* EKCFG_OS == 1 */
 
 #endif // EK_OS_CONDVAR_H

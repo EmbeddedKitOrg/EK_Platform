@@ -110,7 +110,7 @@ PREDEFINED             = __DOXYGEN__=1 \
                          EKCFG_SHELL=1 \
                          EKCFG_SHELL_UTF8=1 \
                          EKCFG_SHELL_BUILTIN_CMDS=1 \
-                         EKCFG_RTOS=1 \
+                         EKCFG_OS=1 \
                          EKCFG_OS_KERNEL_TIMEBASE_HZ=1000000U \
                          EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK=2 \
                          EKCFG_OS_ISR_WORKQ=1 \

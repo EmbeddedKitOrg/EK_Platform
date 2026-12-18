@@ -6,7 +6,7 @@
 
 #include "ek/os/thread.h"
 
-#if EKCFG_RTOS == 1
+#if EKCFG_OS == 1
 
 #    include "os_priv.h"
 #    include "ek/mem/heap.h"
@@ -398,4 +398,4 @@ int ek_os_thread_stack_high_water_mark(int tid, size_t *used, size_t *total)
 
 #    endif
 
-#endif /* EKCFG_RTOS == 1 */
+#endif /* EKCFG_OS == 1 */

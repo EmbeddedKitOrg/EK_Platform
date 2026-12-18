@@ -21,7 +21,7 @@
 
 #include "ek/conf_internal.h"
 
-#if EKCFG_RTOS == 1
+#if EKCFG_OS == 1
 
 #    include "ek/core/def.h"
 #    include "ek/container/list.h"
@@ -189,6 +189,6 @@ bool ek_os_fifo_is_empty(const ek_os_fifo_t *fifo);
 }
 #    endif
 
-#endif /* EKCFG_RTOS == 1 */
+#endif /* EKCFG_OS == 1 */
 
 #endif // EK_OS_FIFO_H

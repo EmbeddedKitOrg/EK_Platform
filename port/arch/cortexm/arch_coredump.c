@@ -11,7 +11,7 @@
 #    if EKCFG_LOG == 1
 #        include "ek/core/log.h"
 #    endif
-#    if defined(EKCFG_RTOS) && (EKCFG_RTOS == 1)
+#    if defined(EKCFG_OS) && (EKCFG_OS == 1)
 #        include "ek/os/kernel.h"
 #    endif
 
@@ -58,7 +58,7 @@ __EK_NO_RETURN void ek_arch_coredump_c(const struct cm_hw_frame *hw, const struc
 
     EK_LOG_ERROR("========== %s COREDUMP (IPSR=%" PRIu32 ") ==========", _fault_name(ipsr), ipsr);
 
-#        if defined(EKCFG_RTOS) && (EKCFG_RTOS == 1)
+#        if defined(EKCFG_OS) && (EKCFG_OS == 1)
     if (ek_os_kernel_is_running())
     {
         int tid = ek_os_kernel_current_tid();

@@ -56,7 +56,7 @@
 
 - **设备与总线框架（`EKCFG_DEV=1`）**（`include/ek/dev/{dev,i2c_bus,spi_bus,serial}.h`、`src/dev/`）：
   - 新增统一设备抽象 `ek_dev_t`、`ek_dev_ops_t` 与 `ek_dev_register()` / `ek_dev_unregister()` / `EK_DEFINE_DEV`（启用 `EKCFG_VFS=1` 时自动挂载至 `/dev/<name>`）。
-  - 新增 `i2c_bus` 与 `spi_bus` 总线及设备模型（启用 `EKCFG_RTOS=1` 时自动持有互斥锁保护并发访问）。
+  - 新增 `i2c_bus` 与 `spi_bus` 总线及设备模型（启用 `EKCFG_OS=1` 时自动持有互斥锁保护并发访问）。
   - 新增串口设备抽象 `ek_serial_t`（底层基于 `ek_streambuf`，提供 TX DMA 零拷贝辅助接口 `ek_serial_tx_dma_get_isr()` / `ek_serial_tx_dma_done_isr()`，并在中断/异常上下文中自动走 `ops->putc` 轮询发送以保障日志与 Coredump 输出）。
 - **无锁 SPSC 字节流环形缓冲区（`EKCFG_STREAMBUF=1`）**（`include/ek/container/streambuf.h`、`src/container/streambuf.c`）：
   - 仿 Linux `kfifo` 的 2 的幂容量无锁字节流容器，提供动态/静态创建、`EK_DEFINE_STREAMBUF`、批量读写/窥视及 DMA 线性区间零拷贝接口。
@@ -81,10 +81,10 @@
   - 新增 `EKLD_BOOT_*`、`EKLD_SLOT0_*`、`EKLD_SLOT1_*`、`EKLD_BOOT_HDR_SIZE` 与片外备选槽位开关 `EKLD_SLOT1_EXTERNAL`（设为 `1` 时跳过与片内 `BOOT`/`SLOT0` 的重叠校验且不在链接脚本 `MEMORY` 中声明 `SLOT1`）。
 - **极简配置预设、向量表开关与架构重启/跳转原语**：
   - 新增 `EKCFG_MINIMAL` 配置预设与 `ek_conf_minimal_template.h` 极简白名单模板。
-  - 新增 `EKCFG_ARCH_RAM_VECTOR` 开关控制 Cortex-M SRAM 向量表重定位（`EKCFG_RTOS=1` 时强制要求为 `1`）。
+  - 新增 `EKCFG_ARCH_RAM_VECTOR` 开关控制 Cortex-M SRAM 向量表重定位（`EKCFG_OS=1` 时强制要求为 `1`）。
   - 新增 `ek_arch_boot_jump()` 固件跳转原语与 `ek_arch_reboot()` 系统重启接口（覆盖 Cortex-M、RISC-V 与 Host 平台）。
 - **RTOS 时间单位转换与日志时间戳集成**：
-  - `include/ek/os/kernel.h` 新增 `EK_OS_TO_MSEC()` 与 `EK_OS_TO_SEC()` 转换宏；开启 `EKCFG_RTOS=1` 时 `ek_port_log_get_tick()` 默认接入 `EK_OS_TO_MSEC(ek_os_kernel_time())`。
+  - `include/ek/os/kernel.h` 新增 `EK_OS_TO_MSEC()` 与 `EK_OS_TO_SEC()` 转换宏；开启 `EKCFG_OS=1` 时 `ek_port_log_get_tick()` 默认接入 `EK_OS_TO_MSEC(ek_os_kernel_time())`。
 
 ### 变更
 
@@ -142,7 +142,7 @@
 
 ### 新增
 
-- **内置无滴答抢占式 RTOS 内核**（`EKCFG_RTOS=1`，`include/ek/os/`、`src/os/`、`port/arch/cortexm/context.S`）：
+- **内置无滴答抢占式 RTOS 内核**（`EKCFG_OS=1`，`include/ek/os/`、`src/os/`、`port/arch/cortexm/context.S`）：
   - 调度与时间抽象：`ek_os_timer_ops_t`（`now` / `set_timeout`）、`ek_os_kernel_start()`、`ek_os_kernel_time()`、`ek_os_kernel_announce_isr()`、`ek_os_kernel_sched_lock/unlock()`、`ek_os_kernel_spin_lock/unlock()`、`ek_os_kernel_current_tid()`、`EK_OS_MSEC()` / `EK_OS_SEC()` / `EK_OS_FOREVER`、`EKCFG_OS_KERNEL_TIMEBASE_HZ`。
   - 线程生命周期管理：`ek_os_thread_create()` / `create_static()` / `EK_DEFINE_OS_THREAD`、`ek_os_thread_exit()`、`ek_os_thread_join()`、`ek_os_thread_yield()`、`ek_os_thread_sleep()`、`ek_os_thread_suspend/resume()`（支持在中断中调用 `resume`）、`ek_os_thread_set_prio/get_prio()`、`ek_os_thread_abort()`；Cortex-M4F 硬件 FPU 上下文保存与恢复及空闲线程 `WFI` 等待。
   - 同步与通信原语（均支持动态与静态创建 / `EK_DEFINE_OS_*`）：信号量（`sem.h`）、支持递归重入与级联优先级继承的互斥量（`mutex.h`）、支持 Wait Morphing 优化的条件变量（`condvar.h`）、周期同步屏障（`barrier.h`）、定长消息队列（`msgq.h`）、零拷贝侵入式 FIFO（`kfifo.h`）。
@@ -157,7 +157,7 @@
 ### 变更
 
 - 版本宏更新：`EK_VERSION_MAJOR` 6 → 7（`7.0.0`）。
-- TLSF 堆增强：`ek_malloc` / `ek_realloc` / `ek_free` 在 `EKCFG_RTOS=1` 下自动提供线程安全并在中断上下文安全拒绝；`EKCFG_TLSF_FL_INDEX_MAX` 与 `EKCFG_TLSF_SL_INDEX_COUNT_LOG2` 改为按堆大小自动推导（新增 `EKCFG_HEAP_MAX_POOL_SIZE`）；`EKCFG_STATIC_ALLOC` 默认改为 `1`。
+- TLSF 堆增强：`ek_malloc` / `ek_realloc` / `ek_free` 在 `EKCFG_OS=1` 下自动提供线程安全并在中断上下文安全拒绝；`EKCFG_TLSF_FL_INDEX_MAX` 与 `EKCFG_TLSF_SL_INDEX_COUNT_LOG2` 改为按堆大小自动推导（新增 `EKCFG_HEAP_MAX_POOL_SIZE`）；`EKCFG_STATIC_ALLOC` 默认改为 `1`。
 - 自动初始化阶段重构为 `BOOT` / `BOARD` / `COMPONENT` / `APP` 四阶段，新增库内顺序常量 `EK_EXPORT_ORDER_*`（板级顺序常量移由应用工程自行维护）；`ek_arch_redirect_vtor()` 与 `EK_DEFINE_ARCH_IRQ` 在 `BOOT` 阶段自动安装；`ek_io_init()` 排在 `ek_static_alloc_init()` 之后以支持启动期绑定静态 VFS 控制台设备。
 - 配置模板与内部校验按模块重组：`ek_conf_template.h` 与 `conf_internal.h` 将子配置收入各模块条件块内；`EKCFG_ASSERT` / `EKCFG_ASSERT_TINY` / `EKCFG_ASSERT_LOG` / `EKCFG_LOG_DEBUG` 默认跟随 Debug/Release 构建模式；`EKCFG_PICOLIBC` / `EKCFG_NEWLIB` 由 CMake `PICOLIBC` 选项派生。
 - `port/clib` 与链接脚本改进：`PICOLIBC=ON` 时仅编译 `picolibc_port.c`（独立 `stdin/stdout/stderr` 流并接入 `ek_io_*`），否则仅编译 `newlib_port.c`（`_write/_read` 整块透传并补齐 `_init/_fini/_exit/_kill/_getpid` 弱桩）；`cortexm.ld.S` / `riscv.ld.S` 增加 `EKLD_*` 参数合法性校验，`.vectors` 收集 `.ek_vectors`。
@@ -175,7 +175,7 @@
 - **头文件与源文件移除 `ek_` 前缀**：头文件统一为 `include/ek/<模块>/<文件>.h`（如 `#include "ek/core/log.h"`），不再导出扁平子目录 include 路径（头文件保护宏保留 `EK_` 前缀）。
 - **CMake 接口替换**：删除 `cmake/ek_config.cmake` / `cmake/ek_linker.cmake` 及全部 `ek_set_*` 函数，改用 `ek_platform_prepare()` 与 `ek_platform_configure()`；`EK_LINKER_AUTO` 改为 `EK_LINKER_MODE`（`auto` / `off`）；`ek_linker_attach()` 的 `BOARD_PATH` 改名为 `BOARD`；Cortex-M 目标须提供 `SOC`（`ek_soc.h`）且不再引入厂商启动汇编；删除未使用的 `TOOLCHAIN_LINK_LIBRARIES`。
 - **移除 `ek_port_io_fputc` 弱函数**：改用 VFS `fd 0/1/2`（`EKCFG_VFS=1`，可配 `EKCFG_IO_CONSOLE_PATH`）或非 VFS 模式 `ek_io_set_ops()`（`EKCFG_VFS=0`）。
-- **移除旧导出宏与 `EK_LOCK_*` 外部锁宏**：删除 `EK_EXPORT_EARLIEST` / `HARDWARE` / `COMPONENTS` / `USER` 与公开 `EK_EXPORT_LEVEL`（`ek_export_item_t.level` 更名为 `phase`），改用 `EK_EXPORT_BOOT` / `BOARD` / `COMPONENT` / `APP`；移除旧 `EK_LOCK_*` 宏，`EKCFG_RTOS=1` 转为启用内置 RTOS 内核（并与 `EKCFG_EVOKE` 互斥）。
+- **移除旧导出宏与 `EK_LOCK_*` 外部锁宏**：删除 `EK_EXPORT_EARLIEST` / `HARDWARE` / `COMPONENTS` / `USER` 与公开 `EK_EXPORT_LEVEL`（`ek_export_item_t.level` 更名为 `phase`），改用 `EK_EXPORT_BOOT` / `BOARD` / `COMPONENT` / `APP`；移除旧 `EK_LOCK_*` 宏，`EKCFG_OS=1` 转为启用内置 RTOS 内核（并与 `EKCFG_EVOKE` 互斥）。
 - **`evoke` 平台回调改为 ops 虚函数表**：移除原弱函数钩子，改为通过 `ek_evoke_ops_t` 传入。
 - **枚举命名与断言宏统一**：枚举类型后缀统一由 `_t` 改为 `_e`（`ek_pt_state_e`、`ek_evoke_state_e`、`ek_log_level_e`），不保留兼容别名；移除 `ek_assert_param`，统一使用 `ek_assert`。
 - `ek_conf_template.h` 不再定义 `EKCFG_PICOLIBC` / `EKCFG_NEWLIB`；裸机 newlib 需要 syscall 桩时在项目 `ek_conf.h` 中定义 `EKCFG_NEWLIB 1`。

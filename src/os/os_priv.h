@@ -9,7 +9,7 @@
 
 #include "ek/conf_internal.h"
 
-#if EKCFG_RTOS == 1
+#if EKCFG_OS == 1
 
 #    include "ek/os/kernel.h"
 #    include "ek/os/thread.h"
@@ -298,6 +298,6 @@ int kernel_isr_workq_init(void);
 }
 #    endif
 
-#endif /* EKCFG_RTOS == 1 */
+#endif /* EKCFG_OS == 1 */
 
 #endif // EK_OS_PRIV_H

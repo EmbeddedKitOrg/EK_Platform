@@ -77,7 +77,7 @@ def validate_config(kconf) -> list[str]:
                 "and a multiple of both EKCFG_BOOT_PROG_ALIGN and 4"
             )
 
-    if _sym_bool(kconf, "EKCFG_RTOS") and _sym_bool(kconf, "EKCFG_OS_KERNEL_TIMESLICE"):
+    if _sym_bool(kconf, "EKCFG_OS") and _sym_bool(kconf, "EKCFG_OS_KERNEL_TIMESLICE"):
         min_prio = _sym_int(kconf, "EKCFG_OS_THREAD_MIN_PRIO", 31)
         ts_ms = _sym_int(kconf, "EKCFG_OS_KERNEL_TIMESLICE_MS", 1)
         ts_prio = _sym_int(kconf, "EKCFG_OS_KERNEL_TIMESLICE_PRIO", 0)
@@ -88,7 +88,7 @@ def validate_config(kconf) -> list[str]:
                 f"EKCFG_OS_KERNEL_TIMESLICE_PRIO ({ts_prio}) must be <= EKCFG_OS_THREAD_MIN_PRIO ({min_prio})"
             )
 
-    if _sym_bool(kconf, "EKCFG_RTOS") and _sym_bool(kconf, "EKCFG_OS_ISR_WORKQ"):
+    if _sym_bool(kconf, "EKCFG_OS") and _sym_bool(kconf, "EKCFG_OS_ISR_WORKQ"):
         min_prio = _sym_int(kconf, "EKCFG_OS_THREAD_MIN_PRIO", 31)
         workq_prio = _sym_int(kconf, "EKCFG_OS_ISR_WORKQ_PRIO", 0)
         min_stack = _sym_int(kconf, "EKCFG_OS_THREAD_MIN_STACK", 256)
@@ -255,8 +255,8 @@ def render_ek_conf_h(kconf, config_name: str) -> str:
         _emit_bool(lines, kconf, "EKCFG_PICOTHREAD_MSG")
         _emit_int(lines, kconf, "EKCFG_PT_PRIO_LOWEST")
 
-    _emit_bool(lines, kconf, "EKCFG_RTOS")
-    if _sym_bool(kconf, "EKCFG_RTOS"):
+    _emit_bool(lines, kconf, "EKCFG_OS")
+    if _sym_bool(kconf, "EKCFG_OS"):
         _emit_int(lines, kconf, "EKCFG_OS_KERNEL_TIMEBASE_HZ")
         _emit_int(lines, kconf, "EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK")
         _emit_bool(lines, kconf, "EKCFG_OS_KERNEL_TIMESLICE")

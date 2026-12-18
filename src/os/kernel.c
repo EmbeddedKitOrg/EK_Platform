@@ -6,7 +6,7 @@
 
 #include "ek/os/kernel.h"
 
-#if EKCFG_RTOS == 1
+#if EKCFG_OS == 1
 
 #    include "os_priv.h"
 #    include "ek/mem/heap.h"
@@ -859,4 +859,4 @@ int ek_os_kernel_sched_unlock(void)
     return depth;
 }
 
-#endif /* EKCFG_RTOS == 1 */
+#endif /* EKCFG_OS == 1 */

@@ -150,8 +150,8 @@
  * OS / RTOS 内核模块
  * ======================================================================== */
 
-#define EKCFG_RTOS (0) /**< 是否启用 RTOS (0=裸机 1=内置 RTOS) */
-#if EKCFG_RTOS == 1
+#define EKCFG_OS (0) /**< 是否启用 RTOS (0=裸机 1=内置 RTOS) */
+#if EKCFG_OS == 1
 #    define EKCFG_OS_KERNEL_TIMEBASE_HZ         (1000000U) /**< OS 内核频率 */
 #    define EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK (0U) /**< 0=关闭 1=边界指针检查 2=魔数染色 + 高水位线  */
 #    define EKCFG_OS_KERNEL_TIMESLICE           (0) /**< 是否启用同优先级时间片轮转 (0=关闭 1=启用) */

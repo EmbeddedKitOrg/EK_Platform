@@ -6,7 +6,7 @@
 
 #include "ek/os/fifo.h"
 
-#if EKCFG_RTOS == 1
+#if EKCFG_OS == 1
 
 #    include "os_priv.h"
 #    include "ek/core/arch.h"
@@ -170,4 +170,4 @@ bool ek_os_fifo_is_empty(const ek_os_fifo_t *fifo)
     return empty;
 }
 
-#endif /* EKCFG_RTOS == 1 */
+#endif /* EKCFG_OS == 1 */

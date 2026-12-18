@@ -358,10 +358,10 @@
  * OS / RTOS 内核模块
  * ======================================================================== */
 
-#ifndef EKCFG_RTOS
-#    define EKCFG_RTOS (0) /**< 是否使用 RTOS (0=裸机 1=内置 RTOS) */
+#ifndef EKCFG_OS
+#    define EKCFG_OS (0) /**< 是否使用 RTOS (0=裸机 1=内置 RTOS) */
 #endif
-#if EKCFG_RTOS == 1
+#if EKCFG_OS == 1
 #    ifndef EKCFG_OS_KERNEL_TIMEBASE_HZ
 #        define EKCFG_OS_KERNEL_TIMEBASE_HZ (1000000U) /**< OS 内核时基频率（Hz） */
 #    endif
@@ -475,8 +475,8 @@
 #if MUTUAL_EXCLUSION(EKCFG_PICOLIBC, EKCFG_NEWLIB)
 #    error "EKCFG_PICOLIBC and EKCFG_NEWLIB are mutually exclusive"
 #endif
-#if MUTUAL_EXCLUSION(EKCFG_EVOKE, EKCFG_RTOS)
-#    error "EKCFG_EVOKE and EKCFG_RTOS are mutually exclusive"
+#if MUTUAL_EXCLUSION(EKCFG_EVOKE, EKCFG_OS)
+#    error "EKCFG_EVOKE and EKCFG_OS are mutually exclusive"
 #endif
 
 #if !DEPEND_ON(EKCFG_EVOKE, EKCFG_LIST)
@@ -510,16 +510,16 @@
 #    error "EKCFG_SHELL requires EKCFG_VFS=1"
 #endif
 
-#if !DEPEND_ON(EKCFG_RTOS, EKCFG_ARCH)
-#    error "EKCFG_RTOS requires EKCFG_ARCH=1"
+#if !DEPEND_ON(EKCFG_OS, EKCFG_ARCH)
+#    error "EKCFG_OS requires EKCFG_ARCH=1"
 #endif
 #if (defined(__arm__) || defined(__thumb__)) && (EKCFG_ARCH == 1)
-#    if !DEPEND_ON(EKCFG_RTOS, EKCFG_ARCH_RAM_VECTOR)
-#        error "EKCFG_RTOS requires EKCFG_ARCH_RAM_VECTOR=1 on Cortex-M"
+#    if !DEPEND_ON(EKCFG_OS, EKCFG_ARCH_RAM_VECTOR)
+#        error "EKCFG_OS requires EKCFG_ARCH_RAM_VECTOR=1 on Cortex-M"
 #    endif
 #endif
-#if !DEPEND_ON(EKCFG_RTOS, EKCFG_LIST)
-#    error "EKCFG_RTOS requires EKCFG_LIST=1"
+#if !DEPEND_ON(EKCFG_OS, EKCFG_LIST)
+#    error "EKCFG_OS requires EKCFG_LIST=1"
 #endif
 
 #if !DEPEND_ON(EKCFG_BOOT, EKCFG_ARCH)

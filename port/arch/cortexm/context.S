@@ -1,6 +1,6 @@
 #include "ek/conf_internal.h"
 
-#if (EKCFG_ARCH == 1) && (EKCFG_RTOS == 1)
+#if (EKCFG_ARCH == 1) && (EKCFG_OS == 1)
 
 .syntax unified    
 .thumb             

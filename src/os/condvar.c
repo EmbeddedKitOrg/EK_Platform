@@ -6,7 +6,7 @@
 
 #include "ek/os/condvar.h"
 
-#if EKCFG_RTOS == 1
+#if EKCFG_OS == 1
 
 #    include "os_priv.h"
 #    include "ek/os/kernel.h"
@@ -187,4 +187,4 @@ int ek_os_condvar_broadcast(ek_os_condvar_t *condvar)
     return 0;
 }
 
-#endif /* EKCFG_RTOS == 1 */
+#endif /* EKCFG_OS == 1 */

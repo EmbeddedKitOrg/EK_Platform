@@ -70,14 +70,14 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 - **Standard I/O Adaptation (`ek/core/io.h`)**:
   - **With VFS (`EKCFG_VFS=1`)**: Standard streams route directly to VFS `fd 0/1/2`. Defining `#define EKCFG_IO_CONSOLE_PATH "/dev/uart0"` in `ek_conf.h` automatically binds `stdin/stdout/stderr` during `ek_io_init()`, and streams can be hot-rebound at runtime via `ek_vfs_bind_fd()` / `ek_vfs_bind_stdio()`.
   - **Without VFS (`EKCFG_VFS=0`)**: Register an `ek_io_ops_t` table (`put_ch` / `get_ch` / `write` / `read`) via `ek_io_set_ops(&ops)` to handle `ek_printf` / `printf`.
-- **Built-in RTOS Integration (`EKCFG_RTOS=1`)**: Implement `ek_os_timer_ops_t` (`now` and `set_timeout`), call `ek_os_kernel_announce_isr()` from your hardware timer alarm ISR, and start the scheduler with `ek_os_kernel_start(&timer_ops)` in `main()`. BSPs can include [ek/os/timer_ext.h](include/ek/os/timer_ext.h) (`ek_os_timer_ext_t`, `sync_overflow`, `now`, `calc_target`, `is_expired`) to extend any 16/24/32-bit up-counting hardware timer into a 64-bit monotonic clock and one-shot compare alarm with zero overhead.
+- **Built-in RTOS Integration (`EKCFG_OS=1`)**: Implement `ek_os_timer_ops_t` (`now` and `set_timeout`), call `ek_os_kernel_announce_isr()` from your hardware timer alarm ISR, and start the scheduler with `ek_os_kernel_start(&timer_ops)` in `main()`. BSPs can include [ek/os/timer_ext.h](include/ek/os/timer_ext.h) (`ek_os_timer_ext_t`, `sync_overflow`, `now`, `calc_target`, `is_expired`) to extend any 16/24/32-bit up-counting hardware timer into a 64-bit monotonic clock and one-shot compare alarm with zero overhead.
 - **Dual-Slot Bootloader (`EKCFG_BOOT=1`)**:
   - Replace the single-region `EKLD_FLASH_*` macros in `ek_board.h` with `EKLD_BOOT_*`, `EKLD_SLOT0_*`, and `EKLD_SLOT1_*`; set `EKLD_SLOT1_EXTERNAL=1` when `SLOT1` resides on external non-XIP SPI Flash.
   - **Bootloader Image (`EKCFG_BOOT_ROLE=0`)**: Override `ek_boot_main(void)`, initialize required peripherals, assemble `ek_boot_ops_t` (composing per-slot `ek_boot_flash_ops_t` via `.slot0`/`.slot1`), and call `ek_boot_run(&boot_ops)`.
   - **Application Image (`EKCFG_BOOT_ROLE=1`)**: Stream incoming OTA images (`[32B ek_boot_meta_t][image]`) into `SLOT1` with zero static RAM via `ek_boot_writer_init()` / `ek_boot_writer_write()` / `ek_boot_writer_finish()`, then trigger `ek_arch_reboot()`.
 - **Override Weak Functions for Hardware Adaptation**: Define strong functions with the same name as needed:
   ```c
-  uint32_t ek_port_log_get_tick(void);                                    // Log timestamp (defaults to EK_OS_TO_MSEC(ek_os_kernel_time()) when EKCFG_RTOS=1)
+  uint32_t ek_port_log_get_tick(void);                                    // Log timestamp (defaults to EK_OS_TO_MSEC(ek_os_kernel_time()) when EKCFG_OS=1)
   void ek_assert_hook(const char *file, uint32_t line, const char *expr); // Assertion hook (calls abort() by default)
   void ek_os_kernel_idle_hook(void);                                      // RTOS idle thread hook
   void ek_os_kernel_stackoverflow_hook(int tid, const char *name);        // RTOS stack overflow hook (CHECK > 0)
@@ -150,7 +150,7 @@ Attach a `POST_BUILD` step to a `SLOT0`-linked application target that invokes `
 | Macro | Default | Description |
 |---|---|---|
 | `EKCFG_MINIMAL` | `0` | Minimal preset: `1`=disable optional modules by default and enable via whitelist (also defaults `STATIC_ALLOC` / `EXPORT` / `ASSERT` / `LOG` / `HEAP_TLSF` / `ARCH_RAM_VECTOR` to `0`) |
-| `EKCFG_RTOS` | `0` | `0`=bare-metal, `1`=enable built-in tickless RTOS kernel (requires `EKCFG_ARCH=1`, `EKCFG_LIST=1`, and `EKCFG_ARCH_RAM_VECTOR=1` on Cortex-M; mutually exclusive with `EKCFG_EVOKE`; provides `thread`, `sem`, `mutex`, `rwlock`, `condvar`, `barrier`, `msgq`, `fifo`, `workq`) |
+| `EKCFG_OS` | `0` | `0`=bare-metal, `1`=enable built-in tickless RTOS kernel (requires `EKCFG_ARCH=1`, `EKCFG_LIST=1`, and `EKCFG_ARCH_RAM_VECTOR=1` on Cortex-M; mutually exclusive with `EKCFG_EVOKE`; provides `thread`, `sem`, `mutex`, `rwlock`, `condvar`, `barrier`, `msgq`, `fifo`, `workq`) |
 | `EKCFG_PICOLIBC` | `1` | `1`=use picolibc adaptation layer (overridden by CMake `PICOLIBC`; forces `EKCFG_NEWLIB=0` and `EKCFG_IO_LWPRTF=0` when enabled) |
 | `EKCFG_NEWLIB` | `0` | `1`=enable bare-metal newlib/nanolibc syscall stubs (mutually exclusive with `EKCFG_PICOLIBC`) |
 | `EKCFG_IO_LWPRTF` | `0` | `1`=use built-in lwprintf (forced to `0` when `EKCFG_PICOLIBC=1`, delegating to standard `printf`) |
@@ -160,7 +160,7 @@ Attach a `POST_BUILD` step to a `SLOT0`-linked application target that invokes `
 | `EKCFG_ASSERT` | `EKCFG_MINIMAL ? 0 : EKCFG_DEBUG` | Enable assertion module (follows `EKCFG_DEBUG` by default, disabled under minimal preset; when `0`, `ek_assert()` falls back to standard `assert()`) |
 | `EKCFG_LOG` | `!EKCFG_MINIMAL` | Enable leveled logging module (when `0`, `EK_LOG_*` compile to no-ops) |
 | `EKCFG_ARCH` | `1` | Enable hardware architecture abstraction layer (IRQ management, critical sections, VTOR redirection, jump, and reboot) |
-| `EKCFG_ARCH_RAM_VECTOR` | `!EKCFG_MINIMAL` | Relocate vector table to SRAM on Cortex-M (must be `1` when `EKCFG_RTOS=1`) |
+| `EKCFG_ARCH_RAM_VECTOR` | `!EKCFG_MINIMAL` | Relocate vector table to SRAM on Cortex-M (must be `1` when `EKCFG_OS=1`) |
 
 #### Module Switches (`1`=enable, `0`=disable)
 
@@ -175,7 +175,7 @@ Attach a `POST_BUILD` step to a `SLOT0`-linked application target that invokes `
 | `EKCFG_SNAPSHOT` | `0` | State snapshot component |
 | `EKCFG_BITSTREAM` | `0` | Bitstream reader/writer |
 | `EKCFG_SHARED_PTR` | `0` | Reference-counted shared pointer |
-| `EKCFG_EVOKE` | `0` | Event-driven cooperative scheduler (bare-metal only; requires `EKCFG_LIST` and `EKCFG_RINGBUF_SPSC`, mutually exclusive with `EKCFG_RTOS`; hooks supplied via `ek_evoke_ops_t`) |
+| `EKCFG_EVOKE` | `0` | Event-driven cooperative scheduler (bare-metal only; requires `EKCFG_LIST` and `EKCFG_RINGBUF_SPSC`, mutually exclusive with `EKCFG_OS`; hooks supplied via `ek_evoke_ops_t`) |
 | `EKCFG_PICOTHREAD` | `0` | Cooperative microthreads (requires `EKCFG_LIST`) |
 | `EKCFG_PICOTHREAD_SEM` / `MSG` | `0` | Microthread semaphore / message queue (requires `EKCFG_PICOTHREAD`; message queue also requires `EKCFG_RINGBUF`) |
 | `EKCFG_DEV` | `0` | Device & bus framework (requires `EKCFG_LIST=1`; provides `dev`, `serial`, `i2c_bus`, `spi_bus`; auto-mounts `/dev/<name>` when `EKCFG_VFS=1`) |

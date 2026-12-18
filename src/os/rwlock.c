@@ -6,7 +6,7 @@
 
 #include "ek/os/rwlock.h"
 
-#if EKCFG_RTOS == 1
+#if EKCFG_OS == 1
 
 #    include "os_priv.h"
 #    include "ek/mem/heap.h"

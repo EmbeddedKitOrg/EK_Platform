@@ -14,7 +14,7 @@
 #    include "ek/dev/dev.h"
 #    include "ek/container/streambuf.h"
 
-#    if EKCFG_RTOS == 1
+#    if EKCFG_OS == 1
 #        include "ek/os/mutex.h"
 #        include "ek/os/sem.h"
 #    endif
@@ -166,7 +166,7 @@ struct ek_serial
     const ek_serial_ops_t *ops; /**< 底层硬件操作表（由 ek_serial_register 绑定） */
     uint16_t open_count; /**< 打开引用计数，用于驱动 0->1 startup 与 1->0 shutdown */
 
-#    if EKCFG_RTOS == 1
+#    if EKCFG_OS == 1
     ek_os_sem_t *rx_sem; /**< 接收数据就绪信号量（ISR 唤醒读线程） */
     ek_os_sem_t *tx_sem; /**< 发送空间就绪信号量（ISR 唤醒写线程） */
     ek_os_mutex_t *rx_lock; /**< 多线程读序列化锁 */

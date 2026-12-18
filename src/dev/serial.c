@@ -11,7 +11,7 @@
 #    if EKCFG_ARCH == 1
 #        include "ek/core/arch.h"
 #    endif
-#    if EKCFG_RTOS == 1
+#    if EKCFG_OS == 1
 #        include "ek/os/kernel.h"
 #    endif
 
@@ -26,7 +26,7 @@ static bool _serial_cfg_valid(const ek_serial_cfg_t *cfg)
     return true;
 }
 
-#    if EKCFG_RTOS == 1
+#    if EKCFG_OS == 1
 static int _serial_lock(ek_os_mutex_t *lock)
 {
     if (!lock) return 0;
@@ -112,7 +112,7 @@ err_cleanup:
     _serial_sync_cleanup(serial);
     return -ENOMEM;
 }
-#    endif /* EKCFG_RTOS == 1 */
+#    endif /* EKCFG_OS == 1 */
 
 static int _serial_open(ek_dev_t *dev, int flags)
 {
@@ -152,7 +152,7 @@ static ssize_t _serial_read(ek_dev_t *dev, void *buf, size_t count, ek_off_t *of
 
     bool nonblock = (flags & O_NONBLOCK) != 0;
 
-#    if EKCFG_RTOS == 1
+#    if EKCFG_OS == 1
     int lock_err = _serial_lock(serial->rx_lock);
     if (lock_err < 0) return lock_err;
 #    endif
@@ -172,7 +172,7 @@ static ssize_t _serial_read(ek_dev_t *dev, void *buf, size_t count, ek_off_t *of
 
         if (nonblock) break;
 
-#    if EKCFG_RTOS == 1
+#    if EKCFG_OS == 1
         int wait_err = _serial_wait_sem(serial->rx_sem);
         if (wait_err < 0)
         {
@@ -182,7 +182,7 @@ static ssize_t _serial_read(ek_dev_t *dev, void *buf, size_t count, ek_off_t *of
 #    endif
     }
 
-#    if EKCFG_RTOS == 1
+#    if EKCFG_OS == 1
     _serial_unlock(serial->rx_lock);
 #    endif
 
@@ -211,7 +211,7 @@ static ssize_t _serial_write_sb(ek_serial_t *serial, const uint8_t *src, size_t 
         serial->ops->start_tx(serial);
         if (nonblock) break;
 
-#    if EKCFG_RTOS == 1
+#    if EKCFG_OS == 1
         int wait_err = _serial_wait_sem(serial->tx_sem);
         if (wait_err < 0)
         {
@@ -268,7 +268,7 @@ static ssize_t _serial_write(ek_dev_t *dev, const void *buf, size_t count, ek_of
     }
 #    endif
 
-#    if EKCFG_RTOS == 1
+#    if EKCFG_OS == 1
     int lock_err = _serial_lock(serial->tx_lock);
     if (lock_err < 0) return lock_err;
 #    endif
@@ -276,7 +276,7 @@ static ssize_t _serial_write(ek_dev_t *dev, const void *buf, size_t count, ek_of
     ssize_t res = serial->tx_sb ? _serial_write_sb(serial, src, count, nonblock)
                                 : _serial_write_poll(serial, src, count, nonblock);
 
-#    if EKCFG_RTOS == 1
+#    if EKCFG_OS == 1
     _serial_unlock(serial->tx_lock);
 #    endif
 
@@ -312,14 +312,14 @@ static int _serial_flush_rx(ek_serial_t *serial)
 {
     if (!serial->rx_sb) return -ENOTSUP;
 
-#    if EKCFG_RTOS == 1
+#    if EKCFG_OS == 1
     int lock_err = _serial_lock(serial->rx_lock);
     if (lock_err < 0) return lock_err;
 #    endif
 
     ek_streambuf_skip(serial->rx_sb, ek_streambuf_used(serial->rx_sb));
 
-#    if EKCFG_RTOS == 1
+#    if EKCFG_OS == 1
     _serial_unlock(serial->rx_lock);
 #    endif
 
@@ -334,7 +334,7 @@ static int _serial_drain_tx(ek_serial_t *serial)
     {
         if (!serial->ops->start_tx) return -ENOTSUP;
 
-#    if EKCFG_RTOS == 1
+#    if EKCFG_OS == 1
         int lock_err = _serial_lock(serial->tx_lock);
         if (lock_err < 0) return lock_err;
 #    endif
@@ -342,7 +342,7 @@ static int _serial_drain_tx(ek_serial_t *serial)
         while (!ek_streambuf_is_empty(serial->tx_sb))
         {
             serial->ops->start_tx(serial);
-#    if EKCFG_RTOS == 1
+#    if EKCFG_OS == 1
             int wait_err = _serial_wait_sem(serial->tx_sem);
             if (wait_err < 0)
             {
@@ -352,7 +352,7 @@ static int _serial_drain_tx(ek_serial_t *serial)
 #    endif
         }
 
-#    if EKCFG_RTOS == 1
+#    if EKCFG_OS == 1
         _serial_unlock(serial->tx_lock);
 #    endif
         if (ret < 0) return ret;
@@ -408,7 +408,7 @@ static int _serial_destroy(ek_dev_t *dev)
 {
     ek_serial_t *serial = EK_CONTAINER_OF(dev, ek_serial_t, dev);
 
-#    if EKCFG_RTOS == 1
+#    if EKCFG_OS == 1
     _serial_sync_cleanup(serial);
 #    endif
 
@@ -433,7 +433,7 @@ size_t ek_serial_rx_push_isr(ek_serial_t *serial, const uint8_t *data, size_t le
 
     size_t pushed = ek_streambuf_write(serial->rx_sb, data, len);
 
-#    if EKCFG_RTOS == 1
+#    if EKCFG_OS == 1
     if (pushed > 0U) _serial_signal_sem_isr(serial->rx_sem);
 #    endif
 
@@ -446,7 +446,7 @@ int ek_serial_tx_pop_isr(ek_serial_t *serial, uint8_t *ch)
 
     if (ek_streambuf_read(serial->tx_sb, ch, 1U) == 0U) return -ENODATA;
 
-#    if EKCFG_RTOS == 1
+#    if EKCFG_OS == 1
     _serial_signal_sem_isr(serial->tx_sem);
 #    endif
 
@@ -465,7 +465,7 @@ void ek_serial_tx_dma_done_isr(ek_serial_t *serial, size_t len)
     if (!serial || !serial->tx_sb || len == 0U) return;
 
     size_t skipped = ek_streambuf_skip(serial->tx_sb, len);
-#    if EKCFG_RTOS == 1
+#    if EKCFG_OS == 1
     if (skipped > 0U) _serial_signal_sem_isr(serial->tx_sem);
 #    else
     __EK_UNUSED(skipped);
@@ -491,7 +491,7 @@ int ek_serial_register(ek_serial_t *serial, const char *name, const ek_serial_op
     serial->ops = ops;
     serial->open_count = 0U;
 
-#    if EKCFG_RTOS == 1
+#    if EKCFG_OS == 1
     int sync_err = _serial_sync_setup(serial);
     if (sync_err < 0) return sync_err;
 #    endif
@@ -499,7 +499,7 @@ int ek_serial_register(ek_serial_t *serial, const char *name, const ek_serial_op
     int err = ek_dev_register(&serial->dev, name, &s_serial_dev_ops, priv, flags);
     if (err < 0)
     {
-#    if EKCFG_RTOS == 1
+#    if EKCFG_OS == 1
         _serial_sync_cleanup(serial);
 #    endif
         serial->ops = NULL;

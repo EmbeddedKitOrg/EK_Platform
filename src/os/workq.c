@@ -1,6 +1,6 @@
 #include "ek/os/workq.h"
 
-#if EKCFG_RTOS == 1
+#if EKCFG_OS == 1
 
 #    include "os_priv.h"
 #    include "ek/core/arch.h"
@@ -607,4 +607,4 @@ ek_os_workq_t *ek_os_workq_isr(void)
 }
 #    endif
 
-#endif /* EKCFG_RTOS == 1 */
+#endif /* EKCFG_OS == 1 */

@@ -41,7 +41,7 @@ mainmenu "EmbeddedKit (ek_platform) Configuration"
             bool
             default y if EKCFG_KCONF_SCHED_EVOKE
 
-        config EKCFG_RTOS
+        config EKCFG_OS
             bool
             default y if EKCFG_KCONF_SCHED_RTOS
 

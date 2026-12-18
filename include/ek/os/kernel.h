@@ -9,7 +9,7 @@
 
 #include "ek/conf_internal.h"
 
-#if EKCFG_RTOS == 1
+#if EKCFG_OS == 1
 
 #    include "ek/core/def.h"
 #    include "ek/core/arch.h"
@@ -154,6 +154,6 @@ void ek_os_kernel_idle_hook(void);
 }
 #    endif
 
-#endif /* EKCFG_RTOS == 1 */
+#endif /* EKCFG_OS == 1 */
 
 #endif // EK_OS_KERNEL_H
