@@ -221,7 +221,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 | `EKCFG_SHELL_CMD_MAX_ARGS` | `(8)` | 单条 Shell 命令最大参数数量（`argc` 上限） |
 | `EKCFG_SHELL_UTF8` | `0` | 是否启用 Shell UTF-8 多字节显示与删除支持 |
 | `EKCFG_SHELL_BUILTIN_CMDS` | `0` | 是否启用内置命令（`hello` / `echo` / `tree` / `clear` / `version` / `help`） |
-| `EKCFG_SHELL_CMD_THREAD` | `EKCFG_OS` | 在独立线程中执行 Shell 命令并支持 `Ctrl+C` 打断（依赖 `EKCFG_OS=1`） |
+| `EKCFG_SHELL_CMD_THREAD` | `EKCFG_OS` | 在独立线程中执行 Shell 命令并支持 `Ctrl+C` 打断与阻塞输入流零轮询唤醒（依赖 `EKCFG_OS=1`；独占串口协议命令可通过 `EK_DEFINE_SHELL_CMD_SYNC` 指定同步执行） |
 | `EKCFG_SHELL_CMD_THREAD_DYNAMIC` | `0` | 命令线程栈分配方式（`0`=静态缓冲，`1`=动态堆） |
 | `EKCFG_SHELL_CMD_THREAD_STACK` | `(2048)` | Shell 命令线程栈大小（字节，须 `>= EKCFG_OS_THREAD_MIN_STACK`） |
 | `EKCFG_OS_KERNEL_TIMEBASE_HZ` | `(1000000U)` | RTOS 内核时基频率（Hz） |

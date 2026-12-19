@@ -6,6 +6,20 @@
 
 ## [Unreleased]
 
+## [7.4.1] - 2026-12-19
+
+### 新增
+
+- **Shell 同步命令标志与导出宏**（`include/ek/shell/shell.h`、`src/shell/shell.c`）：
+  - 在 `ek_shell_cmd_t` 中新增 `uint32_t flags` 字段，定义 `EK_SHELL_CMD_FLAG_NONE` 与 `EK_SHELL_CMD_FLAG_SYNC` 标志位。
+  - 新增 `EK_DEFINE_SHELL_CMD_EX(name, fn, flags)` 与 `EK_DEFINE_SHELL_CMD_SYNC(name, fn)` 静态导出宏（原有 `EK_DEFINE_SHELL_CMD` 与 `ek_shell_cmd_register` 保持 100% 向后兼容）；标记为 `SYNC` 的命令即使在 `EKCFG_SHELL_CMD_THREAD=1` 下也始终在 Shell 主线程原地同步执行，适用于需要独占控制台输入流的协议命令（如 YMODEM OTA）。
+
+### 优化
+
+- **Shell 命令线程化支持阻塞输入流零轮询唤醒**（`include/ek/shell/shell.h`、`src/shell/shell.c`）：
+  - 前台命令线程在返回退出前主动置位 `exiting` 并调用 `ek_os_thread_interrupt(shell_tid)`，直接打断阻塞在输入流（如串口 `rx_sem`）上的 `ek_vfs_read()` 并返回 `-EINTR`，由 `_shell_cmd_reap()` 立即完成线程回收与提示符重显；应用侧可直接使用阻塞模式串口 fd 驱动 `ek_shell_step()`，摆脱定时轮询开销，同时兼容非阻塞 `in_fd` 与 `ek_shell_input()`。
+  - 合并 `_shell_exec()` 中线程化与同步模式重复的参数解析、查表、报错及退出码打印代码，抽出 `_shell_cmd_spawn()`，并规范命令线程优先级计算的 `EK_MIN` 整数类型转换。
+
 ## [7.4.0] - 2026-12-19
 
 ### 新增
@@ -414,4 +428,5 @@
 [7.2.2]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.2.1...v7.2.2
 [7.3.0]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.2.2...v7.3.0
 [7.4.0]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.3.0...v7.4.0
-[Unreleased]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.4.0...HEAD
+[7.4.1]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.4.0...v7.4.1
+[Unreleased]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.4.1...HEAD
