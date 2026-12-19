@@ -96,7 +96,7 @@ int ek_shell_cmd_register(const char *name, ek_shell_cmd_fn_t fn)
     if (!dy_cmd) return -ENOMEM;
 
     ek_list_init(&dy_cmd->node);
-    dy_cmd->cmd = (ek_shell_cmd_t){ .name = name, .fn = fn };
+    dy_cmd->cmd = (ek_shell_cmd_t){ .name = name, .fn = fn, .flags = EK_SHELL_CMD_FLAG_NONE };
     ek_list_insert_tail(&s_dynamic_cmd_head, &dy_cmd->node);
 
     return 0;
@@ -430,6 +430,15 @@ static int _shell_parse_args(char *line, char *argv[], int max_args)
     return count;
 }
 
+static void _shell_print_exit(shell_t *sh, int ret)
+{
+    if (ret == 0) return;
+
+    char err_buf[40];
+    int n = ek_snprintf(err_buf, sizeof(err_buf), "[Process exited %d]." CRLF, ret);
+    ek_vfs_write(sh->out_fd, err_buf, n);
+}
+
 #    if EKCFG_SHELL_CMD_THREAD == 1
 #        include "ek/os/kernel.h"
 #        include "ek/os/thread.h"
@@ -443,10 +452,12 @@ typedef struct
 {
     ek_shell_cmd_fn_t fn;
     shell_t *sh;
+    int shell_tid;
     int argc;
     char *argv[EKCFG_SHELL_CMD_MAX_ARGS];
     char line[EKCFG_SHELL_BUF_SIZE];
     volatile bool cancelled;
+    volatile bool exiting;
 } shell_cmd_ctx_t;
 
 static int s_cmd_tid;
@@ -456,6 +467,12 @@ static void *_cmd_thread(void *arg)
 {
     shell_cmd_ctx_t *ctx = (shell_cmd_ctx_t *)arg;
     int ret = ctx->fn(ctx->argc, ctx->argv, ctx->sh);
+
+    // 正常退出，主动打断 shell 命令所在线程
+    // 让shell 命令来检查当前 cmd 子线程是否需要回收内存
+    ctx->exiting = true;
+    if (ctx->shell_tid > 0) ek_os_thread_interrupt(ctx->shell_tid);
+
     return (void *)(intptr_t)ret;
 }
 
@@ -469,32 +486,71 @@ static inline int _create_cmd_thread(const char *name, void *arg, uint8_t prio)
 #        endif
 }
 
-static void _shell_print_exit(shell_t *sh, int ret)
-{
-    if (ret == 0) return;
-
-    char err_buf[40];
-    int n = ek_snprintf(err_buf, sizeof(err_buf), "[Process exited %d]." CRLF, ret);
-    ek_vfs_write(sh->out_fd, err_buf, n);
-}
-
-// 非阻塞探测前台命令线程是否已结束；若已退出则回收线程并恢复提示符
-static bool _shell_cmd_poll_done(shell_t *sh)
+// 回收已退出的前台命令线程并恢复提示符：
+// 若命令线程已置位 exiting（即将返回退出），阻塞 join 等待其完成退出收尾；
+// 否则执行非阻塞 try-join（用于立即回收 Ctrl+C 强杀或直接 ek_os_thread_exit 的线程）
+static inline bool _shell_cmd_reap(shell_t *sh)
 {
     if (s_cmd_tid <= 0) return false;
 
     void *ret_ptr = NULL;
-    int err = ek_os_thread_join(s_cmd_tid, 0, &ret_ptr);
-    if (err == -EAGAIN) return false;
+    int err = 0;
+
+    if (s_cmd_ctx.exiting)
+    {
+        do
+        {
+            err = ek_os_thread_join(s_cmd_tid, EK_OS_FOREVER, &ret_ptr);
+        } while (err == -EINTR);
+    }
+    else
+    {
+        err = ek_os_thread_join(s_cmd_tid, 0, &ret_ptr);
+        if (err == -EAGAIN) return false;
+    }
 
     s_cmd_tid = 0;
+    s_cmd_ctx.shell_tid = 0;
     s_cmd_ctx.cancelled = false;
+    s_cmd_ctx.exiting = false;
     if (err == 0)
     {
         _shell_print_exit(sh, (int)(intptr_t)ret_ptr);
     }
     _shell_puts(sh, sh->prompt);
     return true;
+}
+
+static inline int _shell_cmd_spawn(shell_t *sh, const ek_shell_cmd_t *cmd, int argc)
+{
+    uint8_t prio = 0U;
+    int self_tid = ek_os_kernel_current_tid();
+    int err = ek_os_thread_get_prio(self_tid, &prio);
+    if (err < 0)
+    {
+        EK_LOG_ERROR("fail to get shell prio (tid=%d, err=%d)", self_tid, err);
+        return err;
+    }
+
+    uint8_t cmd_prio = EK_MIN((uint8_t)(prio + 1U), (uint8_t)EKCFG_OS_THREAD_MIN_PRIO);
+
+    s_cmd_ctx.fn = cmd->fn;
+    s_cmd_ctx.sh = sh;
+    s_cmd_ctx.shell_tid = self_tid;
+    s_cmd_ctx.argc = argc;
+    s_cmd_ctx.cancelled = false;
+    s_cmd_ctx.exiting = false;
+
+    int tid = _create_cmd_thread(s_cmd_ctx.argv[0], &s_cmd_ctx, cmd_prio);
+    if (tid < 0)
+    {
+        EK_LOG_ERROR("fail to create cmd thread '%s' (err=%d)", s_cmd_ctx.argv[0], tid);
+        return tid;
+    }
+
+    // 前台命令已异步拉起，提示符留待命令退出后在 _shell_cmd_reap() 中重显
+    s_cmd_tid = tid;
+    return 0;
 }
 #    endif
 
@@ -522,66 +578,32 @@ static void _shell_exec(shell_t *sh)
 #    if EKCFG_SHELL_CMD_THREAD == 1
     memcpy(s_cmd_ctx.line, sh->buf, sh->len + 1U);
     _shell_reset_line(sh);
-
-    s_cmd_ctx.argc = _shell_parse_args(s_cmd_ctx.line, s_cmd_ctx.argv, EKCFG_SHELL_CMD_MAX_ARGS);
-    if (s_cmd_ctx.argc > 0)
-    {
-        const ek_shell_cmd_t *cmd = _shell_cmd_find(s_cmd_ctx.argv[0]);
-        if (cmd)
-        {
-            uint8_t prio = 0U;
-            int self_tid = ek_os_kernel_current_tid();
-            int err = ek_os_thread_get_prio(self_tid, &prio);
-            if (err < 0)
-            {
-                EK_LOG_ERROR("fail to get shell prio (tid=%d, err=%d)", self_tid, err);
-                _shell_puts(sh, sh->prompt);
-                return;
-            }
-
-            uint8_t cmd_prio =
-                (prio < EKCFG_OS_THREAD_MIN_PRIO) ? (uint8_t)(prio + 1U) : (uint8_t)EKCFG_OS_THREAD_MIN_PRIO;
-
-            s_cmd_ctx.fn = cmd->fn;
-            s_cmd_ctx.sh = sh;
-            s_cmd_ctx.cancelled = false;
-
-            int tid = _create_cmd_thread(s_cmd_ctx.argv[0], &s_cmd_ctx, cmd_prio);
-            if (tid < 0)
-            {
-                EK_LOG_ERROR("fail to create cmd thread '%s' (err=%d)", s_cmd_ctx.argv[0], tid);
-                _shell_puts(sh, sh->prompt);
-                return;
-            }
-
-            // 前台命令已异步拉起，提示符留待命令退出后在 ek_shell_step() 中重显
-            s_cmd_tid = tid;
-            return;
-        }
-        else
-        {
-            _shell_puts(sh, "shell: command not found: ");
-            _shell_puts(sh, s_cmd_ctx.argv[0]);
-            _shell_puts(sh, CRLF);
-        }
-    }
-
-    _shell_puts(sh, sh->prompt);
+    char **argv = s_cmd_ctx.argv;
+    int argc = _shell_parse_args(s_cmd_ctx.line, argv, EKCFG_SHELL_CMD_MAX_ARGS);
 #    else
     char *argv[EKCFG_SHELL_CMD_MAX_ARGS];
     int argc = _shell_parse_args(sh->buf, argv, EKCFG_SHELL_CMD_MAX_ARGS);
-    if (argc)
+#    endif
+
+    if (argc > 0)
     {
         const ek_shell_cmd_t *cmd = _shell_cmd_find(argv[0]);
         if (cmd)
         {
-            int ret = cmd->fn(argc, argv, sh);
-            if (ret)
+#    if EKCFG_SHELL_CMD_THREAD == 1
+            if (cmd->flags & EK_SHELL_CMD_FLAG_SYNC)
             {
-                char err_buf[40];
-                int n = ek_snprintf(err_buf, sizeof(err_buf), "[Process exited %d]." CRLF, ret);
-                ek_vfs_write(sh->out_fd, err_buf, n);
+                int ret = cmd->fn(argc, argv, sh);
+                _shell_print_exit(sh, ret);
             }
+            else if (_shell_cmd_spawn(sh, cmd, argc) == 0)
+            {
+                return;
+            }
+#    else
+            int ret = cmd->fn(argc, argv, sh);
+            _shell_print_exit(sh, ret);
+#    endif
         }
         else
         {
@@ -591,9 +613,10 @@ static void _shell_exec(shell_t *sh)
         }
     }
 
+#    if EKCFG_SHELL_CMD_THREAD == 0
     _shell_reset_line(sh);
-    _shell_puts(sh, sh->prompt);
 #    endif
+    _shell_puts(sh, sh->prompt);
 }
 
 static void _shell_interrupt(shell_t *sh)
@@ -810,10 +833,7 @@ int ek_shell_step(char *buf, size_t size)
     shell_t *sh = &s_default_shell;
 
 #    if EKCFG_SHELL_CMD_THREAD == 1
-    if (s_cmd_tid > 0)
-    {
-        if (_shell_cmd_poll_done(sh)) return 0;
-    }
+    _shell_cmd_reap(sh);
 #    endif
 
     ssize_t n = ek_vfs_read(sh->in_fd, buf, size);
@@ -825,11 +845,20 @@ int ek_shell_step(char *buf, size_t size)
             _shell_feed_char(sh, buf[i]);
         }
 #    if EKCFG_SHELL_CMD_THREAD == 1
-        // 若刚通过 Ctrl+C 强杀或命令瞬时结束，立即回收并恢复提示符
-        if (s_cmd_tid > 0) _shell_cmd_poll_done(sh);
+        // 若刚通过 Ctrl+C 强杀或命令已退出，立即回收并恢复提示符
+        _shell_cmd_reap(sh);
 #    endif
         return (int)n;
     }
+
+#    if EKCFG_SHELL_CMD_THREAD == 1
+    if (n == -EINTR)
+    {
+        // 阻塞读被命令线程退出（或外部 interrupt）唤醒，立即回收并恢复提示符
+        _shell_cmd_reap(sh);
+        return 0;
+    }
+#    endif
 
     return (n == -EAGAIN) ? 0 : (int)n;
 }
@@ -840,7 +869,7 @@ int ek_shell_input(const void *data, size_t len)
 
     shell_t *sh = &s_default_shell;
 #    if EKCFG_SHELL_CMD_THREAD == 1
-    if (s_cmd_tid > 0) _shell_cmd_poll_done(sh);
+    _shell_cmd_reap(sh);
 #    endif
 
     const char *p = (const char *)data;
@@ -850,7 +879,7 @@ int ek_shell_input(const void *data, size_t len)
     }
 
 #    if EKCFG_SHELL_CMD_THREAD == 1
-    if (s_cmd_tid > 0) _shell_cmd_poll_done(sh);
+    _shell_cmd_reap(sh);
 #    endif
 
     return 0;

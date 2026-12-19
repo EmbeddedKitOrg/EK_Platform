@@ -57,27 +57,55 @@ struct ek_shell_cfg
 };
 
 /**
+ * @brief Shell 命令属性标志
+ */
+#    define EK_SHELL_CMD_FLAG_NONE (0U) /**< 默认：开启命令线程化时在独立线程执行（支持 Ctrl+C） */
+#    define EK_SHELL_CMD_FLAG_SYNC (1U << 0) /**< 同步执行：始终在 Shell 线程原地运行（用于独占串口协议等命令） */
+
+/**
  * @brief Shell 命令条目描述
  */
 struct ek_shell_cmd
 {
     const char *name; /**< 命令名称（触发关键字） */
     ek_shell_cmd_fn_t fn; /**< 命令回调函数指针 */
+    uint32_t flags; /**< 命令属性标志（EK_SHELL_CMD_FLAG_*） */
 };
+
+/**
+ * @brief 静态导出 Shell 命令（带属性标志）
+ *
+ * 将命令条目置入 `.ek_shell_cmd` 链接器段，系统启动后自动识别。
+ *
+ * @param cmd_name  命令名称标识符（如 help、ls，无需双引号）
+ * @param cmd_fn    命令处理函数指针
+ * @param cmd_flags 命令属性标志（EK_SHELL_CMD_FLAG_*）
+ */
+#    define EK_DEFINE_SHELL_CMD_EX(cmd_name, cmd_fn, cmd_flags)                                          \
+        const ek_shell_cmd_t ek_shell_cmd_##cmd_name __attribute__((used, section(".ek_shell_cmd"))) = { \
+            .name = #cmd_name,                                                                           \
+            .fn = cmd_fn,                                                                                \
+            .flags = (cmd_flags),                                                                        \
+        }
 
 /**
  * @brief 静态导出 Shell 命令
  *
- * 将命令条目置入 `.ek_shell_cmd` 链接器段，系统启动后自动识别。
- *
  * @param cmd_name 命令名称标识符（如 help、ls，无需双引号）
  * @param cmd_fn   命令处理函数指针
  */
-#    define EK_DEFINE_SHELL_CMD(cmd_name, cmd_fn)                                                        \
-        const ek_shell_cmd_t ek_shell_cmd_##cmd_name __attribute__((used, section(".ek_shell_cmd"))) = { \
-            .name = #cmd_name,                                                                           \
-            .fn = cmd_fn,                                                                                \
-        }
+#    define EK_DEFINE_SHELL_CMD(cmd_name, cmd_fn) EK_DEFINE_SHELL_CMD_EX(cmd_name, cmd_fn, EK_SHELL_CMD_FLAG_NONE)
+
+/**
+ * @brief 静态导出同步执行的 Shell 命令
+ *
+ * 即使开启 EKCFG_SHELL_CMD_THREAD=1，也始终在 Shell 主线程原地同步运行，
+ * 适用于需要独占控制台输入流（如 YMODEM/串口协议传输）的命令。
+ *
+ * @param cmd_name 命令名称标识符
+ * @param cmd_fn   命令处理函数指针
+ */
+#    define EK_DEFINE_SHELL_CMD_SYNC(cmd_name, cmd_fn) EK_DEFINE_SHELL_CMD_EX(cmd_name, cmd_fn, EK_SHELL_CMD_FLAG_SYNC)
 
 /**
  * @brief 初始化 Shell 环境
@@ -93,10 +121,14 @@ int ek_shell_init(ek_shell_cfg_t *cfg);
  * @brief 从输入流读取并驱动 Shell 处理步进
  *
  * 从配置的输入文件描述符读取待处理数据并送入解析状态机。
+ * 启用命令线程化（EKCFG_SHELL_CMD_THREAD=1）时，支持直接传入阻塞模式输入 fd：
+ * 前台命令退出会自动通过 ek_os_thread_interrupt() 唤醒阻塞读取并回收线程，无需轮询。
  *
  * @param buf  临时接收缓冲区指针
  * @param size 缓冲区最大字节数
- * @return 成功处理的字节数，0 表示无数据，负数表示 POSIX 错误码
+ * @return 成功处理的字节数，0 表示无数据或已完成前台命令回收，负数表示 POSIX 错误码
+ * @note 搭配阻塞输入 fd 与命令线程化时，建议 Shell 线程优先级高于最低优先级（EKCFG_OS_THREAD_MIN_PRIO），
+ *       使命令线程运行在更低优先级，避免同级时间片切换导致唤醒丢失。
  */
 int ek_shell_step(char *buf, size_t size);
 
