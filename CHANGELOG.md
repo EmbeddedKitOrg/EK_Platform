@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [7.5.0] - 2026-12-21
+
 ### 新增
 
 - **跨架构纯头文件原子操作模块（`ek/core/atomic.h`）**（`include/ek/core/atomic.h`、`docs/groups.dox`）：
@@ -16,6 +18,7 @@
 
 ### 变更
 
+- 版本宏更新：`EK_VERSION_MINOR` 4 → 5、`EK_VERSION_PATCH` 1 → 0（`7.5.0`）；同步更新 `Doxyfile` 默认版本号为 `v7.5.0`。
 - **容器模块统一迁移至内置 `ek/core/atomic.h`**（`include/ek/container/streambuf.h`、`src/container/streambuf.c`、`src/container/shared_ptr.c`）：
   - `ek_shared_ptr` 移除标准 `<stdatomic.h>` 依赖，引用计数改为 `ek_atomic_u32_t` 及 `ek_atomic_*_explicit` 原语。
   - `ek_streambuf` 读写游标 `in` / `out` 升级为 `ek_atomic_size_t`，改用 `ek_atomic_init` / `load_explicit` / `store_explicit` 替代裸 `__atomic_*` 内建调用与非原子直接访问，统一跨编译器及无硬件原子平台的兼容性。
@@ -443,4 +446,5 @@
 [7.3.0]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.2.2...v7.3.0
 [7.4.0]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.3.0...v7.4.0
 [7.4.1]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.4.0...v7.4.1
-[Unreleased]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.4.1...HEAD
+[7.5.0]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.4.1...v7.5.0
+[Unreleased]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.5.0...HEAD
