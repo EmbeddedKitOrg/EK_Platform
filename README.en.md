@@ -201,10 +201,7 @@ Attach a `POST_BUILD` step to a `SLOT0`-linked application target that invokes `
 | `EKCFG_ARCH_IRQ_COUNT` | None (required on ARM) | External IRQ count (`1..240`); evaluated by assembler, must be a plain integer like `(91)` |
 | `EKCFG_HEAP_TLSF` | `1` | `1`=use built-in TLSF allocator, `0`=custom `ek_malloc/free/realloc` |
 | `EKCFG_HEAP_SECTION` | Undefined (optional) | When defined, places the default heap in the specified linker section (e.g., `".heap"` or `".tcmram"`) |
-| `EKCFG_HEAP_SIZE` | `(30 * 1024)` | Default heap size in bytes |
-| `EKCFG_HEAP_MAX_POOL_SIZE` | `EKCFG_HEAP_SIZE` | Maximum single pool size in bytes (override explicitly for multi-pool setups) |
-| `EKCFG_TLSF_FL_INDEX_MAX` | Auto-derived from `EKCFG_HEAP_MAX_POOL_SIZE` | TLSF first-level index max in `[10, 30]` (max block size is $2^{\text{FL}}$ bytes) |
-| `EKCFG_TLSF_SL_INDEX_COUNT_LOG2` | Auto-derived from `EKCFG_HEAP_SIZE` | $\log_2$ of TLSF second-level index count in `[1, 5]` |
+| `EKCFG_HEAP_SIZE` | `(4 * 1024)` | Default heap size in bytes; TLSF index parameters are auto-computed at init time |
 | `EKCFG_LOG_DEBUG` | `EKCFG_DEBUG` | Enable DEBUG-level log output (follows `EKCFG_DEBUG` by default) |
 | `EKCFG_LOG_COLOR` | `1` | Enable ANSI color output in logs |
 | `EKCFG_LOG_BUF_SIZE` | `(128)` | Single-line log formatting buffer size in bytes |

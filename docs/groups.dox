@@ -36,7 +36,7 @@
  * @brief O(1) 实时动态堆分配器（TLSF）与链接器段静态对象注册机制。
  * @{
  *   @defgroup ek_mem_heap 实时内存堆 (heap.h)
- *   @brief 基于 TLSF 的实时内存分配接口与多池管理。
+ *   @brief 基于按实例参数化 TLSF 的实时内存分配接口、多池管理与独立命名堆（EK_DEFINE_HEAP）。
  *
  *   @defgroup ek_mem_static_alloc 静态对象分配 (static_alloc.h)
  *   @brief 编译期静态对象链接器段登记、顺序常量与统一初始化入口。

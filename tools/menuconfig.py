@@ -110,19 +110,6 @@ def validate_config(kconf) -> list[str]:
                 f"EKCFG_SHELL_CMD_THREAD_STACK ({cmd_stack}) must be >= EKCFG_OS_THREAD_MIN_STACK ({min_stack})"
             )
 
-    if _sym_bool(kconf, "EKCFG_HEAP_TLSF") and _sym_bool(kconf, "EKCFG_KCONF_TLSF_ADVANCED"):
-        heap_sz = _sym_int(kconf, "EKCFG_HEAP_SIZE", 4096)
-        max_pool = _sym_int(kconf, "EKCFG_HEAP_MAX_POOL_SIZE", heap_sz)
-        fl_max = _sym_int(kconf, "EKCFG_TLSF_FL_INDEX_MAX", 12)
-        if max_pool < heap_sz:
-            errors.append(
-                f"EKCFG_HEAP_MAX_POOL_SIZE ({max_pool}) must be >= EKCFG_HEAP_SIZE ({heap_sz})"
-            )
-        if (1 << fl_max) < max_pool:
-            errors.append(
-                f"(1 << EKCFG_TLSF_FL_INDEX_MAX) ({1 << fl_max}) must cover EKCFG_HEAP_MAX_POOL_SIZE ({max_pool})"
-            )
-
     return errors
 
 
@@ -220,10 +207,6 @@ def render_ek_conf_h(kconf, config_name: str) -> str:
         if heap_section:
             _emit_str(lines, kconf, "EKCFG_HEAP_SECTION")
         _emit_int(lines, kconf, "EKCFG_HEAP_SIZE")
-        if _sym_bool(kconf, "EKCFG_KCONF_TLSF_ADVANCED"):
-            _emit_int(lines, kconf, "EKCFG_HEAP_MAX_POOL_SIZE")
-            _emit_int(lines, kconf, "EKCFG_TLSF_FL_INDEX_MAX")
-            _emit_int(lines, kconf, "EKCFG_TLSF_SL_INDEX_COUNT_LOG2")
 
     lines.extend([
         "",

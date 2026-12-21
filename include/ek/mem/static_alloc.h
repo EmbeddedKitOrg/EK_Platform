@@ -59,6 +59,7 @@ typedef struct
  * 新增 EK_DEFINE_* 时在这里补一个 EK_STATIC_ALLOC_ORDER_*，不要写裸数字。
  */
 
+#    define EK_STATIC_ALLOC_ORDER_HEAP       (5)
 #    define EK_STATIC_ALLOC_ORDER_STACK      (10)
 #    define EK_STATIC_ALLOC_ORDER_RINGBUF    (10)
 #    define EK_STATIC_ALLOC_ORDER_SNAPSHOT   (10)

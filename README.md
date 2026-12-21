@@ -201,10 +201,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 | `EKCFG_ARCH_IRQ_COUNT` | 无（ARM 必填） | 外部中断数量，汇编器直接求值，须写为 `(91)` 等纯整数形式（`1..240`） |
 | `EKCFG_HEAP_TLSF` | `1` | `1`=使用内置 TLSF 分配器，`0`=自定义 `ek_malloc/free/realloc` |
 | `EKCFG_HEAP_SECTION` | 未定义（可选） | 定义后将默认堆内存放入指定链接器段（如 `".heap"` 或 `".tcmram"`） |
-| `EKCFG_HEAP_SIZE` | `(30 * 1024)` | 默认堆大小（字节） |
-| `EKCFG_HEAP_MAX_POOL_SIZE` | `EKCFG_HEAP_SIZE` | 单个内存池最大容量（字节），多池时可显式覆盖 |
-| `EKCFG_TLSF_FL_INDEX_MAX` | 按 `EKCFG_HEAP_MAX_POOL_SIZE` 自动推导 | TLSF 一级索引上限，有效范围 `[10, 30]`（最大块 $2^{\text{FL}}$ 字节） |
-| `EKCFG_TLSF_SL_INDEX_COUNT_LOG2` | 按 `EKCFG_HEAP_SIZE` 自动推导 | TLSF 二级索引数量 $\log_2$，有效范围 `[1, 5]` |
+| `EKCFG_HEAP_SIZE` | `(4 * 1024)` | 默认堆大小（字节）；TLSF 索引参数在初始化时按堆大小自动计算 |
 | `EKCFG_LOG_DEBUG` | `EKCFG_DEBUG` | 启用 DEBUG 级别日志输出（默认跟随 `EKCFG_DEBUG`） |
 | `EKCFG_LOG_COLOR` | `1` | 启用 ANSI 颜色日志 |
 | `EKCFG_LOG_BUF_SIZE` | `(128)` | 单条日志格式化缓冲区大小（字节） |
