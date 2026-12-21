@@ -6,3 +6,4 @@ build
 .trellis
 .codegraph
 test
+**/__pycache__
