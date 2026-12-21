@@ -17,8 +17,9 @@
 #    define STREAMBUF_GET_MAGIC(sb)    (*(const uint32_t *)(uintptr_t)((uintptr_t)(sb) - STREAMBUF_HDR))
 #    define STREAMBUF_SET_MAGIC(sb, v) (*(uint32_t *)(uintptr_t)((uintptr_t)(sb) - STREAMBUF_HDR) = (uint32_t)(v))
 
-#    define _sb_load_acq(p)            __atomic_load_n((p), __ATOMIC_ACQUIRE)
-#    define _sb_store_rel(p, v)        __atomic_store_n((p), (v), __ATOMIC_RELEASE)
+#    define _sb_load_rlx(p)            ek_atomic_load_explicit((p), EK_ATOMIC_RELAXED)
+#    define _sb_load_acq(p)            ek_atomic_load_explicit((p), EK_ATOMIC_ACQUIRE)
+#    define _sb_store_rel(p, v)        ek_atomic_store_explicit((p), (v), EK_ATOMIC_RELEASE)
 
 static inline bool _sb_pow2_valid(size_t cap)
 {
@@ -62,8 +63,8 @@ ek_streambuf_t *ek_streambuf_create(size_t cap)
     if (!sb) return NULL;
 
     sb->mem_owned = true;
-    sb->in = 0U;
-    sb->out = 0U;
+    ek_atomic_init(&sb->in, 0U);
+    ek_atomic_init(&sb->out, 0U);
     sb->mask = cap - 1U;
 
     return sb;
@@ -80,8 +81,8 @@ ek_streambuf_t *ek_streambuf_create_static(void *buf, size_t size, size_t cap)
 
     ek_streambuf_t *sb = STREAMBUF_FROM_BUF(buf);
     sb->mem_owned = false;
-    sb->in = 0U;
-    sb->out = 0U;
+    ek_atomic_init(&sb->in, 0U);
+    ek_atomic_init(&sb->out, 0U);
     sb->mask = cap - 1U;
     STREAMBUF_SET_MAGIC(sb, STREAMBUF_MAGIC);
 
@@ -99,8 +100,8 @@ void ek_streambuf_destroy(ek_streambuf_t *sb)
     }
 
     STREAMBUF_SET_MAGIC(sb, 0U);
-    sb->in = 0U;
-    sb->out = 0U;
+    ek_atomic_store_explicit(&sb->in, 0U, EK_ATOMIC_RELAXED);
+    ek_atomic_store_explicit(&sb->out, 0U, EK_ATOMIC_RELAXED);
     sb->mask = 0U;
 }
 
@@ -108,7 +109,7 @@ size_t ek_streambuf_write(ek_streambuf_t *sb, const void *buf, size_t size)
 {
     if (!_sb_valid(sb) || !buf || size == 0U) return 0U;
 
-    size_t in = sb->in;
+    size_t in = _sb_load_rlx(&sb->in);
     size_t out = _sb_load_acq(&sb->out);
     size_t cap = sb->mask + 1U;
     size_t avail = cap - (in - out);
@@ -131,7 +132,7 @@ size_t ek_streambuf_read(ek_streambuf_t *sb, void *buf, size_t size)
 {
     if (!_sb_valid(sb) || !buf || size == 0U) return 0U;
 
-    size_t out = sb->out;
+    size_t out = _sb_load_rlx(&sb->out);
     size_t n = _sb_copy_out(sb, out, buf, size);
     if (n > 0U)
     {
@@ -153,7 +154,7 @@ size_t ek_streambuf_skip(ek_streambuf_t *sb, size_t size)
 {
     if (!_sb_valid(sb) || size == 0U) return 0U;
 
-    size_t out = sb->out;
+    size_t out = _sb_load_rlx(&sb->out);
     size_t in = _sb_load_acq(&sb->in);
     size_t used = in - out;
     if (size > used) size = used;
@@ -230,7 +231,7 @@ size_t ek_streambuf_write_linear(ek_streambuf_t *sb, uint8_t **ptr)
     if (ptr) *ptr = NULL;
     if (!_sb_valid(sb) || !ptr) return 0U;
 
-    size_t in = sb->in;
+    size_t in = _sb_load_rlx(&sb->in);
     size_t out = _sb_load_acq(&sb->out);
     size_t cap = sb->mask + 1U;
     size_t avail = cap - (in - out);
@@ -246,7 +247,7 @@ size_t ek_streambuf_commit(ek_streambuf_t *sb, size_t size)
 {
     if (!_sb_valid(sb) || size == 0U) return 0U;
 
-    size_t in = sb->in;
+    size_t in = _sb_load_rlx(&sb->in);
     size_t out = _sb_load_acq(&sb->out);
     size_t avail = (sb->mask + 1U) - (in - out);
     if (size > avail) size = avail;

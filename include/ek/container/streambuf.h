@@ -8,6 +8,7 @@
 #define EK_STREAMBUF_H
 
 #include "ek/conf_internal.h"
+#include "ek/core/atomic.h"
 #include "ek/core/def.h"
 
 #if EKCFG_STREAMBUF == 1
@@ -20,8 +21,8 @@ typedef struct ek_streambuf ek_streambuf_t;
 struct ek_streambuf
 {
     bool mem_owned; /**< true 表示由堆分配，destroy 时释放；false 表示位于调用者缓冲区 */
-    size_t in; /**< 写游标（仅生产者修改，单调递增） */
-    size_t out; /**< 读游标（仅消费者修改，单调递增） */
+    ek_atomic_size_t in; /**< 写游标（仅生产者修改，单调递增） */
+    ek_atomic_size_t out; /**< 读游标（仅消费者修改，单调递增） */
     size_t mask; /**< cap - 1（cap 必须为 2 的幂且 >= 2） */
     uint8_t data[]; /**< 柔性字节存储区 */
 };

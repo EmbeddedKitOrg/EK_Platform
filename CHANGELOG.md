@@ -6,6 +6,20 @@
 
 ## [Unreleased]
 
+### 新增
+
+- **跨架构纯头文件原子操作模块（`ek/core/atomic.h`）**（`include/ek/core/atomic.h`、`docs/groups.dox`）：
+  - 提供强类型原子结构体（`ek_atomic_i32_t`、`ek_atomic_u32_t`、`ek_atomic_size_t`、`ek_atomic_ptr_t`、`ek_atomic_bool_t`）及静态初始化宏 `EK_ATOMIC_INIT()`，在编译期阻止非原子直接读写；32 位 MCU 上不提供 64 位原子类型，避免隐式引入 `libatomic` 链接依赖。
+  - 定义五种内存序（`EK_ATOMIC_RELAXED` / `ACQUIRE` / `RELEASE` / `ACQ_REL` / `SEQ_CST`）与三级屏障原语（`ek_atomic_compiler_barrier()`、`ek_atomic_signal_fence()`、`ek_atomic_thread_fence()`）。
+  - 支持无锁硬件指令与临界区自适应实现：Cortex-M3/M4/M7/M23/M33/M55、RISC-V A 扩展与 Host 平台直接映射编译器 `__atomic_*` 内建指令，无硬件 RMW 指令的单核 MCU（如 Cortex-M0、无 A 扩展 RISC-V、ARMCC 5）自动回退至 `ek_arch_irq_lock()` / `ek_arch_irq_unlock()`。
+  - 同时提供显式类型接口（`ek_atomic_<tag>_*`）与统一泛型封装（C11 `_Generic` / C++ 函数重载），覆盖 `init`、`load`、`store`、`xchg`、`cas`、`cas_weak` 以及整型 `fetch_add` / `fetch_sub` / `fetch_and` / `fetch_or` / `fetch_xor`（均含 `*_explicit` 内存序版本），同步接入 Doxygen `ek_core_atomic` 分组。
+
+### 变更
+
+- **容器模块统一迁移至内置 `ek/core/atomic.h`**（`include/ek/container/streambuf.h`、`src/container/streambuf.c`、`src/container/shared_ptr.c`）：
+  - `ek_shared_ptr` 移除标准 `<stdatomic.h>` 依赖，引用计数改为 `ek_atomic_u32_t` 及 `ek_atomic_*_explicit` 原语。
+  - `ek_streambuf` 读写游标 `in` / `out` 升级为 `ek_atomic_size_t`，改用 `ek_atomic_init` / `load_explicit` / `store_explicit` 替代裸 `__atomic_*` 内建调用与非原子直接访问，统一跨编译器及无硬件原子平台的兼容性。
+
 ## [7.4.1] - 2026-12-19
 
 ### 新增

@@ -6,7 +6,7 @@ English | [简体中文](README.md) | [Online API Docs](https://embeddedkitorg.g
 
 A lightweight embedded C foundation library (v7) for resource-constrained MCUs, supporting both bare-metal and built-in RTOS modes with compile-time module selection:
 
-- **`core`**: Common definitions, error helpers (`err`), architecture abstraction (`arch`), standard I/O, leveled logging, assertions, auto-initialization
+- **`core`**: Common definitions, error helpers (`err`), architecture abstraction (`arch`), atomics (`atomic`), standard I/O, leveled logging, assertions, auto-initialization
 - **`mem`**: TLSF heap allocator, static object registration
 - **`container`**: Intrusive list, vector, string, string view, ring buffer, byte stream buffer (`streambuf`), stack, snapshot, bitstream, shared pointer
 - **`sched`**: Event-driven scheduler (`evoke`), cooperative microthreads (`picothread`)

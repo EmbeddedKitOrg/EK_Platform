@@ -14,6 +14,9 @@
  *   @defgroup ek_core_arch 硬件架构抽象 (arch.h)
  *   @brief 内存屏障、临界区、中断管理、VTOR 重定向、固件跳转、系统重启与 Coredump 钩子。
  *
+ *   @defgroup ek_core_atomic 原子操作 (atomic.h)
+ *   @brief 跨架构纯头文件原子类型、内存序、屏障原语与无锁/临界区自适应操作接口。
+ *
  *   @defgroup ek_core_io 标准输入输出 (io.h)
  *   @brief 统一标准流读写接口，支持 VFS 控制台绑定与非 VFS 回调适配。
  *
