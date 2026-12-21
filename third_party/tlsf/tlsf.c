@@ -1,20 +1,31 @@
 #include "tlsf.h"
 
-#if EKCFG_HEAP_TLSF == 1
+#include <assert.h>
+#include <limits.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
 
-#    include "ek/core/io.h"
-#    include <assert.h>
-#    include <limits.h>
-#    include <stddef.h>
-#    include <stdio.h>
-#    include <stdlib.h>
-#    include <string.h>
-
-#    if defined(__cplusplus)
-#        define tlsf_decl inline
-#    else
-#        define tlsf_decl static
+#if defined(EK_CONF_PATH)
+#    include "ek/core/log.h"
+EK_LOG_MODULE(__FILE_NAME__, EK_LOG_LEVEL_INFO);
+#    define tlsf_log_info(...)  EK_LOG_INFO(__VA_ARGS__)
+#    define tlsf_log_error(...) EK_LOG_ERROR(__VA_ARGS__)
+#else
+#    if !defined(tlsf_log_info)
+#        define tlsf_log_info(...) ((void)0)
 #    endif
+#    if !defined(tlsf_log_error)
+#        define tlsf_log_error(...) ((void)0)
+#    endif
+#endif
+
+#if defined(__cplusplus)
+#    define tlsf_decl inline
+#else
+#    define tlsf_decl static
+#endif
 
 /*
 ** Architecture-specific bit manipulation routines.
@@ -38,35 +49,21 @@
 ** Detect whether or not we are building for a 32- or 64-bit (LP/LLP)
 ** architecture. There is no reliable portable method at compile-time.
 */
-#    if defined(__alpha__) || defined(__ia64__) || defined(__x86_64__) || defined(_WIN64) || defined(__LP64__) || \
-        defined(__LLP64__)
-#        define TLSF_64BIT
-#    endif
+#if defined(__alpha__) || defined(__ia64__) || defined(__x86_64__) || defined(_WIN64) || defined(__LP64__) || \
+    defined(__LLP64__)
+#    define TLSF_64BIT
+#endif
 
 /*
-** gcc 3.4 and above have builtin support, specialized for architecture.
-** Some compilers masquerade as gcc; patchlevel test filters them out.
+** GCC / Clang builtin support, specialized for architecture.
 */
-#    if defined(__GNUC__) && (__GNUC__ > 3 || (__GNUC__ == 3 && __GNUC_MINOR__ >= 4)) && defined(__GNUC_PATCHLEVEL__)
-
-#        if defined(__SNC__)
-/* SNC for Playstation 3. */
-
-tlsf_decl int tlsf_ffs(unsigned int word)
-{
-    const unsigned int reverse = word & (~word + 1);
-    const int bit = 32 - __builtin_clz(reverse);
-    return bit - 1;
-}
-
-#        else
+#if (defined(__GNUC__) && (__GNUC__ > 3 || (__GNUC__ == 3 && __GNUC_MINOR__ >= 4)) && defined(__GNUC_PATCHLEVEL__)) || \
+    defined(__clang__)
 
 tlsf_decl int tlsf_ffs(unsigned int word)
 {
     return __builtin_ffs(word) - 1;
 }
-
-#        endif
 
 tlsf_decl int tlsf_fls(unsigned int word)
 {
@@ -74,46 +71,8 @@ tlsf_decl int tlsf_fls(unsigned int word)
     return bit - 1;
 }
 
-#    elif defined(_MSC_VER) && (_MSC_VER >= 1400) && (defined(_M_IX86) || defined(_M_X64))
-/* Microsoft Visual C++ support on x86/X64 architectures. */
-
-#        include <intrin.h>
-
-#        pragma intrinsic(_BitScanReverse)
-#        pragma intrinsic(_BitScanForward)
-
-tlsf_decl int tlsf_fls(unsigned int word)
-{
-    unsigned long index;
-    return _BitScanReverse(&index, word) ? index : -1;
-}
-
-tlsf_decl int tlsf_ffs(unsigned int word)
-{
-    unsigned long index;
-    return _BitScanForward(&index, word) ? index : -1;
-}
-
-#    elif defined(_MSC_VER) && defined(_M_PPC)
-/* Microsoft Visual C++ support on PowerPC architectures. */
-
-#        include <ppcintrinsics.h>
-
-tlsf_decl int tlsf_fls(unsigned int word)
-{
-    const int bit = 32 - _CountLeadingZeros(word);
-    return bit - 1;
-}
-
-tlsf_decl int tlsf_ffs(unsigned int word)
-{
-    const unsigned int reverse = word & (~word + 1);
-    const int bit = 32 - _CountLeadingZeros(reverse);
-    return bit - 1;
-}
-
-#    elif defined(__ARMCC_VERSION)
-/* RealView Compilation Tools for ARM */
+#elif defined(__ARMCC_VERSION)
+/* ARM Compiler 5/6 */
 
 tlsf_decl int tlsf_ffs(unsigned int word)
 {
@@ -128,25 +87,7 @@ tlsf_decl int tlsf_fls(unsigned int word)
     return bit - 1;
 }
 
-#    elif defined(__ghs__)
-/* Green Hills support for PowerPC */
-
-#        include <ppc_ghs.h>
-
-tlsf_decl int tlsf_ffs(unsigned int word)
-{
-    const unsigned int reverse = word & (~word + 1);
-    const int bit = 32 - __CLZ32(reverse);
-    return bit - 1;
-}
-
-tlsf_decl int tlsf_fls(unsigned int word)
-{
-    const int bit = word ? 32 - __CLZ32(word) : 0;
-    return bit - 1;
-}
-
-#    else
+#else
 /* Fall back to generic implementation. */
 
 tlsf_decl int tlsf_fls_generic(unsigned int word)
@@ -194,10 +135,10 @@ tlsf_decl int tlsf_fls(unsigned int word)
     return tlsf_fls_generic(word) - 1;
 }
 
-#    endif
+#endif
 
 /* Possibly 64-bit version of tlsf_fls. */
-#    if defined(TLSF_64BIT)
+#if defined(TLSF_64BIT)
 tlsf_decl int tlsf_fls_sizet(size_t size)
 {
     int high = (int)(size >> 32);
@@ -212,87 +153,63 @@ tlsf_decl int tlsf_fls_sizet(size_t size)
     }
     return bits;
 }
-#    else
-#        define tlsf_fls_sizet tlsf_fls
-#    endif
+#else
+#    define tlsf_fls_sizet tlsf_fls
+#endif
 
-#    undef tlsf_decl
+#undef tlsf_decl
 
 /*
 ** Constants.
 */
 
-/* 公共常量：通过 ek_conf.h 配置。 */
-enum tlsf_public
-{
-    /* 块大小线性细分数量的 log2。 */
-    SL_INDEX_COUNT_LOG2 = EKCFG_TLSF_SL_INDEX_COUNT_LOG2,
-};
-
 /* Private constants: do not modify. */
 enum tlsf_private
 {
-#    if defined(TLSF_64BIT)
+#if defined(TLSF_64BIT)
     /* All allocation sizes and addresses are aligned to 8 bytes. */
     ALIGN_SIZE_LOG2 = 3,
-#    else
+#else
     /* All allocation sizes and addresses are aligned to 4 bytes. */
     ALIGN_SIZE_LOG2 = 2,
-#    endif
+#endif
     ALIGN_SIZE = (1 << ALIGN_SIZE_LOG2),
-
-    /*
-	** We support allocations of sizes up to (1 << FL_INDEX_MAX) bits.
-	** However, because we linearly subdivide the second-level lists, and
-	** our minimum size granularity is 4 bytes, it doesn't make sense to
-	** create first-level lists for sizes smaller than SL_INDEX_COUNT * 4,
-	** or (1 << (SL_INDEX_COUNT_LOG2 + 2)) bytes, as there we will be
-	** trying to split size ranges into more slots than we have available.
-	** Instead, we calculate the minimum threshold size, and place all
-	** blocks below that size into the 0th first-level list.
-	*/
-
-    FL_INDEX_MAX = EKCFG_TLSF_FL_INDEX_MAX,
-    SL_INDEX_COUNT = (1 << SL_INDEX_COUNT_LOG2),
-    FL_INDEX_SHIFT = (SL_INDEX_COUNT_LOG2 + ALIGN_SIZE_LOG2),
-    FL_INDEX_COUNT = (FL_INDEX_MAX - FL_INDEX_SHIFT + 1),
-
-    SMALL_BLOCK_SIZE = (1 << FL_INDEX_SHIFT),
 };
 
 /*
 ** Cast and min/max macros.
 */
 
-#    define tlsf_cast(t, exp) ((t)(exp))
-#    define tlsf_min(a, b)    ((a) < (b) ? (a) : (b))
-#    define tlsf_max(a, b)    ((a) > (b) ? (a) : (b))
+#define tlsf_cast(t, exp) ((t)(exp))
+#define tlsf_min(a, b)    ((a) < (b) ? (a) : (b))
+#define tlsf_max(a, b)    ((a) > (b) ? (a) : (b))
 
 /*
 ** Set assert macro, if it has not been provided by the user.
 */
-#    if !defined(tlsf_assert)
-#        define tlsf_assert assert
-#    endif
+#if !defined(tlsf_assert)
+#    define tlsf_assert assert
+#endif
 
 /*
 ** Static assertion mechanism.
 */
 
-#    define _tlsf_glue2(x, y)       x##y
-#    define _tlsf_glue(x, y)        _tlsf_glue2(x, y)
-#    define tlsf_static_assert(exp) typedef char _tlsf_glue(static_assert, __LINE__)[(exp) ? 1 : -1]
+#define _tlsf_glue2(x, y)       x##y
+#define _tlsf_glue(x, y)        _tlsf_glue2(x, y)
+#define tlsf_static_assert(exp) typedef char _tlsf_glue(static_assert, __LINE__)[(exp) ? 1 : -1]
 
 /* This code has been tested on 32- and 64-bit (LP/LLP) architectures. */
 tlsf_static_assert(sizeof(int) * CHAR_BIT == 32);
 tlsf_static_assert(sizeof(size_t) * CHAR_BIT >= 32);
 tlsf_static_assert(sizeof(size_t) * CHAR_BIT <= 64);
 
-/* SL_INDEX_COUNT must be <= number of bits in sl_bitmap's storage type. */
-tlsf_static_assert(sizeof(unsigned int) * CHAR_BIT >= SL_INDEX_COUNT);
+/* SL_INDEX_COUNT max must be <= number of bits in sl_bitmap's storage type. */
+tlsf_static_assert(sizeof(unsigned int) * CHAR_BIT >= (1U << TLSF_SL_INDEX_COUNT_LOG2_MAX));
 
-/* Ensure we've properly tuned our sizes. */
-tlsf_static_assert(ALIGN_SIZE == SMALL_BLOCK_SIZE / SL_INDEX_COUNT);
+/* FL_INDEX_COUNT max must be <= number of bits in fl_bitmap's storage type. */
+tlsf_static_assert(sizeof(unsigned int) * CHAR_BIT >=
+                   (TLSF_FL_INDEX_MAX_MAX - (TLSF_SL_INDEX_COUNT_LOG2_MIN + ALIGN_SIZE_LOG2) + 1));
 
 /*
 ** Data structures and associated constants.
@@ -341,13 +258,18 @@ static const size_t block_start_offset = offsetof(block_header_t, size) + sizeof
 
 /*
 ** A free block must be large enough to store its header minus the size of
-** the prev_phys_block field, and no larger than the number of addressable
-** bits for FL_INDEX.
+** the prev_phys_block field.
 */
 static const size_t block_size_min = sizeof(block_header_t) - sizeof(block_header_t *);
-static const size_t block_size_max = tlsf_cast(size_t, 1) << FL_INDEX_MAX;
 
-/* The TLSF control structure. */
+/*
+** The TLSF control structure (per-instance parameterized).
+**
+** Memory layout starting at control_t:
+**   [0 .. sizeof(control_t))              : control_t header
+**   [sizeof(control_t) .. blocks_offset)  : unsigned int sl_bitmap[fl_index_count] (+ padding)
+**   [blocks_offset .. control_size)       : block_header_t *blocks[fl_index_count * sl_index_count]
+*/
 typedef struct control_t
 {
     /* Empty lists point at this block to indicate they are free. */
@@ -355,14 +277,79 @@ typedef struct control_t
 
     /* Bitmaps for free lists. */
     unsigned int fl_bitmap;
-    unsigned int sl_bitmap[FL_INDEX_COUNT];
 
-    /* Head of free lists. */
-    block_header_t *blocks[FL_INDEX_COUNT][SL_INDEX_COUNT];
+    /* Per-instance index configuration. */
+    unsigned char fl_index_max;
+    unsigned char sl_index_count_log2;
+    unsigned char fl_index_shift;
+    unsigned char fl_index_count;
+
+    /* Byte offsets/sizes within this control block. */
+    unsigned short blocks_offset;
+    unsigned short control_size;
 } control_t;
+
+tlsf_static_assert((sizeof(control_t) % sizeof(unsigned int)) == 0);
+tlsf_static_assert((sizeof(control_t) % ALIGN_SIZE) == 0);
 
 /* A type used for casting when doing pointer arithmetic. */
 typedef ptrdiff_t tlsfptr_t;
+
+static int tlsf_params_valid(int fl_index_max, int sl_index_count_log2)
+{
+    if (fl_index_max < TLSF_FL_INDEX_MAX_MIN || fl_index_max > TLSF_FL_INDEX_MAX_MAX)
+    {
+        return 0;
+    }
+    if (sl_index_count_log2 < TLSF_SL_INDEX_COUNT_LOG2_MIN || sl_index_count_log2 > TLSF_SL_INDEX_COUNT_LOG2_MAX)
+    {
+        return 0;
+    }
+    if (fl_index_max < (sl_index_count_log2 + ALIGN_SIZE_LOG2))
+    {
+        return 0;
+    }
+    return 1;
+}
+
+static size_t control_block_size_max(const control_t *control)
+{
+    return tlsf_cast(size_t, 1) << control->fl_index_max;
+}
+
+static size_t control_small_block_size(const control_t *control)
+{
+    return tlsf_cast(size_t, 1) << control->fl_index_shift;
+}
+
+static int control_sl_index_count(const control_t *control)
+{
+    return 1 << control->sl_index_count_log2;
+}
+
+static unsigned int *control_sl_bitmap(control_t *control)
+{
+    return tlsf_cast(unsigned int *, tlsf_cast(unsigned char *, control) + sizeof(control_t));
+}
+
+static const unsigned int *control_sl_bitmap_const(const control_t *control)
+{
+    return tlsf_cast(const unsigned int *, tlsf_cast(const unsigned char *, control) + sizeof(control_t));
+}
+
+static block_header_t **control_block_slot(control_t *control, int fl, int sl)
+{
+    block_header_t **blocks =
+        tlsf_cast(block_header_t **, tlsf_cast(unsigned char *, control) + control->blocks_offset);
+    return &blocks[(tlsf_cast(size_t, fl) << control->sl_index_count_log2) + tlsf_cast(size_t, sl)];
+}
+
+static block_header_t *const *control_block_slot_const(const control_t *control, int fl, int sl)
+{
+    block_header_t *const *blocks =
+        tlsf_cast(block_header_t *const *, tlsf_cast(const unsigned char *, control) + control->blocks_offset);
+    return &blocks[(tlsf_cast(size_t, fl) << control->sl_index_count_log2) + tlsf_cast(size_t, sl)];
+}
 
 /*
 ** block_header_t member functions.
@@ -491,15 +478,15 @@ static void *align_ptr(const void *ptr, size_t align)
 ** Adjust an allocation size to be aligned to word size, and no smaller
 ** than internal minimum.
 */
-static size_t adjust_request_size(size_t size, size_t align)
+static size_t adjust_request_size(const control_t *control, size_t size, size_t align)
 {
     size_t adjust = 0;
-    if (size)
+    if (size && size <= (SIZE_MAX - (align - 1)))
     {
         const size_t aligned = align_up(size, align);
 
-        /* aligned sized must not exceed block_size_max or we'll go out of bounds on sl_bitmap */
-        if (aligned < block_size_max)
+        /* aligned size must not exceed block_size_max or we'll go out of bounds on sl_bitmap */
+        if (aligned < control_block_size_max(control))
         {
             adjust = tlsf_max(aligned, block_size_min);
         }
@@ -512,46 +499,48 @@ static size_t adjust_request_size(size_t size, size_t align)
 ** the documentation found in the white paper.
 */
 
-static void mapping_insert(size_t size, int *fli, int *sli)
+static void mapping_insert(const control_t *control, size_t size, int *fli, int *sli)
 {
     int fl, sl;
-    if (size < SMALL_BLOCK_SIZE)
+    if (size < control_small_block_size(control))
     {
         /* Store small blocks in first list. */
         fl = 0;
-        sl = tlsf_cast(int, size) / (SMALL_BLOCK_SIZE / SL_INDEX_COUNT);
+        sl = tlsf_cast(int, size >> ALIGN_SIZE_LOG2);
     }
     else
     {
+        const int sl_log2 = control->sl_index_count_log2;
         fl = tlsf_fls_sizet(size);
-        sl = tlsf_cast(int, size >> (fl - SL_INDEX_COUNT_LOG2)) ^ (1 << SL_INDEX_COUNT_LOG2);
-        fl -= (FL_INDEX_SHIFT - 1);
+        sl = tlsf_cast(int, size >> (fl - sl_log2)) ^ (1 << sl_log2);
+        fl -= (control->fl_index_shift - 1);
     }
     *fli = fl;
     *sli = sl;
 }
 
 /* This version rounds up to the next block size (for allocations) */
-static void mapping_search(size_t size, int *fli, int *sli)
+static void mapping_search(const control_t *control, size_t size, int *fli, int *sli)
 {
-    if (size >= SMALL_BLOCK_SIZE)
+    if (size >= control_small_block_size(control))
     {
-        const size_t round = (1 << (tlsf_fls_sizet(size) - SL_INDEX_COUNT_LOG2)) - 1;
+        const size_t round = (tlsf_cast(size_t, 1) << (tlsf_fls_sizet(size) - control->sl_index_count_log2)) - 1;
         size += round;
     }
-    mapping_insert(size, fli, sli);
+    mapping_insert(control, size, fli, sli);
 }
 
 static block_header_t *search_suitable_block(control_t *control, int *fli, int *sli)
 {
     int fl = *fli;
     int sl = *sli;
+    unsigned int *sl_bitmap = control_sl_bitmap(control);
 
     /*
 	** First, search for a block in the list associated with the given
 	** fl/sl index.
 	*/
-    unsigned int sl_map = control->sl_bitmap[fl] & (~0U << sl);
+    unsigned int sl_map = sl_bitmap[fl] & (~0U << sl);
     if (!sl_map)
     {
         /* No block exists. Search in the next largest first-level list. */
@@ -564,14 +553,14 @@ static block_header_t *search_suitable_block(control_t *control, int *fli, int *
 
         fl = tlsf_ffs(fl_map);
         *fli = fl;
-        sl_map = control->sl_bitmap[fl];
+        sl_map = sl_bitmap[fl];
     }
     tlsf_assert(sl_map && "internal error - second level bitmap is null");
     sl = tlsf_ffs(sl_map);
     *sli = sl;
 
     /* Return the first block in the free list. */
-    return control->blocks[fl][sl];
+    return *control_block_slot(control, fl, sl);
 }
 
 /* Remove a free block from the free list.*/
@@ -579,23 +568,25 @@ static void remove_free_block(control_t *control, block_header_t *block, int fl,
 {
     block_header_t *prev = block->prev_free;
     block_header_t *next = block->next_free;
+    block_header_t **slot = control_block_slot(control, fl, sl);
+    unsigned int *sl_bitmap = control_sl_bitmap(control);
     tlsf_assert(prev && "prev_free field can not be null");
     tlsf_assert(next && "next_free field can not be null");
     next->prev_free = prev;
     prev->next_free = next;
 
     /* If this block is the head of the free list, set new head. */
-    if (control->blocks[fl][sl] == block)
+    if (*slot == block)
     {
-        control->blocks[fl][sl] = next;
+        *slot = next;
 
         /* If the new head is null, clear the bitmap. */
         if (next == &control->block_null)
         {
-            control->sl_bitmap[fl] &= ~(1U << sl);
+            sl_bitmap[fl] &= ~(1U << sl);
 
             /* If the second bitmap is now empty, clear the fl bitmap. */
-            if (!control->sl_bitmap[fl])
+            if (!sl_bitmap[fl])
             {
                 control->fl_bitmap &= ~(1U << fl);
             }
@@ -606,7 +597,9 @@ static void remove_free_block(control_t *control, block_header_t *block, int fl,
 /* Insert a free block into the free block list. */
 static void insert_free_block(control_t *control, block_header_t *block, int fl, int sl)
 {
-    block_header_t *current = control->blocks[fl][sl];
+    block_header_t **slot = control_block_slot(control, fl, sl);
+    unsigned int *sl_bitmap = control_sl_bitmap(control);
+    block_header_t *current = *slot;
     tlsf_assert(current && "free list cannot have a null entry");
     tlsf_assert(block && "cannot insert a null entry into the free list");
     block->next_free = current;
@@ -618,16 +611,16 @@ static void insert_free_block(control_t *control, block_header_t *block, int fl,
 	** Insert the new block at the head of the list, and mark the first-
 	** and second-level bitmaps appropriately.
 	*/
-    control->blocks[fl][sl] = block;
+    *slot = block;
     control->fl_bitmap |= (1U << fl);
-    control->sl_bitmap[fl] |= (1U << sl);
+    sl_bitmap[fl] |= (1U << sl);
 }
 
 /* Remove a given block from the free list. */
 static void block_remove(control_t *control, block_header_t *block)
 {
     int fl, sl;
-    mapping_insert(block_size(block), &fl, &sl);
+    mapping_insert(control, block_size(block), &fl, &sl);
     remove_free_block(control, block, fl, sl);
 }
 
@@ -635,7 +628,7 @@ static void block_remove(control_t *control, block_header_t *block)
 static void block_insert(control_t *control, block_header_t *block)
 {
     int fl, sl;
-    mapping_insert(block_size(block), &fl, &sl);
+    mapping_insert(control, block_size(block), &fl, &sl);
     insert_free_block(control, block, fl, sl);
 }
 
@@ -757,7 +750,7 @@ static block_header_t *block_locate_free(control_t *control, size_t size)
 
     if (size)
     {
-        mapping_search(size, &fl, &sl);
+        mapping_search(control, size, &fl, &sl);
 
         /*
 		** mapping_search can futz with the size, so for excessively large sizes it can sometimes wind up 
@@ -765,7 +758,7 @@ static block_header_t *block_locate_free(control_t *control, size_t size)
 		** So, we protect against that here, since this is the only callsite of mapping_search.
 		** Note that we don't need to check sl, since it comes from a modulo operation that guarantees it's always in range.
 		*/
-        if (fl < FL_INDEX_COUNT)
+        if (fl < control->fl_index_count)
         {
             block = search_suitable_block(control, &fl, &sl);
         }
@@ -793,21 +786,53 @@ static void *block_prepare_used(control_t *control, block_header_t *block, size_
     return p;
 }
 
+static size_t control_compute_layout(int fl_index_max, int sl_index_count_log2, size_t *blocks_offset_out)
+{
+    const int fl_index_shift = sl_index_count_log2 + ALIGN_SIZE_LOG2;
+    const int fl_index_count = fl_index_max - fl_index_shift + 1;
+    const int sl_index_count = 1 << sl_index_count_log2;
+
+    const size_t sl_bitmap_bytes = tlsf_cast(size_t, fl_index_count) * sizeof(unsigned int);
+    const size_t blocks_offset = align_up(sizeof(control_t) + sl_bitmap_bytes, ALIGN_SIZE);
+    const size_t blocks_bytes =
+        tlsf_cast(size_t, fl_index_count) * tlsf_cast(size_t, sl_index_count) * sizeof(block_header_t *);
+    const size_t total_size = align_up(blocks_offset + blocks_bytes, ALIGN_SIZE);
+
+    if (blocks_offset_out)
+    {
+        *blocks_offset_out = blocks_offset;
+    }
+    return total_size;
+}
+
 /* Clear structure and point all empty lists at the null block. */
-static void control_construct(control_t *control)
+static void control_construct(control_t *control, int fl_index_max, int sl_index_count_log2)
 {
     int i, j;
+    size_t blocks_offset = 0;
+    const size_t total_size = control_compute_layout(fl_index_max, sl_index_count_log2, &blocks_offset);
+    const int fl_index_shift = sl_index_count_log2 + ALIGN_SIZE_LOG2;
+    const int fl_index_count = fl_index_max - fl_index_shift + 1;
+    const int sl_index_count = 1 << sl_index_count_log2;
 
     control->block_null.next_free = &control->block_null;
     control->block_null.prev_free = &control->block_null;
 
     control->fl_bitmap = 0;
-    for (i = 0; i < FL_INDEX_COUNT; ++i)
+    control->fl_index_max = tlsf_cast(unsigned char, fl_index_max);
+    control->sl_index_count_log2 = tlsf_cast(unsigned char, sl_index_count_log2);
+    control->fl_index_shift = tlsf_cast(unsigned char, fl_index_shift);
+    control->fl_index_count = tlsf_cast(unsigned char, fl_index_count);
+    control->blocks_offset = tlsf_cast(unsigned short, blocks_offset);
+    control->control_size = tlsf_cast(unsigned short, total_size);
+
+    unsigned int *sl_bitmap = control_sl_bitmap(control);
+    for (i = 0; i < fl_index_count; ++i)
     {
-        control->sl_bitmap[i] = 0;
-        for (j = 0; j < SL_INDEX_COUNT; ++j)
+        sl_bitmap[i] = 0;
+        for (j = 0; j < sl_index_count; ++j)
         {
-            control->blocks[i][j] = &control->block_null;
+            *control_block_slot(control, i, j) = &control->block_null;
         }
     }
 }
@@ -822,14 +847,14 @@ typedef struct integrity_t
     int status;
 } integrity_t;
 
-#    define tlsf_insist(x)  \
-        {                   \
-            tlsf_assert(x); \
-            if (!(x))       \
-            {               \
-                status--;   \
-            }               \
-        }
+#define tlsf_insist(x)  \
+    {                   \
+        tlsf_assert(x); \
+        if (!(x))       \
+        {               \
+            status--;   \
+        }               \
+    }
 
 static void integrity_walker(void *ptr, size_t size, int used, void *user)
 {
@@ -852,18 +877,26 @@ int tlsf_check(tlsf_t tlsf)
 {
     int i, j;
 
-    control_t *control = tlsf_cast(control_t *, tlsf);
+    const control_t *control = tlsf_cast(const control_t *, tlsf);
+    if (!control)
+    {
+        return -1;
+    }
+
+    const unsigned int *sl_bitmap = control_sl_bitmap_const(control);
+    const int fl_index_count = control->fl_index_count;
+    const int sl_index_count = control_sl_index_count(control);
     int status = 0;
 
     /* Check that the free lists and bitmaps are accurate. */
-    for (i = 0; i < FL_INDEX_COUNT; ++i)
+    for (i = 0; i < fl_index_count; ++i)
     {
-        for (j = 0; j < SL_INDEX_COUNT; ++j)
+        for (j = 0; j < sl_index_count; ++j)
         {
             const int fl_map = control->fl_bitmap & (1U << i);
-            const int sl_list = control->sl_bitmap[i];
+            const int sl_list = sl_bitmap[i];
             const int sl_map = sl_list & (1U << j);
-            const block_header_t *block = control->blocks[i][j];
+            const block_header_t *block = *control_block_slot_const(control, i, j);
 
             /* Check that first- and second-level lists agree. */
             if (!fl_map)
@@ -890,7 +923,7 @@ int tlsf_check(tlsf_t tlsf)
                 tlsf_insist(block_is_prev_free(block_next(block)) && "block should be free");
                 tlsf_insist(block_size(block) >= block_size_min && "block not minimum size");
 
-                mapping_insert(block_size(block), &fli, &sli);
+                mapping_insert(control, block_size(block), &fli, &sli);
                 tlsf_insist(fli == i && sli == j && "block size indexed in wrong list");
                 block = block->next_free;
             }
@@ -900,12 +933,16 @@ int tlsf_check(tlsf_t tlsf)
     return status;
 }
 
-#    undef tlsf_insist
+#undef tlsf_insist
 
 static void default_walker(void *ptr, size_t size, int used, void *user)
 {
+    (void)ptr;
+    (void)size;
+    (void)used;
     (void)user;
-    ek_printf("\t%p %s size: %x (%p)\n", ptr, used ? "used" : "free", (unsigned int)size, block_from_ptr(ptr));
+    tlsf_log_info(
+        "%p %s size: 0x%lx (%p)", ptr, used ? "used" : "free", (unsigned long)size, (void *)block_from_ptr(ptr));
 }
 
 void tlsf_walk_pool(pool_t pool, tlsf_walker walker, void *user)
@@ -941,12 +978,21 @@ int tlsf_check_pool(pool_t pool)
 }
 
 /*
-** Size of the TLSF structures in a given memory block passed to
-** tlsf_create, equal to the size of a control_t
+** Size of the TLSF control structure for the given FL/SL parameters.
 */
-size_t tlsf_size(void)
+size_t tlsf_size(int fl_index_max, int sl_index_count_log2)
 {
-    return sizeof(control_t);
+    if (!tlsf_params_valid(fl_index_max, sl_index_count_log2))
+    {
+        return 0;
+    }
+    return control_compute_layout(fl_index_max, sl_index_count_log2, 0);
+}
+
+size_t tlsf_size_of(const tlsf_t tlsf)
+{
+    const control_t *control = tlsf_cast(const control_t *, tlsf);
+    return control ? tlsf_cast(size_t, control->control_size) : 0;
 }
 
 size_t tlsf_align_size(void)
@@ -959,9 +1005,19 @@ size_t tlsf_block_size_min(void)
     return block_size_min;
 }
 
-size_t tlsf_block_size_max(void)
+size_t tlsf_block_size_max(int fl_index_max)
 {
-    return block_size_max;
+    if (fl_index_max < TLSF_FL_INDEX_MAX_MIN || fl_index_max > TLSF_FL_INDEX_MAX_MAX)
+    {
+        return 0;
+    }
+    return tlsf_cast(size_t, 1) << fl_index_max;
+}
+
+size_t tlsf_block_size_max_of(const tlsf_t tlsf)
+{
+    const control_t *control = tlsf_cast(const control_t *, tlsf);
+    return control ? control_block_size_max(control) : 0;
 }
 
 /*
@@ -981,29 +1037,30 @@ size_t tlsf_alloc_overhead(void)
 
 pool_t tlsf_add_pool(tlsf_t tlsf, void *mem, size_t bytes)
 {
+    control_t *control = tlsf_cast(control_t *, tlsf);
     block_header_t *block;
     block_header_t *next;
 
     const size_t pool_overhead = tlsf_pool_overhead();
+    if (!control || !mem || bytes <= pool_overhead)
+    {
+        return 0;
+    }
+
+    const size_t max_size = control_block_size_max(control);
     const size_t pool_bytes = align_down(bytes - pool_overhead, ALIGN_SIZE);
 
     if (((ptrdiff_t)mem % ALIGN_SIZE) != 0)
     {
-        ek_printf("tlsf_add_pool: Memory must be aligned by %u bytes.\n", (unsigned int)ALIGN_SIZE);
+        tlsf_log_error("tlsf_add_pool: memory must be aligned to %u bytes", (unsigned int)ALIGN_SIZE);
         return 0;
     }
 
-    if (pool_bytes < block_size_min || pool_bytes > block_size_max)
+    if (pool_bytes < block_size_min || pool_bytes >= max_size)
     {
-#    if defined(TLSF_64BIT)
-        ek_printf("tlsf_add_pool: Memory size must be between 0x%x and 0x%x00 bytes.\n",
-                  (unsigned int)(pool_overhead + block_size_min),
-                  (unsigned int)((pool_overhead + block_size_max) / 256));
-#    else
-        ek_printf("tlsf_add_pool: Memory size must be between %u and %u bytes.\n",
-                  (unsigned int)(pool_overhead + block_size_min),
-                  (unsigned int)(pool_overhead + block_size_max));
-#    endif
+        tlsf_log_error("tlsf_add_pool: memory size must be between %lu and %lu bytes",
+                       (unsigned long)(pool_overhead + block_size_min),
+                       (unsigned long)(pool_overhead + max_size - ALIGN_SIZE));
         return 0;
     }
 
@@ -1016,7 +1073,7 @@ pool_t tlsf_add_pool(tlsf_t tlsf, void *mem, size_t bytes)
     block_set_size(block, pool_bytes);
     block_set_free(block);
     block_set_prev_used(block);
-    block_insert(tlsf_cast(control_t *, tlsf), block);
+    block_insert(control, block);
 
     /* Split the block to create a zero-size sentinel block. */
     next = block_link_next(block);
@@ -1038,7 +1095,7 @@ void tlsf_remove_pool(tlsf_t tlsf, pool_t pool)
     tlsf_assert(!block_is_free(block_next(block)) && "next block should not be free");
     tlsf_assert(block_size(block_next(block)) == 0 && "next block size should be zero");
 
-    mapping_insert(block_size(block), &fl, &sl);
+    mapping_insert(control, block_size(block), &fl, &sl);
     remove_free_block(control, block, fl, sl);
 }
 
@@ -1046,58 +1103,44 @@ void tlsf_remove_pool(tlsf_t tlsf, pool_t pool)
 ** TLSF main interface.
 */
 
-#    if _DEBUG
-int test_ffs_fls()
+tlsf_t tlsf_create(void *mem, int fl_index_max, int sl_index_count_log2)
 {
-    /* Verify ffs/fls work properly. */
-    int rv = 0;
-    rv += (tlsf_ffs(0) == -1) ? 0 : 0x1;
-    rv += (tlsf_fls(0) == -1) ? 0 : 0x2;
-    rv += (tlsf_ffs(1) == 0) ? 0 : 0x4;
-    rv += (tlsf_fls(1) == 0) ? 0 : 0x8;
-    rv += (tlsf_ffs(0x80000000) == 31) ? 0 : 0x10;
-    rv += (tlsf_ffs(0x80008000) == 15) ? 0 : 0x20;
-    rv += (tlsf_fls(0x80000008) == 31) ? 0 : 0x40;
-    rv += (tlsf_fls(0x7FFFFFFF) == 30) ? 0 : 0x80;
-
-#        if defined(TLSF_64BIT)
-    rv += (tlsf_fls_sizet(0x80000000) == 31) ? 0 : 0x100;
-    rv += (tlsf_fls_sizet(0x100000000) == 32) ? 0 : 0x200;
-    rv += (tlsf_fls_sizet(0xffffffffffffffff) == 63) ? 0 : 0x400;
-#        endif
-
-    if (rv)
-    {
-        ek_printf("test_ffs_fls: %x ffs/fls tests failed.\n", rv);
-    }
-    return rv;
-}
-#    endif
-
-tlsf_t tlsf_create(void *mem)
-{
-#    if _DEBUG
-    if (test_ffs_fls())
+    if (!mem || !tlsf_params_valid(fl_index_max, sl_index_count_log2))
     {
         return 0;
     }
-#    endif
 
     if (((tlsfptr_t)mem % ALIGN_SIZE) != 0)
     {
-        ek_printf("tlsf_create: Memory must be aligned to %u bytes.\n", (unsigned int)ALIGN_SIZE);
+        tlsf_log_error("tlsf_create: memory must be aligned to %u bytes", (unsigned int)ALIGN_SIZE);
         return 0;
     }
 
-    control_construct(tlsf_cast(control_t *, mem));
+    control_construct(tlsf_cast(control_t *, mem), fl_index_max, sl_index_count_log2);
 
     return tlsf_cast(tlsf_t, mem);
 }
 
-tlsf_t tlsf_create_with_pool(void *mem, size_t bytes)
+tlsf_t tlsf_create_with_pool(void *mem, size_t bytes, int fl_index_max, int sl_index_count_log2)
 {
-    tlsf_t tlsf = tlsf_create(mem);
-    tlsf_add_pool(tlsf, (char *)mem + tlsf_size(), bytes - tlsf_size());
+    const size_t ctrl_size = tlsf_size(fl_index_max, sl_index_count_log2);
+    if (!mem || !ctrl_size || bytes <= ctrl_size)
+    {
+        return 0;
+    }
+
+    tlsf_t tlsf = tlsf_create(mem, fl_index_max, sl_index_count_log2);
+    if (!tlsf)
+    {
+        return 0;
+    }
+
+    if (!tlsf_add_pool(tlsf, (char *)mem + ctrl_size, bytes - ctrl_size))
+    {
+        tlsf_destroy(tlsf);
+        return 0;
+    }
+
     return tlsf;
 }
 
@@ -1109,13 +1152,14 @@ void tlsf_destroy(tlsf_t tlsf)
 
 pool_t tlsf_get_pool(tlsf_t tlsf)
 {
-    return tlsf_cast(pool_t, (char *)tlsf + tlsf_size());
+    const control_t *control = tlsf_cast(const control_t *, tlsf);
+    return control ? tlsf_cast(pool_t, tlsf_cast(char *, tlsf) + control->control_size) : 0;
 }
 
 void *tlsf_malloc(tlsf_t tlsf, size_t size)
 {
     control_t *control = tlsf_cast(control_t *, tlsf);
-    const size_t adjust = adjust_request_size(size, ALIGN_SIZE);
+    const size_t adjust = adjust_request_size(control, size, ALIGN_SIZE);
     block_header_t *block = block_locate_free(control, adjust);
     return block_prepare_used(control, block, adjust);
 }
@@ -1123,7 +1167,7 @@ void *tlsf_malloc(tlsf_t tlsf, size_t size)
 void *tlsf_memalign(tlsf_t tlsf, size_t align, size_t size)
 {
     control_t *control = tlsf_cast(control_t *, tlsf);
-    const size_t adjust = adjust_request_size(size, ALIGN_SIZE);
+    const size_t adjust = adjust_request_size(control, size, ALIGN_SIZE);
 
     /*
 	** We must allocate an additional minimum block size bytes so that if
@@ -1134,13 +1178,20 @@ void *tlsf_memalign(tlsf_t tlsf, size_t align, size_t size)
 	** the size of that block.
 	*/
     const size_t gap_minimum = sizeof(block_header_t);
-    const size_t size_with_gap = adjust_request_size(adjust + align + gap_minimum, align);
 
     /*
 	** If alignment is less than or equals base alignment, we're done.
 	** If we requested 0 bytes, return null, as tlsf_malloc(0) does.
 	*/
-    const size_t aligned_size = (adjust && align > ALIGN_SIZE) ? size_with_gap : adjust;
+    size_t aligned_size = adjust;
+    if (adjust && align > ALIGN_SIZE)
+    {
+        if (align > (SIZE_MAX - gap_minimum) || adjust > (SIZE_MAX - gap_minimum - align))
+        {
+            return 0;
+        }
+        aligned_size = adjust_request_size(control, adjust + align + gap_minimum, align);
+    }
 
     block_header_t *block = block_locate_free(control, aligned_size);
 
@@ -1224,7 +1275,7 @@ void *tlsf_realloc(tlsf_t tlsf, void *ptr, size_t size)
 
         const size_t cursize = block_size(block);
         const size_t combined = cursize + block_size(next) + block_header_overhead;
-        const size_t adjust = adjust_request_size(size, ALIGN_SIZE);
+        const size_t adjust = adjust_request_size(control, size, ALIGN_SIZE);
 
         tlsf_assert(!block_is_free(block) && "block already marked as free");
 
@@ -1259,5 +1310,3 @@ void *tlsf_realloc(tlsf_t tlsf, void *ptr, size_t size)
 
     return p;
 }
-
-#endif // EKCFG_HEAP_TLSF == 1

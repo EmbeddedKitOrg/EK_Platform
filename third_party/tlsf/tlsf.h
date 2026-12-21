@@ -38,60 +38,62 @@
 #ifndef __TLSF_H
 #define __TLSF_H
 
-#include "ek/conf_internal.h"
+#include <stddef.h>
 
-#if EKCFG_HEAP_TLSF == 1
-
-#    include <stddef.h>
-
-#    ifdef __cplusplus
+#ifdef __cplusplus
 extern "C"
 {
-#    endif
+#endif
 
-/* tlsf_t：TLSF 结构体。可以包含 1 到 N 个内存池。 */
-/* pool_t：TLSF 可以管理的一块内存。 */
+/* Valid parameter ranges for per-instance TLSF configuration. */
+#define TLSF_FL_INDEX_MAX_MIN        (10)
+#define TLSF_FL_INDEX_MAX_MAX        (30)
+#define TLSF_SL_INDEX_COUNT_LOG2_MIN (1)
+#define TLSF_SL_INDEX_COUNT_LOG2_MAX (5)
+
+/* tlsf_t: a TLSF structure. Can contain 1 to N pools. */
+/* pool_t: a block of memory that TLSF can manage. */
 typedef void *tlsf_t;
 typedef void *pool_t;
 
-/* 创建/销毁内存池。 */
-tlsf_t tlsf_create(void *mem);
-tlsf_t tlsf_create_with_pool(void *mem, size_t bytes);
+/* Create/destroy a TLSF instance with per-instance FL_INDEX_MAX and SL_INDEX_COUNT_LOG2. */
+tlsf_t tlsf_create(void *mem, int fl_index_max, int sl_index_count_log2);
+tlsf_t tlsf_create_with_pool(void *mem, size_t bytes, int fl_index_max, int sl_index_count_log2);
 void tlsf_destroy(tlsf_t tlsf);
 pool_t tlsf_get_pool(tlsf_t tlsf);
 
-/* 添加/移除内存池。 */
+/* Add/remove memory pools. */
 pool_t tlsf_add_pool(tlsf_t tlsf, void *mem, size_t bytes);
 void tlsf_remove_pool(tlsf_t tlsf, pool_t pool);
 
-/* malloc/memalign/realloc/free 的替代实现。 */
+/* malloc/memalign/realloc/free replacements. */
 void *tlsf_malloc(tlsf_t tlsf, size_t bytes);
 void *tlsf_memalign(tlsf_t tlsf, size_t align, size_t bytes);
 void *tlsf_realloc(tlsf_t tlsf, void *ptr, size_t size);
 void tlsf_free(tlsf_t tlsf, void *ptr);
 
-/* 返回内部块大小，而非原始请求大小 */
+/* Returns internal block size, not original request size. */
 size_t tlsf_block_size(void *ptr);
 
-/* 内部结构的开销/限制。 */
-size_t tlsf_size(void);
+/* Overheads/limits of internal structures. */
+size_t tlsf_size(int fl_index_max, int sl_index_count_log2);
+size_t tlsf_size_of(const tlsf_t tlsf);
 size_t tlsf_align_size(void);
 size_t tlsf_block_size_min(void);
-size_t tlsf_block_size_max(void);
+size_t tlsf_block_size_max(int fl_index_max);
+size_t tlsf_block_size_max_of(const tlsf_t tlsf);
 size_t tlsf_pool_overhead(void);
 size_t tlsf_alloc_overhead(void);
 
-/* 调试功能。 */
+/* Debugging. */
 typedef void (*tlsf_walker)(void *ptr, size_t size, int used, void *user);
 void tlsf_walk_pool(pool_t pool, tlsf_walker walker, void *user);
-/* 如果任何内部一致性检查失败，则返回非零值。 */
+/* Returns nonzero if any internal consistency check fails. */
 int tlsf_check(tlsf_t tlsf);
 int tlsf_check_pool(pool_t pool);
 
-#    ifdef __cplusplus
+#ifdef __cplusplus
 }
-#    endif /* __cplusplus */
-
-#endif // EKCFG_HEAP_TLSF == 1
+#endif
 
 #endif /* __TLSF_H */
