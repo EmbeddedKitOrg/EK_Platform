@@ -64,16 +64,19 @@ set(EK_SHELL_SRCS
 )
 
 set(EK_OS_SRCS
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/os/kernel.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/os/thread.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/os/mutex.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/os/msgq.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/os/sem.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/os/condvar.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/os/barrier.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/os/fifo.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/os/workq.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/os/rwlock.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/os/core/timeout.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/os/core/sched.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/os/core/waitq.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/os/core/thread.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/os/core/kernel.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/os/sync/mutex.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/os/sync/condvar.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/os/sync/sem.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/os/sync/rwlock.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/os/sync/barrier.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/os/ipc/fifo.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/os/ipc/msgq.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/os/ipc/workq.c
 )
 
 set(EK_BOOT_SRCS
@@ -157,6 +160,7 @@ function(_ek_platform_create_lib target)
 
     add_library(${target} OBJECT ${_EK_PLATFORM_ALL_SRCS})
     target_include_directories(${target} PUBLIC ${_EK_PLATFORM_INCLUDE_DIRS})
+    target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/os")
 
     if(A_CONF)
         get_filename_component(_conf_dir "${A_CONF}" DIRECTORY)

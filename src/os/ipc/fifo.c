@@ -64,10 +64,10 @@ void ek_os_fifo_destroy(ek_os_fifo_t *fifo)
 
     uint32_t flags = ek_os_kernel_spin_lock();
     bool owned = fifo->mem_owned;
-    bool woke = kernel_wake_all_locked(&fifo->wait_list, -ECANCELED);
-    if (woke) kernel_schedule_locked();
+    bool woke = os_waitq_wake_all_locked(&fifo->wait_list, -ECANCELED);
+    if (woke) os_sched_reschedule_locked();
 
-    if (!owned) FIFO_SET_MAGIC(fifo, 0);
+    if (!owned) FIFO_SET_MAGIC(fifo, 0U);
 
     ek_os_kernel_spin_unlock(flags);
 
@@ -77,7 +77,7 @@ void ek_os_fifo_destroy(ek_os_fifo_t *fifo)
 int ek_os_fifo_put(ek_os_fifo_t *fifo, void *data)
 {
     if (!_fifo_valid(fifo)) return -ENOENT;
-    if (!data || ((uintptr_t)data % alignof(ek_os_fifo_node_t)) != 0U) return -EINVAL;
+    if (!data || ((uintptr_t)data % alignof(ek_os_fifo_node_t))) return -EINVAL;
 
     uint32_t flags = ek_os_kernel_spin_lock();
 
@@ -86,8 +86,8 @@ int ek_os_fifo_put(ek_os_fifo_t *fifo, void *data)
         os_thread_t *thrd = EK_CONTAINER_OF(ek_list_get_first(&fifo->wait_list), os_thread_t, wait.node);
         thrd->wait.data = data;
 
-        bool woke = kernel_wake_one_locked(&fifo->wait_list, 0);
-        if (woke) kernel_schedule_locked();
+        bool woke = os_waitq_wake_one_locked(&fifo->wait_list, 0);
+        if (woke) os_sched_reschedule_locked();
 
         ek_os_kernel_spin_unlock(flags);
         return 0;
@@ -106,7 +106,7 @@ int ek_os_fifo_put(ek_os_fifo_t *fifo, void *data)
 
 int ek_os_fifo_get(ek_os_fifo_t *fifo, void **data, int64_t timeout)
 {
-    if (ek_arch_in_isr() && timeout != 0) return -EPERM;
+    if (ek_arch_in_isr() && timeout) return -EPERM;
     if (!_fifo_valid(fifo)) return -ENOENT;
     if (!data) return -EINVAL;
 
@@ -131,14 +131,14 @@ int ek_os_fifo_get(ek_os_fifo_t *fifo, void **data, int64_t timeout)
     }
 
     os_thread_t *cur = g_cur_thrd;
-    if (!cur || kernel_is_idle_thread(cur))
+    if (!cur || os_thread_is_idle(cur))
     {
         ek_os_kernel_spin_unlock(flags);
         return -EPERM;
     }
 
     cur->wait.data = NULL;
-    int err = kernel_wait_on_locked(&fifo->wait_list, timeout, flags);
+    int err = os_waitq_wait_locked(&fifo->wait_list, timeout, flags);
     if (!err) *data = cur->wait.data;
 
     return err;
@@ -164,7 +164,7 @@ bool ek_os_fifo_is_empty(const ek_os_fifo_t *fifo)
     if (!_fifo_valid(fifo)) return true;
 
     uint32_t flags = ek_os_kernel_spin_lock();
-    bool empty = (fifo->head == NULL);
+    bool empty = !fifo->head;
     ek_os_kernel_spin_unlock(flags);
 
     return empty;

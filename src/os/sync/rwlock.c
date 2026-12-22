@@ -71,11 +71,11 @@ void ek_os_rwlock_destroy(ek_os_rwlock_t *rwlock)
     bool owned = rwlock->mem_owned;
     rwlock->w_owner = NULL;
     rwlock->r_counters = 0U;
-    bool woke = kernel_wake_all_locked(&rwlock->r_wait, -ECANCELED);
-    woke |= kernel_wake_all_locked(&rwlock->w_wait, -ECANCELED);
+    bool woke = os_waitq_wake_all_locked(&rwlock->r_wait, -ECANCELED);
+    woke |= os_waitq_wake_all_locked(&rwlock->w_wait, -ECANCELED);
 
-    if (!owned) RWLOCK_SET_MAGIC(rwlock, 0);
-    if (woke) kernel_schedule_locked();
+    if (!owned) RWLOCK_SET_MAGIC(rwlock, 0U);
+    if (woke) os_sched_reschedule_locked();
 
     ek_os_kernel_spin_unlock(flags);
 
@@ -90,7 +90,7 @@ int ek_os_rwlock_wlock(ek_os_rwlock_t *rwlock, int64_t timeout)
     uint32_t flags = ek_os_kernel_spin_lock();
 
     os_thread_t *cur = g_cur_thrd;
-    if (!cur || kernel_is_idle_thread(cur))
+    if (!cur || os_thread_is_idle(cur))
     {
         ek_os_kernel_spin_unlock(flags);
         return -EPERM;
@@ -115,7 +115,7 @@ int ek_os_rwlock_wlock(ek_os_rwlock_t *rwlock, int64_t timeout)
         return -EAGAIN;
     }
 
-    return kernel_wait_on_locked(&rwlock->w_wait, timeout, flags);
+    return os_waitq_wait_locked(&rwlock->w_wait, timeout, flags);
 }
 
 int ek_os_rwlock_rlock(ek_os_rwlock_t *rwlock, int64_t timeout)
@@ -126,7 +126,7 @@ int ek_os_rwlock_rlock(ek_os_rwlock_t *rwlock, int64_t timeout)
     uint32_t flags = ek_os_kernel_spin_lock();
 
     os_thread_t *cur = g_cur_thrd;
-    if (!cur || kernel_is_idle_thread(cur))
+    if (!cur || os_thread_is_idle(cur))
     {
         ek_os_kernel_spin_unlock(flags);
         return -EPERM;
@@ -146,7 +146,7 @@ int ek_os_rwlock_rlock(ek_os_rwlock_t *rwlock, int64_t timeout)
             return -EAGAIN;
         }
 
-        return kernel_wait_on_locked(&rwlock->r_wait, timeout, flags);
+        return os_waitq_wait_locked(&rwlock->r_wait, timeout, flags);
     }
 
     if (rwlock->r_counters == UINT32_MAX)
@@ -166,17 +166,20 @@ static inline bool _rwlock_wakeup_locked(ek_os_rwlock_t *rwlock)
     {
         ek_list_node_t *header = ek_list_get_first(&rwlock->w_wait);
         os_thread_t *thrd = EK_CONTAINER_OF(header, os_thread_t, wait.node);
-        kernel_thread_unblock_locked(thrd, 0);
+        ek_list_remove(&thrd->wait.node);
+        os_sched_unblock_locked(thrd, 0);
         rwlock->w_owner = thrd;
         return true;
     }
 
     bool woke = false;
-    while (kernel_wake_one_locked(&rwlock->r_wait, 0))
+    os_timeout_defer_begin_locked();
+    while (os_waitq_wake_one_locked(&rwlock->r_wait, 0))
     {
         rwlock->r_counters++;
         woke = true;
     }
+    os_timeout_defer_end_locked();
     return woke;
 }
 
@@ -188,7 +191,7 @@ int ek_os_rwlock_wunlock(ek_os_rwlock_t *rwlock)
     uint32_t flags = ek_os_kernel_spin_lock();
 
     os_thread_t *cur = g_cur_thrd;
-    if (!cur || kernel_is_idle_thread(cur))
+    if (!cur || os_thread_is_idle(cur))
     {
         ek_os_kernel_spin_unlock(flags);
         return -EPERM;
@@ -204,7 +207,7 @@ int ek_os_rwlock_wunlock(ek_os_rwlock_t *rwlock)
 
     bool woke = _rwlock_wakeup_locked(rwlock);
 
-    if (woke) kernel_schedule_locked();
+    if (woke) os_sched_reschedule_locked();
     ek_os_kernel_spin_unlock(flags);
     return 0;
 }
@@ -217,7 +220,7 @@ int ek_os_rwlock_runlock(ek_os_rwlock_t *rwlock)
     uint32_t flags = ek_os_kernel_spin_lock();
 
     os_thread_t *cur = g_cur_thrd;
-    if (!cur || kernel_is_idle_thread(cur))
+    if (!cur || os_thread_is_idle(cur))
     {
         ek_os_kernel_spin_unlock(flags);
         return -EPERM;
@@ -229,14 +232,14 @@ int ek_os_rwlock_runlock(ek_os_rwlock_t *rwlock)
         return -EPERM;
     }
 
-    if (--rwlock->r_counters == 0)
+    if (--rwlock->r_counters == 0U)
     {
         bool woke = _rwlock_wakeup_locked(rwlock);
-        if (woke) kernel_schedule_locked();
+        if (woke) os_sched_reschedule_locked();
     }
 
     ek_os_kernel_spin_unlock(flags);
     return 0;
 }
 
-#endif
+#endif /* EKCFG_OS == 1 */

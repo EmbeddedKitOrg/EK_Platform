@@ -83,9 +83,9 @@ void ek_os_msgq_destroy(ek_os_msgq_t *msgq)
     uint32_t flags = ek_os_kernel_spin_lock();
     bool owned = msgq->mem_owned;
 
-    bool woke = kernel_wake_all_locked(&msgq->send_list, -ECANCELED);
-    woke = kernel_wake_all_locked(&msgq->recv_list, -ECANCELED) || woke;
-    if (woke) kernel_schedule_locked();
+    bool woke = os_waitq_wake_all_locked(&msgq->send_list, -ECANCELED);
+    woke = os_waitq_wake_all_locked(&msgq->recv_list, -ECANCELED) || woke;
+    if (woke) os_sched_reschedule_locked();
     if (!owned) MSGQ_SET_MAGIC(msgq, 0U);
 
     ek_os_kernel_spin_unlock(flags);
@@ -102,7 +102,7 @@ int ek_os_msgq_send(ek_os_msgq_t *msgq, const void *item, int64_t timeout)
     else
     {
         os_thread_t *cur = g_cur_thrd;
-        if (!cur || kernel_is_idle_thread(cur)) return -EPERM;
+        if (!cur || os_thread_is_idle(cur)) return -EPERM;
     }
 
     int64_t deadline = (timeout > 0) ? (int64_t)ek_os_kernel_time() + timeout : EK_OS_FOREVER;
@@ -117,8 +117,8 @@ int ek_os_msgq_send(ek_os_msgq_t *msgq, const void *item, int64_t timeout)
             msgq->head = EK_INC_MOD(msgq->head, msgq->cap);
             msgq->count++;
 
-            bool woke = kernel_wake_one_locked(&msgq->recv_list, 0);
-            if (woke) kernel_schedule_locked();
+            bool woke = os_waitq_wake_one_locked(&msgq->recv_list, 0);
+            if (woke) os_sched_reschedule_locked();
             ek_os_kernel_spin_unlock(flags);
             return 0;
         }
@@ -140,7 +140,7 @@ int ek_os_msgq_send(ek_os_msgq_t *msgq, const void *item, int64_t timeout)
             }
         }
 
-        int err = kernel_wait_on_locked(&msgq->send_list, wait, flags);
+        int err = os_waitq_wait_locked(&msgq->send_list, wait, flags);
         if (err < 0) return err;
     }
 }
@@ -152,7 +152,7 @@ int ek_os_msgq_recv(ek_os_msgq_t *msgq, void *item, int64_t timeout)
     if (!item) return -EINVAL;
 
     os_thread_t *cur = g_cur_thrd;
-    if (!cur || kernel_is_idle_thread(cur)) return -EPERM;
+    if (!cur || os_thread_is_idle(cur)) return -EPERM;
 
     int64_t deadline = (timeout > 0) ? (int64_t)ek_os_kernel_time() + timeout : EK_OS_FOREVER;
 
@@ -166,8 +166,8 @@ int ek_os_msgq_recv(ek_os_msgq_t *msgq, void *item, int64_t timeout)
             msgq->tail = EK_INC_MOD(msgq->tail, msgq->cap);
             msgq->count--;
 
-            bool woke = kernel_wake_one_locked(&msgq->send_list, 0);
-            if (woke) kernel_schedule_locked();
+            bool woke = os_waitq_wake_one_locked(&msgq->send_list, 0);
+            if (woke) os_sched_reschedule_locked();
             ek_os_kernel_spin_unlock(flags);
             return 0;
         }
@@ -189,7 +189,7 @@ int ek_os_msgq_recv(ek_os_msgq_t *msgq, void *item, int64_t timeout)
             }
         }
 
-        int err = kernel_wait_on_locked(&msgq->recv_list, wait, flags);
+        int err = os_waitq_wait_locked(&msgq->recv_list, wait, flags);
         if (err < 0) return err;
     }
 }

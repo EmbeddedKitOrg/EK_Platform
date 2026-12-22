@@ -71,10 +71,10 @@ void ek_os_barrier_destroy(ek_os_barrier_t *barrier)
 
     bool owned = barrier->mem_owned;
 
-    bool woke = kernel_wake_all_locked(&barrier->wait_list, -ECANCELED);
-    if (woke) kernel_schedule_locked();
+    bool woke = os_waitq_wake_all_locked(&barrier->wait_list, -ECANCELED);
+    if (woke) os_sched_reschedule_locked();
 
-    if (!owned) BARRIER_SET_MAGIC(barrier, 0);
+    if (!owned) BARRIER_SET_MAGIC(barrier, 0U);
 
     ek_os_kernel_spin_unlock(flags);
 
@@ -110,7 +110,7 @@ int ek_os_barrier_wait(ek_os_barrier_t *barrier, int64_t timeout)
     uint32_t flags = ek_os_kernel_spin_lock();
 
     const os_thread_t *cur = g_cur_thrd;
-    if (!cur || kernel_is_idle_thread(cur))
+    if (!cur || os_thread_is_idle(cur))
     {
         ek_os_kernel_spin_unlock(flags);
         return -EPERM;
@@ -126,8 +126,8 @@ int ek_os_barrier_wait(ek_os_barrier_t *barrier, int64_t timeout)
     {
         barrier->count = 0U;
         barrier->generation++;
-        bool woke = kernel_wake_all_locked(&barrier->wait_list, 0);
-        if (woke) kernel_schedule_locked();
+        bool woke = os_waitq_wake_all_locked(&barrier->wait_list, 0);
+        if (woke) os_sched_reschedule_locked();
 
         ek_os_kernel_spin_unlock(flags);
         return 0;
@@ -141,12 +141,12 @@ int ek_os_barrier_wait(ek_os_barrier_t *barrier, int64_t timeout)
 
     barrier->count++;
     uint32_t gen = barrier->generation;
-    int err = kernel_wait_on_locked(&barrier->wait_list, timeout, flags);
+    int err = os_waitq_wait_locked(&barrier->wait_list, timeout, flags);
     if (!err || err == -ECANCELED) return err;
 
     // 仅在同一代且对象仍有效时退还等待计数，避免跨轮次误扣
     flags = ek_os_kernel_spin_lock();
-    if (_barrier_valid(barrier) && barrier->generation == gen && barrier->count > 0U)
+    if (_barrier_valid(barrier) && barrier->generation == gen && barrier->count)
     {
         barrier->count--;
     }

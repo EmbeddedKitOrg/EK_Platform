@@ -22,6 +22,11 @@
 
 ### 变更
 
+- **RTOS 内核三层目录分级与架构重构**（`src/os/os_priv.h`、`src/os/core/{timeout,sched,waitq,thread,kernel}.c`、`src/os/sync/{mutex,condvar,sem,rwlock,barrier}.c`、`src/os/ipc/{fifo,msgq,workq}.c`、`CMakeLists.txt`、`README.md`、`README.en.md`）：
+  - 将 `src/os/` 划分为 `core/`（内核机制与线程核心）、`sync/`（同步原语）、`ipc/`（通信与异步执行）三层目录，保留单一分层契约头 `src/os/os_priv.h`（通过 `CMakeLists.txt` 的 `PRIVATE` 包含路径提供，不向外部暴露），对外公开头文件 `include/ek/os/*.h` 与汇编上下文切换接口（`context.S`）保持 100% 兼容。
+  - 将原 `kernel.c` 拆分为 4 个单向依赖模块：`timeout.c`（Tickless 64 位单调时钟、通用侵入式 `os_timeout_t` 超时链表与嵌套延迟批量硬件闹钟同步）、`sched.c`（就绪队列与位图、线程状态机、调度判决与单一收口时间片策略）、`waitq.c`（优先级有序等待队列原语）与瘦身后的 `kernel.c`（启动装配、Idle 线程、栈溢出检测与顶层查询）。
+  - 职责归位并彻底消除反向依赖：将带 generation 位的 TID 槽位表迁回 `core/thread.c`；将链式优先级继承传播、线程退出/取消等锁清理及条件变量 Wait Morphing 迁回 `sync/mutex.c`，并借助 `os_timeout_t` 回调机制使 `timeout.c` 与 `sched.c` 对互斥量完全零感知。
+  - 在私有 `os_thread_t` 中通过互斥 `union` 复用 `state_node` / `timeout` 并紧凑排布状态位域，在不修改公开 `EK_OS_THREAD_TCB_SIZE` 的前提下严格满足 32/64 位全部 Kconfig 组合的编译期静态断言。
 - **第三方 TLSF 源码解耦与按实例运行时参数化**（`third_party/tlsf/tlsf.h`、`third_party/tlsf/tlsf.c`、`src/mem/heap.c`、`README.md`、`README.en.md`）：
   - 剥离 `third_party/tlsf` 对 `ek/conf_internal.h` 及 `EKCFG_*` 宏的耦合，精简无用编译器分支与 `_DEBUG` 测试代码；诊断输出接入 `ek_log`（不再直接调用 `printf`），独立编译时自动退化为空实现。
   - 将 TLSF 的 `FL_INDEX_MAX`（`10..30`）与 `SL_INDEX_COUNT_LOG2`（`1..5`）由全局编译期常量升级为 `control_t` 实例字段并动态排布紧凑 `blocks[]` 矩阵；相应更新 `tlsf_create()`、`tlsf_create_with_pool()`、`tlsf_size()`、`tlsf_block_size_max()` 签名，新增 `tlsf_size_of()` 与 `tlsf_block_size_max_of()`。

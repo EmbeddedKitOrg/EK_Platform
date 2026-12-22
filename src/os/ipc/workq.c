@@ -1,3 +1,9 @@
+/**
+ * @file workq.c
+ * @brief RTOS 工作队列与延时工作项实现
+ * @author N1netyNine99
+ */
+
 #include "ek/os/workq.h"
 
 #if EKCFG_OS == 1
@@ -64,9 +70,9 @@ static void *_workq_thread(void *arg)
             flags = ek_os_kernel_spin_lock();
             q->cur_work = NULL;
 
-            if (kernel_wake_all_locked(&q->sync_wait, 0))
+            if (os_waitq_wake_all_locked(&q->sync_wait, 0))
             {
-                kernel_schedule_locked();
+                os_sched_reschedule_locked();
             }
 
             ek_os_kernel_spin_unlock(flags);
@@ -87,7 +93,7 @@ static void *_workq_thread(void *arg)
             timeout = (head->deadline > now) ? (head->deadline - now) : 0;
         }
 
-        __EK_UNUSED(kernel_wait_on_locked(&q->worker_wait, timeout, flags));
+        __EK_UNUSED(os_waitq_wait_locked(&q->worker_wait, timeout, flags));
     }
 
     return NULL;
@@ -183,9 +189,9 @@ void ek_os_workq_destroy(ek_os_workq_t *q)
     int tid = q->worker_tid;
     bool owned = q->mem_owned;
 
-    if (kernel_wake_one_locked(&q->worker_wait, 0))
+    if (os_waitq_wake_one_locked(&q->worker_wait, 0))
     {
-        kernel_schedule_locked();
+        os_sched_reschedule_locked();
     }
 
     ek_os_kernel_spin_unlock(flags);
@@ -206,9 +212,9 @@ void ek_os_workq_destroy(ek_os_workq_t *q)
         work->q = NULL;
     }
 
-    if (kernel_wake_all_locked(&q->sync_wait, -ECANCELED))
+    if (os_waitq_wake_all_locked(&q->sync_wait, -ECANCELED))
     {
-        kernel_schedule_locked();
+        os_sched_reschedule_locked();
     }
 
     if (!owned) WORKQ_SET_MAGIC(q, 0U);
@@ -264,7 +270,7 @@ static inline int _workq_ready_locked(const ek_os_workq_t *wq)
     if (!_workq_valid(wq)) return -ENOENT;
     if (wq->stop) return -ECANCELED;
 
-    os_thread_t *thrd = kernel_tid_to_thread_locked(wq->worker_tid);
+    const os_thread_t *thrd = os_thread_lookup_locked(wq->worker_tid);
     if (!thrd) return -ENOENT;
     if (thrd->sched.state == EK_OS_THREAD_DEAD || thrd->sched.state == EK_OS_THREAD_SUSPEND)
     {
@@ -280,9 +286,9 @@ static inline void _submit_locked(ek_os_workq_t *wq, ek_os_work_t *w)
     w->q = wq;
     ek_list_insert_tail(&wq->ready_list, &w->node);
 
-    if (kernel_wake_one_locked(&wq->worker_wait, 0))
+    if (os_waitq_wake_one_locked(&wq->worker_wait, 0))
     {
-        kernel_schedule_locked();
+        os_sched_reschedule_locked();
     }
 }
 
@@ -307,9 +313,9 @@ static inline void _delay_insert_locked(ek_os_workq_t *wq, ek_os_work_delay_t *w
     // 新节点抢占了延时队头时，唤醒睡眠中的工作线程重算最近超时
     if (ek_list_get_first(&wq->delay_list) == &w->work.node)
     {
-        if (kernel_wake_one_locked(&wq->worker_wait, 0))
+        if (os_waitq_wake_one_locked(&wq->worker_wait, 0))
         {
-            kernel_schedule_locked();
+            os_sched_reschedule_locked();
         }
     }
 }
@@ -443,7 +449,7 @@ int ek_os_workq_cancel_sync(ek_os_work_t *w, int64_t timeout)
     uint32_t flags = ek_os_kernel_spin_lock();
 
     const os_thread_t *thrd = g_cur_thrd;
-    if (!thrd || kernel_is_idle_thread(thrd))
+    if (!thrd || os_thread_is_idle(thrd))
     {
         ek_os_kernel_spin_unlock(flags);
         return -EPERM;
@@ -492,7 +498,7 @@ int ek_os_workq_cancel_sync(ek_os_work_t *w, int64_t timeout)
     }
 
     w->flag |= EK_OS_WORK_CANCELING;
-    int err = kernel_wait_on_locked(&q->sync_wait, timeout, flags);
+    int err = os_waitq_wait_locked(&q->sync_wait, timeout, flags);
 
     flags = ek_os_kernel_spin_lock();
     w->flag &= ~EK_OS_WORK_CANCELING;
@@ -533,7 +539,7 @@ int ek_os_workq_flush(ek_os_workq_t *wq, int64_t timeout)
     }
 
     const os_thread_t *thrd = g_cur_thrd;
-    if (!thrd || kernel_is_idle_thread(thrd))
+    if (!thrd || os_thread_is_idle(thrd))
     {
         ek_os_kernel_spin_unlock(flags);
         return -EPERM;
@@ -547,7 +553,7 @@ int ek_os_workq_flush(ek_os_workq_t *wq, int64_t timeout)
 
     if (!timeout)
     {
-        bool empty = ek_list_is_empty(&wq->ready_list) && (wq->cur_work == NULL);
+        bool empty = ek_list_is_empty(&wq->ready_list) && !wq->cur_work;
         ek_os_kernel_spin_unlock(flags);
         return empty ? 0 : -EAGAIN;
     }

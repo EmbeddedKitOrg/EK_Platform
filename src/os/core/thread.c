@@ -1,6 +1,6 @@
 /**
  * @file thread.c
- * @brief RTOS 线程创建、挂起、恢复、优先级调整与终止实现
+ * @brief RTOS 线程生命周期管理、TID 槽位表与调度交互实现
  * @author N1netyNine99
  */
 
@@ -13,14 +13,112 @@
 #    include "ek/os/kernel.h"
 #    include "ek/core/assert.h"
 
+#    define TID_SLOT_BITS       6
+#    define TID_SLOT_MASK       ((1U << TID_SLOT_BITS) - 1U)
+#    define MAKE_TID(gen, slot) ((int)(((uint32_t)(gen) << TID_SLOT_BITS) | (uint32_t)(slot)))
+#    define TID_SLOT(tid)       ((uint32_t)(tid) & TID_SLOT_MASK)
+
+static_assert(EKCFG_OS_THREADS_MAX <= (1U << TID_SLOT_BITS), "EKCFG_OS_THREADS_MAX exceeds TID_SLOT_BITS capacity");
+
 #    if EKCFG_STATIC_ALLOC == 1
 static_assert(EK_OS_THREAD_TCB_SIZE >= sizeof(os_thread_t), "EK_OS_THREAD_TCB_SIZE is smaller than os_thread_t");
 #    endif
+
+typedef struct
+{
+    os_thread_t *thrd;
+    uint16_t gen;
+} thread_slot_t;
+
+static thread_slot_t s_all_threads[EKCFG_OS_THREADS_MAX];
+static os_thread_t *s_idle_thrd;
 
 void thread_entry_wrapper(ek_os_thread_fn_t entry, void *arg)
 {
     void *ret = entry(arg);
     ek_os_thread_exit(ret);
+}
+
+void os_thread_exit_trampoline(void)
+{
+    ek_os_thread_exit(NULL);
+}
+
+int os_thread_alloc_locked(os_thread_t *thrd)
+{
+    if (!thrd) return -EINVAL;
+
+    for (int i = 0; i < EKCFG_OS_THREADS_MAX; i++)
+    {
+        if (!s_all_threads[i].thrd)
+        {
+            s_all_threads[i].thrd = thrd;
+            if (++s_all_threads[i].gen == 0U) s_all_threads[i].gen = 1U;
+            int tid = MAKE_TID(s_all_threads[i].gen, i);
+            thrd->tid = tid;
+            return tid;
+        }
+    }
+    return -ENOSPC;
+}
+
+void os_thread_free_locked(int tid)
+{
+    if (tid <= 0) return;
+
+    uint32_t slot = TID_SLOT(tid);
+    if (slot >= EKCFG_OS_THREADS_MAX) return;
+
+    os_thread_t *thrd = s_all_threads[slot].thrd;
+    if (thrd && thrd->tid == tid)
+    {
+        s_all_threads[slot].thrd = NULL;
+    }
+}
+
+os_thread_t *os_thread_lookup_locked(int tid)
+{
+    if (tid <= 0) return NULL;
+
+    uint32_t slot = TID_SLOT(tid);
+    if (slot >= EKCFG_OS_THREADS_MAX) return NULL;
+
+    os_thread_t *thrd = s_all_threads[slot].thrd;
+    if (!thrd || thrd->tid != tid) return NULL;
+
+    return thrd;
+}
+
+void os_thread_set_idle(os_thread_t *idle)
+{
+    s_idle_thrd = idle;
+}
+
+bool os_thread_is_idle(const os_thread_t *thrd)
+{
+    return thrd && (thrd == s_idle_thrd);
+}
+
+static void _sleep_timeout_cb(os_timeout_t *t, uint64_t now)
+{
+    __EK_UNUSED(now);
+
+    os_thread_t *thrd = EK_CONTAINER_OF(t, os_thread_t, sched_link.timeout);
+    os_sched_unblock_locked(thrd, -ETIMEDOUT);
+    os_sched_reschedule_locked();
+}
+
+static void _thread_terminate_locked(os_thread_t *thrd, void *retval)
+{
+    if (thrd->sched.state == EK_OS_THREAD_DEAD || thrd->sched.state == EK_OS_THREAD_UNUSED) return;
+
+    os_timeout_defer_begin_locked();
+    os_mutex_on_thread_dead_locked(thrd);
+    ek_list_remove(&thrd->wait.node);
+    os_sched_dead_locked(thrd, retval);
+    os_waitq_wake_all_locked(&thrd->join_wait, 0);
+    os_sched_reschedule_locked();
+    os_timeout_defer_end_locked();
 }
 
 static int _thread_setup(os_thread_t *thrd,
@@ -38,18 +136,21 @@ static int _thread_setup(os_thread_t *thrd,
     size_t name_len = strlen(name);
     if (name_len >= EKCFG_OS_THREAD_NAME_LEN)
     {
-        name_len = EKCFG_OS_THREAD_NAME_LEN - 1;
+        name_len = EKCFG_OS_THREAD_NAME_LEN - 1U;
     }
 
     memcpy(thrd->name, name, name_len);
     thrd->name[name_len] = '\0';
     thrd->stack.base = stack_base;
     thrd->stack.size = stack_size;
-    thrd->stack.owned = stack_owned;
+    thrd->sched.stack_owned = stack_owned ? 1U : 0U;
     thrd->fn = fn;
     thrd->arg = arg;
-    // 数值越低 优先级越高
+    // 数值越低优先级越高
     thrd->sched.base_prio = EK_MIN(prio, (uint8_t)EKCFG_OS_THREAD_MIN_PRIO);
+    thrd->sched.prio = thrd->sched.base_prio;
+    thrd->sched.state = EK_OS_THREAD_READY;
+    thrd->sched.sched_lock = 0U;
 
 #    if EKCFG_OS_KERNEL_TIMESLICE == 1
     thrd->sched.time_slice = TIMESLICE_TICKS;
@@ -60,27 +161,23 @@ static int _thread_setup(os_thread_t *thrd,
     thrd->debug.high_water_mark = 0U;
 #    endif
 
-    thrd->arch.sp = (uintptr_t)ek_arch_stack_init(stack_top, fn, arg, kernel_thread_exit);
-    thrd->sched.state = EK_OS_THREAD_READY;
-    thrd->sched.sched_lock = 0;
-    thrd->wait.deadline = 0;
-    thrd->sched.prio = thrd->sched.base_prio;
+    thrd->arch.sp = (uintptr_t)ek_arch_stack_init(stack_top, fn, arg, os_thread_exit_trampoline);
     thrd->lock.waiting_lock = NULL;
 
-    ek_list_init(&thrd->sched.state_node);
+    os_timeout_node_init(&thrd->sched_link.timeout);
     ek_list_init(&thrd->wait.node);
     ek_list_init(&thrd->join_wait);
     ek_list_init(&thrd->lock.owned_list);
 
     uint32_t flags = ek_os_kernel_spin_lock();
-    int tid = kernel_alloc_thread_locked(thrd);
+    int tid = os_thread_alloc_locked(thrd);
     if (tid <= 0)
     {
         ek_os_kernel_spin_unlock(flags);
         return tid;
     }
-    kernel_thread_ready_locked(thrd);
-    kernel_schedule_locked();
+    os_sched_ready_locked(thrd);
+    os_sched_reschedule_locked();
     ek_os_kernel_spin_unlock(flags);
 
     return tid;
@@ -146,12 +243,12 @@ int ek_os_thread_create_static(
 
 static int _thread_get_locked(int tid, bool allow_idle, os_thread_t **out_thrd)
 {
-    os_thread_t *thrd = kernel_tid_to_thread_locked(tid);
+    os_thread_t *thrd = os_thread_lookup_locked(tid);
     if (!thrd || thrd->sched.state == EK_OS_THREAD_DEAD || thrd->sched.state == EK_OS_THREAD_UNUSED)
     {
         return -ESRCH;
     }
-    if (!allow_idle && kernel_is_idle_thread(thrd))
+    if (!allow_idle && os_thread_is_idle(thrd))
     {
         return -EPERM;
     }
@@ -166,15 +263,19 @@ int ek_os_thread_suspend(int tid)
     os_thread_t *thrd = NULL;
     uint32_t flags = ek_os_kernel_spin_lock();
     int err = _thread_get_locked(tid, false, &thrd);
-    if (err == 0)
+    if (!err)
     {
         ek_assert(ek_list_is_empty(&thrd->lock.owned_list));
 
-        kernel_thread_suspend_locked(thrd);
+        os_timeout_defer_begin_locked();
+        os_mutex_on_thread_cancel_wait_locked(thrd);
+        ek_list_remove(&thrd->wait.node);
+        os_sched_suspend_locked(thrd);
         if (thrd == g_cur_thrd || thrd == g_next_thrd)
         {
-            kernel_schedule_locked();
+            os_sched_reschedule_locked();
         }
+        os_timeout_defer_end_locked();
     }
     ek_os_kernel_spin_unlock(flags);
     return err;
@@ -185,10 +286,10 @@ int ek_os_thread_resume(int tid)
     os_thread_t *thrd = NULL;
     uint32_t flags = ek_os_kernel_spin_lock();
     int err = _thread_get_locked(tid, true, &thrd);
-    if (err == 0 && thrd->sched.state == EK_OS_THREAD_SUSPEND)
+    if (!err && thrd->sched.state == EK_OS_THREAD_SUSPEND)
     {
-        kernel_thread_resume_locked(thrd);
-        kernel_schedule_locked();
+        os_sched_resume_locked(thrd);
+        os_sched_reschedule_locked();
     }
     ek_os_kernel_spin_unlock(flags);
     return err;
@@ -201,11 +302,11 @@ int ek_os_thread_set_prio(int tid, uint8_t prio)
     os_thread_t *thrd = NULL;
     uint32_t flags = ek_os_kernel_spin_lock();
     int err = _thread_get_locked(tid, false, &thrd);
-    if (err == 0)
+    if (!err)
     {
         thrd->sched.base_prio = EK_MIN(prio, (uint8_t)EKCFG_OS_THREAD_MIN_PRIO);
-        kernel_thread_recalc_prio_locked(thrd);
-        kernel_schedule_locked();
+        os_mutex_recalc_prio_locked(thrd);
+        os_sched_reschedule_locked();
     }
     ek_os_kernel_spin_unlock(flags);
     return err;
@@ -226,10 +327,10 @@ int ek_os_thread_get_prio(int tid, uint8_t *prio)
 static inline void _reap_locked(os_thread_t *thrd, uint32_t flags, void **retval)
 {
     void *ret = thrd->retval;
-    bool owned = thrd->stack.owned;
+    bool owned = thrd->sched.stack_owned != 0U;
     void *buf = thrd->stack.base;
 
-    kernel_free_thread_locked(thrd->tid);
+    os_thread_free_locked(thrd->tid);
     thrd->sched.state = EK_OS_THREAD_UNUSED;
     ek_os_kernel_spin_unlock(flags);
 
@@ -246,13 +347,13 @@ int ek_os_thread_join(int tid, int64_t timeout, void **retval)
     if (tid == cur->tid) return -EDEADLK;
 
     uint32_t flags = ek_os_kernel_spin_lock();
-    os_thread_t *thrd = kernel_tid_to_thread_locked(tid);
+    os_thread_t *thrd = os_thread_lookup_locked(tid);
     if (!thrd || thrd->sched.state == EK_OS_THREAD_UNUSED)
     {
         ek_os_kernel_spin_unlock(flags);
         return -ESRCH;
     }
-    if (kernel_is_idle_thread(thrd))
+    if (os_thread_is_idle(thrd))
     {
         ek_os_kernel_spin_unlock(flags);
         return -EPERM;
@@ -264,7 +365,7 @@ int ek_os_thread_join(int tid, int64_t timeout, void **retval)
         return 0;
     }
 
-    if (timeout == 0)
+    if (!timeout)
     {
         ek_os_kernel_spin_unlock(flags);
         return -EAGAIN;
@@ -276,11 +377,11 @@ int ek_os_thread_join(int tid, int64_t timeout, void **retval)
         return -EBUSY;
     }
 
-    int err = kernel_wait_on_locked(&thrd->join_wait, timeout, flags);
+    int err = os_waitq_wait_locked(&thrd->join_wait, timeout, flags);
     if (err < 0) return err;
 
     flags = ek_os_kernel_spin_lock();
-    thrd = kernel_tid_to_thread_locked(tid);
+    thrd = os_thread_lookup_locked(tid);
     if (!thrd || thrd->sched.state == EK_OS_THREAD_UNUSED)
     {
         ek_os_kernel_spin_unlock(flags);
@@ -295,10 +396,9 @@ __EK_NO_RETURN void ek_os_thread_exit(void *retval)
     uint32_t flags = ek_os_kernel_spin_lock();
     os_thread_t *cur = g_cur_thrd;
 
-    if (cur && !kernel_is_idle_thread(cur))
+    if (cur && !os_thread_is_idle(cur))
     {
-        kernel_thread_dead_locked(cur, retval);
-        kernel_schedule_locked();
+        _thread_terminate_locked(cur, retval);
     }
     ek_os_kernel_spin_unlock(flags);
 
@@ -313,13 +413,13 @@ int ek_os_thread_yield(void)
 
     uint32_t flags = ek_os_kernel_spin_lock();
     os_thread_t *cur = g_cur_thrd;
-    if (!cur || cur->sched.state != EK_OS_THREAD_RUNNING || kernel_is_idle_thread(cur) || cur->sched.sched_lock)
+    if (!cur || cur->sched.state != EK_OS_THREAD_RUNNING || os_thread_is_idle(cur) || cur->sched.sched_lock)
     {
         ek_os_kernel_spin_unlock(flags);
         return -EPERM;
     }
 
-    kernel_thread_yield_locked();
+    os_sched_yield_locked();
     ek_os_kernel_spin_unlock(flags);
     ek_arch_isb();
 
@@ -330,30 +430,33 @@ int ek_os_thread_sleep(int64_t timeout)
 {
     if (ek_arch_in_isr()) return -EPERM;
     if (timeout < 0) return -EINVAL;
-    if (timeout == 0) return 0;
+    if (!timeout) return 0;
 
     uint32_t flags = ek_os_kernel_spin_lock();
     os_thread_t *cur = g_cur_thrd;
-    if (!cur || kernel_is_idle_thread(cur))
+    if (!cur || os_thread_is_idle(cur))
     {
         ek_os_kernel_spin_unlock(flags);
         return -EPERM;
     }
 
-    cur->wait.err = 0;
-    kernel_thread_block_locked(cur, timeout);
-    kernel_schedule_locked();
+    cur->wait_err = 0;
+    os_timeout_defer_begin_locked();
+    os_sched_block_locked(cur, timeout, _sleep_timeout_cb);
+    os_sched_reschedule_locked();
+    os_timeout_defer_end_locked();
+
     ek_os_kernel_spin_unlock(flags);
     ek_arch_isb();
 
-    int err = cur->wait.err;
+    int err = cur->wait_err;
     return (err == -ETIMEDOUT) ? 0 : err;
 }
 
 int ek_os_thread_state(int tid)
 {
     uint32_t flags = ek_os_kernel_spin_lock();
-    const os_thread_t *thrd = kernel_tid_to_thread_locked(tid);
+    const os_thread_t *thrd = os_thread_lookup_locked(tid);
     if (!thrd || thrd->sched.state == EK_OS_THREAD_UNUSED)
     {
         ek_os_kernel_spin_unlock(flags);
@@ -373,10 +476,12 @@ int ek_os_thread_interrupt(int tid)
     int err = _thread_get_locked(tid, false, &thrd);
     if (!err && thrd->sched.state == EK_OS_THREAD_BLOCK)
     {
-        ek_os_mutex_t *wlock = (ek_os_mutex_t *)thrd->lock.waiting_lock;
-        kernel_thread_unblock_locked(thrd, -EINTR);
-        if (wlock && wlock->owner) kernel_thread_recalc_prio_locked((os_thread_t *)wlock->owner);
-        kernel_schedule_locked();
+        os_timeout_defer_begin_locked();
+        os_mutex_on_thread_cancel_wait_locked(thrd);
+        ek_list_remove(&thrd->wait.node);
+        os_sched_unblock_locked(thrd, -EINTR);
+        os_sched_reschedule_locked();
+        os_timeout_defer_end_locked();
     }
 
     ek_os_kernel_spin_unlock(flags);
@@ -398,15 +503,13 @@ int ek_os_thread_abort(int tid)
     }
 
     bool is_self = (thrd == g_cur_thrd);
-    if (!is_self && thrd->sched.sched_lock > 0U)
+    if (!is_self && thrd->sched.sched_lock)
     {
         ek_os_kernel_spin_unlock(flags);
         return -EBUSY;
     }
 
-    kernel_thread_dead_locked(thrd, (void *)(intptr_t)-ECANCELED);
-    kernel_schedule_locked();
-
+    _thread_terminate_locked(thrd, (void *)(intptr_t)-ECANCELED);
     ek_os_kernel_spin_unlock(flags);
 
     if (is_self)
@@ -429,7 +532,7 @@ int ek_os_thread_stack_high_water_mark(int tid, size_t *used, size_t *total)
     uint32_t flags = ek_os_kernel_spin_lock();
     os_thread_t *thrd = NULL;
     int err = _thread_get_locked(tid, true, &thrd);
-    if (err == 0)
+    if (!err)
     {
         const uint8_t *p = (const uint8_t *)thrd->stack.base;
         size_t size = thrd->stack.size;

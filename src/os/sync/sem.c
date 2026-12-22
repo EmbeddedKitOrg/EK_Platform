@@ -64,8 +64,8 @@ void ek_os_sem_destroy(ek_os_sem_t *sem)
     uint32_t flags = ek_os_kernel_spin_lock();
     bool owned = sem->mem_owned;
 
-    bool woke = kernel_wake_all_locked(&sem->wait_list, -ECANCELED);
-    if (woke) kernel_schedule_locked();
+    bool woke = os_waitq_wake_all_locked(&sem->wait_list, -ECANCELED);
+    if (woke) os_sched_reschedule_locked();
     if (!owned) SEM_SET_MAGIC(sem, 0U);
 
     ek_os_kernel_spin_unlock(flags);
@@ -84,9 +84,9 @@ int ek_os_sem_give(ek_os_sem_t *sem)
     {
         sem->count++;
     }
-    else woke = kernel_wake_one_locked(&sem->wait_list, 0);
+    else woke = os_waitq_wake_one_locked(&sem->wait_list, 0);
 
-    if (woke) kernel_schedule_locked();
+    if (woke) os_sched_reschedule_locked();
 
     ek_os_kernel_spin_unlock(flags);
 
@@ -113,7 +113,7 @@ int ek_os_sem_take(ek_os_sem_t *sem, int64_t timeout)
         return -EAGAIN;
     }
 
-    return kernel_wait_on_locked(&sem->wait_list, timeout, flags);
+    return os_waitq_wait_locked(&sem->wait_list, timeout, flags);
 }
 
 int ek_os_sem_count(ek_os_sem_t *sem)
@@ -122,4 +122,4 @@ int ek_os_sem_count(ek_os_sem_t *sem)
     return sem->count;
 }
 
-#endif
+#endif /* EKCFG_OS == 1 */
