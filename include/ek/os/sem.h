@@ -18,6 +18,7 @@
 #if EKCFG_OS == 1
 
 #    include "ek/core/def.h"
+#    include "ek/core/err.h"
 #    include "ek/container/list.h"
 
 #    ifdef __cplusplus
@@ -57,7 +58,7 @@ struct ek_os_sem
 /**
  * @brief 动态创建信号量
  * @param init 初始计数
- * @return 成功返回信号量句柄，失败返回 NULL
+ * @return 成功返回信号量句柄，失败返回 ek_err_ptr(-EPERM / -ENOMEM)
  *
  * @note 控制块由内核堆分配，使用完毕后需调用 ek_os_sem_destroy() 释放。
  * @note 不允许在中断上下文调用。
@@ -69,7 +70,7 @@ ek_os_sem_t *ek_os_sem_create(size_t init);
  * @param init 初始计数
  * @param buf  缓冲区起始地址，必须按 alignof(ek_os_sem_t) 对齐
  * @param size 缓冲区字节数，不得小于 EK_OS_SEM_STATIC_BUF_SIZE
- * @return 成功返回信号量句柄，失败返回 NULL
+ * @return 成功返回信号量句柄，失败返回 ek_err_ptr(-EPERM / -EINVAL)
  *
  * @note 缓冲区由调用者持有；destroy 只清除生命周期标记，不会释放缓冲区。
  * @note 不允许在中断上下文调用。
@@ -132,18 +133,25 @@ int ek_os_sem_count(ek_os_sem_t *sem);
  * @note 必须在 .c 文件作用域使用，且同一翻译单元内重复使用 handle 会重定义。
  * @note 句柄在 ek_static_alloc_init() 执行前为 NULL，不可提前使用。
  */
-#        define EK_DEFINE_OS_SEM(handle, init_count)                                                                \
-            static union                                                                                            \
-            {                                                                                                       \
-                ek_os_sem_t sem; /* 抬高 union 的对齐到 alignof(ek_os_sem_t) */                                     \
-                uint8_t storage[EK_OS_SEM_STATIC_BUF_SIZE];                                                         \
-            } handle##_mem;                                                                                         \
-            ek_os_sem_t *handle;                                                                                    \
-            static int _static_alloc_init_##handle(void)                                                            \
-            {                                                                                                       \
-                handle = ek_os_sem_create_static((init_count), handle##_mem.storage, sizeof(handle##_mem.storage)); \
-                return handle ? 0 : -ENOMEM;                                                                        \
-            }                                                                                                       \
+#        define EK_DEFINE_OS_SEM(handle, init_count)                                                           \
+            static union                                                                                       \
+            {                                                                                                  \
+                ek_os_sem_t sem; /* 抬高 union 的对齐到 alignof(ek_os_sem_t) */                                \
+                uint8_t storage[EK_OS_SEM_STATIC_BUF_SIZE];                                                    \
+            } handle##_mem;                                                                                    \
+            ek_os_sem_t *handle;                                                                               \
+            static int _static_alloc_init_##handle(void)                                                       \
+            {                                                                                                  \
+                ek_os_sem_t *tmp =                                                                             \
+                    ek_os_sem_create_static((init_count), handle##_mem.storage, sizeof(handle##_mem.storage)); \
+                if (ek_is_err(tmp))                                                                            \
+                {                                                                                              \
+                    handle = NULL;                                                                             \
+                    return ek_ptr_err(tmp);                                                                    \
+                }                                                                                              \
+                handle = tmp;                                                                                  \
+                return 0;                                                                                      \
+            }                                                                                                  \
             EK_STATIC_ALLOC_REGISTER(handle, EK_STATIC_ALLOC_ORDER_OS_SEM, _static_alloc_init_##handle)
 #    endif /* EKCFG_STATIC_ALLOC == 1 */
 

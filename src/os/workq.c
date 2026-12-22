@@ -107,11 +107,11 @@ static void _setup_workq(ek_os_workq_t *q, bool mem_owned)
 
 ek_os_workq_t *ek_os_workq_create(const char *name, uint8_t prio, size_t stack_size)
 {
-    if (ek_arch_in_isr()) return NULL;
-    if (!name || stack_size < EKCFG_OS_THREAD_MIN_STACK) return NULL;
+    if (ek_arch_in_isr()) return ek_err_ptr(-EPERM);
+    if (!name || stack_size < EKCFG_OS_THREAD_MIN_STACK) return ek_err_ptr(-EINVAL);
 
     ek_os_workq_t *q = ek_malloc(sizeof(*q));
-    if (!q) return NULL;
+    if (!q) return ek_err_ptr(-ENOMEM);
 
     _setup_workq(q, true);
 
@@ -119,7 +119,7 @@ ek_os_workq_t *ek_os_workq_create(const char *name, uint8_t prio, size_t stack_s
     if (tid <= 0)
     {
         ek_free(q);
-        return NULL;
+        return ek_err_ptr(tid < 0 ? tid : -ENOMEM);
     }
 
     uint32_t flags = ek_os_kernel_spin_lock();
@@ -131,10 +131,10 @@ ek_os_workq_t *ek_os_workq_create(const char *name, uint8_t prio, size_t stack_s
 
 ek_os_workq_t *ek_os_workq_create_static(void *buf, size_t size, const char *name, uint8_t prio)
 {
-    if (ek_arch_in_isr()) return NULL;
-    if (!buf || !name) return NULL;
-    if (size < EK_OS_WORKQ_STATIC_BUF_SIZE(EKCFG_OS_THREAD_MIN_STACK)) return NULL;
-    if (((uintptr_t)buf % EK_OS_WORKQ_STATIC_ALIGN) != 0U) return NULL;
+    if (ek_arch_in_isr()) return ek_err_ptr(-EPERM);
+    if (!buf || !name) return ek_err_ptr(-EINVAL);
+    if (size < EK_OS_WORKQ_STATIC_BUF_SIZE(EKCFG_OS_THREAD_MIN_STACK)) return ek_err_ptr(-EINVAL);
+    if ((uintptr_t)buf % EK_OS_WORKQ_STATIC_ALIGN) return ek_err_ptr(-EINVAL);
 
     ek_os_workq_t *q = WORKQ_FROM_BUF(buf);
     _setup_workq(q, false);
@@ -149,7 +149,7 @@ ek_os_workq_t *ek_os_workq_create_static(void *buf, size_t size, const char *nam
     if (tid <= 0)
     {
         WORKQ_SET_MAGIC(q, 0U);
-        return NULL;
+        return ek_err_ptr(tid < 0 ? tid : -ENOMEM);
     }
 
     uint32_t flags = ek_os_kernel_spin_lock();
@@ -161,7 +161,7 @@ ek_os_workq_t *ek_os_workq_create_static(void *buf, size_t size, const char *nam
 
 static inline bool _workq_valid(const ek_os_workq_t *q)
 {
-    if (!q) return false;
+    if (ek_is_err_or_null(q)) return false;
     if (q->mem_owned) return true;
     return WORKQ_GET_MAGIC(q) == MAGIC;
 }
@@ -561,7 +561,7 @@ int ek_os_workq_flush(ek_os_workq_t *wq, int64_t timeout)
     } sem_buf;
 
     ek_os_sem_t *sem = ek_os_sem_create_static(0, sem_buf.storage, sizeof(sem_buf.storage));
-    if (!sem) return -ENOMEM;
+    if (ek_is_err(sem)) return ek_ptr_err(sem);
 
     struct fence_work f = { .sem = sem };
     ek_os_work_init(&f.w, _fence_work);
@@ -596,9 +596,11 @@ int kernel_isr_workq_init(void)
 {
     if (s_isr_wq) return 0;
 
-    s_isr_wq = ek_os_workq_create_static(
+    ek_os_workq_t *wq = ek_os_workq_create_static(
         s_isr_wq_buf.storage, sizeof(s_isr_wq_buf.storage), "isr workq", EKCFG_OS_ISR_WORKQ_PRIO);
-    return s_isr_wq ? 0 : -ENOMEM;
+    if (ek_is_err(wq)) return ek_ptr_err(wq);
+    s_isr_wq = wq;
+    return 0;
 }
 
 ek_os_workq_t *ek_os_workq_isr(void)

@@ -22,10 +22,10 @@
 
 ek_os_sem_t *ek_os_sem_create(size_t init)
 {
-    if (ek_arch_in_isr()) return NULL;
+    if (ek_arch_in_isr()) return ek_err_ptr(-EPERM);
 
     ek_os_sem_t *sem = ek_malloc(sizeof(*sem));
-    if (!sem) return NULL;
+    if (!sem) return ek_err_ptr(-ENOMEM);
 
     sem->mem_owned = true;
     sem->count = init;
@@ -36,9 +36,9 @@ ek_os_sem_t *ek_os_sem_create(size_t init)
 
 ek_os_sem_t *ek_os_sem_create_static(size_t init, void *buf, size_t size)
 {
-    if (!buf || size < EK_OS_SEM_STATIC_BUF_SIZE) return NULL;
-    if (((uintptr_t)buf % alignof(ek_os_sem_t)) != 0U) return NULL;
-    if (ek_arch_in_isr()) return NULL;
+    if (ek_arch_in_isr()) return ek_err_ptr(-EPERM);
+    if (!buf || size < EK_OS_SEM_STATIC_BUF_SIZE) return ek_err_ptr(-EINVAL);
+    if ((uintptr_t)buf % alignof(ek_os_sem_t)) return ek_err_ptr(-EINVAL);
 
     ek_os_sem_t *sem = SEM_FROM_BUF(buf);
     SEM_SET_MAGIC(sem, MAGIC);
@@ -51,7 +51,7 @@ ek_os_sem_t *ek_os_sem_create_static(size_t init, void *buf, size_t size)
 
 static inline bool _sem_valid(const ek_os_sem_t *sem)
 {
-    if (!sem) return false;
+    if (ek_is_err_or_null(sem)) return false;
     if (sem->mem_owned) return true;
     return SEM_GET_MAGIC(sem) == MAGIC;
 }

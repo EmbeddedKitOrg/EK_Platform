@@ -10,6 +10,7 @@
 #include "ek/conf_internal.h"
 #include "ek/core/atomic.h"
 #include "ek/core/def.h"
+#include "ek/core/err.h"
 
 #if EKCFG_STREAMBUF == 1
 
@@ -53,7 +54,7 @@ extern "C"
 /**
  * @brief 动态创建字节流环形缓冲区
  * @param cap 缓冲区容量（字节数，必须为 2 的幂且 >= 2）
- * @return 成功返回缓冲区句柄，失败或参数非法返回 NULL
+ * @return 成功返回缓冲区句柄，失败返回 ek_err_ptr(-EINVAL / -ENOMEM)
  *
  * @note 控制块与数据区由内核堆一次分配，使用完毕后需调用 ek_streambuf_destroy() 释放。
  */
@@ -64,7 +65,7 @@ ek_streambuf_t *ek_streambuf_create(size_t cap);
  * @param buf  缓冲区起始地址，必须按 alignof(ek_streambuf_t) 对齐
  * @param size 缓冲区字节数，不得小于 EK_STREAMBUF_STATIC_BUF_SIZE(cap)
  * @param cap  缓冲区容量（字节数，必须为 2 的幂且 >= 2）
- * @return 成功返回缓冲区句柄，失败或参数非法返回 NULL
+ * @return 成功返回缓冲区句柄，失败返回 ek_err_ptr(-EINVAL)
  *
  * @note 缓冲区由调用者持有；ek_streambuf_destroy() 只清除生命周期标记，不会释放缓冲区。
  */
@@ -225,9 +226,15 @@ size_t ek_streambuf_commit(ek_streambuf_t *sb, size_t size);
             ek_streambuf_t *handle;                                                                                \
             static int _static_alloc_init_##handle(void)                                                           \
             {                                                                                                      \
-                handle =                                                                                           \
+                ek_streambuf_t *tmp =                                                                              \
                     ek_streambuf_create_static(handle##_mem.storage, sizeof(handle##_mem.storage), (size_t)(cap)); \
-                return handle ? 0 : -EINVAL;                                                                       \
+                if (ek_is_err(tmp))                                                                                \
+                {                                                                                                  \
+                    handle = NULL;                                                                                 \
+                    return ek_ptr_err(tmp);                                                                        \
+                }                                                                                                  \
+                handle = tmp;                                                                                      \
+                return 0;                                                                                          \
             }                                                                                                      \
             EK_STATIC_ALLOC_REGISTER(handle, EK_STATIC_ALLOC_ORDER_STREAMBUF, _static_alloc_init_##handle)
 #    endif /* EKCFG_STATIC_ALLOC == 1 */

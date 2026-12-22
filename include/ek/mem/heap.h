@@ -11,6 +11,7 @@
 #define EK_HEAP_H
 
 #include "ek/core/def.h"
+#include "ek/core/err.h"
 #include "ek/conf_internal.h"
 
 #ifdef __cplusplus
@@ -170,7 +171,7 @@ ek_heap_t *ek_heap_default(void);
  * @brief 在调用者提供的缓冲区上静态创建独立 TLSF 内存堆（按 size 自动推导该实例的 FL/SL）
  * @param buf  缓冲区起始地址，必须按 alignof(ek_heap_t) 对齐（推荐用 EK_HEAP_STATIC_BUF 声明）
  * @param size 缓冲区总字节数（含控制头与 TLSF 控制块开销）
- * @return 成功返回独立堆句柄，失败返回 NULL
+ * @return 成功返回独立堆句柄，失败返回 ek_err_ptr(-EINVAL)
  *
  * @note 每个独立堆实例拥有各自独立的 TLSF 索引参数，不受默认堆 EKCFG_HEAP_SIZE 限制。
  * @note 缓冲区由调用者持有；ek_heap_destroy() 仅清除生命周期标记，不会释放缓冲区。
@@ -182,7 +183,7 @@ ek_heap_t *ek_heap_create_static(void *buf, size_t size);
  * @param buf  缓冲区起始地址，必须按 alignof(ek_heap_t) 对齐
  * @param size 缓冲区总字节数（含控制头与 TLSF 控制块开销）
  * @param cfg  实例配置指针（传 NULL 等价于 ek_heap_create_static()；各字段填 0 表示自动推导）
- * @return 成功返回独立堆句柄，参数非法或缓冲区过小时返回 NULL
+ * @return 成功返回独立堆句柄，失败返回 ek_err_ptr(-EINVAL)
  */
 ek_heap_t *ek_heap_create_static_ex(void *buf, size_t size, const ek_heap_cfg_t *cfg);
 
@@ -310,18 +311,24 @@ int ek_heap_get_stat(const ek_heap_t *heap, ek_heap_stat_t *stat);
 #    if EKCFG_STATIC_ALLOC == 1
 #        include "ek/mem/static_alloc.h"
 
-#        define _EK_DEFINE_HEAP_INIT(handle, fl_max, sl_log2)                                                \
-            ek_heap_t *handle;                                                                               \
-            static int _static_alloc_init_##handle(void)                                                     \
-            {                                                                                                \
-                const ek_heap_cfg_t cfg = {                                                                  \
-                    .max_pool_size = 0U,                                                                     \
-                    .fl_index_max = (uint8_t)(fl_max),                                                       \
-                    .sl_index_log2 = (uint8_t)(sl_log2),                                                     \
-                };                                                                                           \
-                handle = ek_heap_create_static_ex(handle##_mem.storage, sizeof(handle##_mem.storage), &cfg); \
-                return handle ? 0 : -EINVAL;                                                                 \
-            }                                                                                                \
+#        define _EK_DEFINE_HEAP_INIT(handle, fl_max, sl_log2)                                                        \
+            ek_heap_t *handle;                                                                                       \
+            static int _static_alloc_init_##handle(void)                                                             \
+            {                                                                                                        \
+                const ek_heap_cfg_t cfg = {                                                                          \
+                    .max_pool_size = 0U,                                                                             \
+                    .fl_index_max = (uint8_t)(fl_max),                                                               \
+                    .sl_index_log2 = (uint8_t)(sl_log2),                                                             \
+                };                                                                                                   \
+                ek_heap_t *tmp = ek_heap_create_static_ex(handle##_mem.storage, sizeof(handle##_mem.storage), &cfg); \
+                if (ek_is_err(tmp))                                                                                  \
+                {                                                                                                    \
+                    handle = NULL;                                                                                   \
+                    return ek_ptr_err(tmp);                                                                          \
+                }                                                                                                    \
+                handle = tmp;                                                                                        \
+                return 0;                                                                                            \
+            }                                                                                                        \
             EK_STATIC_ALLOC_REGISTER(handle, EK_STATIC_ALLOC_ORDER_HEAP, _static_alloc_init_##handle)
 
 /**

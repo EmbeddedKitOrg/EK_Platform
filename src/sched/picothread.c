@@ -138,9 +138,9 @@ void ek_pt_deinit_static(ek_pt_t *pt)
 ek_pt_t *ek_pt_create(ek_pt_cb_t cb, uint8_t prio, void *arg)
 {
     ek_assert(s_init == true);
-    if (cb == NULL || prio > EKCFG_PT_PRIO_LOWEST) return NULL;
+    if (!cb || prio > EKCFG_PT_PRIO_LOWEST) return ek_err_ptr(-EINVAL);
     ek_pt_t *pt = ek_malloc(sizeof(*pt));
-    if (pt == NULL) return NULL;
+    if (!pt) return ek_err_ptr(-ENOMEM);
     pt->cb = cb;
     pt->arg = arg;
     pt->prio = prio;
@@ -166,7 +166,7 @@ ek_pt_t *ek_pt_create(ek_pt_cb_t cb, uint8_t prio, void *arg)
 
 void ek_pt_destroy(ek_pt_t *pt)
 {
-    if (pt == NULL || pt == s_cur_pt) return;
+    if (ek_is_err_or_null(pt) || pt == s_cur_pt) return;
 
     if (pt->state == EK_PT_STATE_READY) _ready_dequeue(pt);
     else if (pt->state == EK_PT_STATE_BLOCK) ek_list_remove(&pt->state_node);
@@ -281,7 +281,7 @@ uint32_t ek_pt_schedule(uint32_t now)
 void ek_pt_block(ek_pt_t *pt, uint32_t xtick)
 {
     ek_assert(s_init == true);
-    if (pt == NULL) return;
+    if (ek_is_err_or_null(pt)) return;
     pt->tick = (xtick == (uint32_t)-1) ? (uint32_t)-1 : s_schedule_now + xtick;
     if (pt == s_cur_pt)
     {
@@ -297,11 +297,12 @@ void ek_pt_block(ek_pt_t *pt, uint32_t xtick)
 
 ek_pt_t *ek_pt_suspend(ek_pt_t *pt)
 {
+    if (ek_is_err(pt)) return NULL;
     // 传入 NULL 表示挂起自己
-    ek_pt_t *pt_to_suspend = pt == NULL ? s_cur_pt : pt;
+    ek_pt_t *pt_to_suspend = !pt ? s_cur_pt : pt;
 
     ek_assert(s_init == true);
-    if (pt_to_suspend == NULL) return NULL;
+    if (!pt_to_suspend) return NULL;
 
     if (pt_to_suspend == s_cur_pt)
     {
@@ -318,7 +319,7 @@ ek_pt_t *ek_pt_suspend(ek_pt_t *pt)
 void ek_pt_resume(ek_pt_t *pt)
 {
     ek_assert(s_init == true);
-    if (pt == NULL || pt->state != EK_PT_STATE_SUSPEND) return;
+    if (ek_is_err_or_null(pt) || pt->state != EK_PT_STATE_SUSPEND) return;
 
     pt->state = EK_PT_STATE_READY;
     _ready_enqueue(pt);
@@ -358,7 +359,7 @@ void ek_pt_sem_deinit_static(ek_pt_sem_t *sem)
 ek_pt_sem_t *ek_pt_sem_create(uint8_t count)
 {
     ek_pt_sem_t *sem = ek_malloc(sizeof(*sem));
-    if (sem == NULL) return NULL;
+    if (!sem) return ek_err_ptr(-ENOMEM);
     sem->count = count;
     ek_list_init(&sem->wait_list);
     return sem;
@@ -366,7 +367,7 @@ ek_pt_sem_t *ek_pt_sem_create(uint8_t count)
 
 void ek_pt_sem_destroy(ek_pt_sem_t *sem)
 {
-    if (sem == NULL) return;
+    if (ek_is_err_or_null(sem)) return;
 
     // 唤醒所有等待此信号量的任务
     ek_list_node_t *pos, *n;
@@ -386,7 +387,7 @@ void ek_pt_sem_destroy(ek_pt_sem_t *sem)
 
 bool ek_pt_sem_take(ek_pt_sem_t *sem)
 {
-    if (sem == NULL) return false;
+    if (ek_is_err_or_null(sem)) return false;
     ek_assert(s_cur_pt != NULL);
 
     if (sem->count)
@@ -401,7 +402,7 @@ bool ek_pt_sem_take(ek_pt_sem_t *sem)
 
 void ek_pt_sem_give(ek_pt_sem_t *sem)
 {
-    if (sem == NULL) return;
+    if (ek_is_err_or_null(sem)) return;
 
     // 首先判断是否有等待的任务
     // 如果有，则取出优先级最高
@@ -441,8 +442,13 @@ int ek_pt_msg_init_static(ek_pt_msg_t *msg, size_t item_size, uint32_t item_amou
     }
 
     size_t rb_size = EK_RINGBUF_STATIC_BUF_SIZE(item_size, item_amount);
-    msg->rb = ek_ringbuf_create_static(msg->rb_storage, rb_size, item_size, item_amount);
-    if (msg->rb == NULL) return -EINVAL;
+    ek_ringbuf_t *rb = ek_ringbuf_create_static(msg->rb_storage, rb_size, item_size, item_amount);
+    if (ek_is_err(rb))
+    {
+        msg->rb = NULL;
+        return ek_ptr_err(rb);
+    }
+    msg->rb = rb;
 
     ek_list_init(&msg->recv_wait);
     ek_list_init(&msg->send_wait);
@@ -482,23 +488,25 @@ void ek_pt_msg_deinit_static(ek_pt_msg_t *msg)
 
 ek_pt_msg_t *ek_pt_msg_create(size_t item_size, uint32_t item_amount)
 {
-    if (item_size == 0U || item_amount == 0U) return NULL;
+    if (!item_size || !item_amount) return ek_err_ptr(-EINVAL);
     // 防止总大小溢出
     if (item_amount > (SIZE_MAX - sizeof(ek_pt_msg_t) - EK_RINGBUF_STATIC_BUF_SIZE(0U, 0U)) / item_size)
     {
-        return NULL;
+        return ek_err_ptr(-EINVAL);
     }
 
     size_t rb_size = EK_RINGBUF_STATIC_BUF_SIZE(item_size, item_amount);
     ek_pt_msg_t *msg = (ek_pt_msg_t *)ek_malloc(sizeof(ek_pt_msg_t) + rb_size);
-    if (msg == NULL) return NULL;
+    if (!msg) return ek_err_ptr(-ENOMEM);
 
-    msg->rb = ek_ringbuf_create_static(msg->rb_storage, rb_size, item_size, item_amount);
-    if (msg->rb == NULL)
+    ek_ringbuf_t *rb = ek_ringbuf_create_static(msg->rb_storage, rb_size, item_size, item_amount);
+    if (ek_is_err(rb))
     {
+        int err = ek_ptr_err(rb);
         ek_free(msg);
-        return NULL;
+        return ek_err_ptr(err);
     }
+    msg->rb = rb;
 
     ek_list_init(&msg->recv_wait);
     ek_list_init(&msg->send_wait);
@@ -507,7 +515,7 @@ ek_pt_msg_t *ek_pt_msg_create(size_t item_size, uint32_t item_amount)
 
 void ek_pt_msg_destroy(ek_pt_msg_t *msg)
 {
-    if (msg == NULL) return;
+    if (ek_is_err_or_null(msg)) return;
 
     ek_list_node_t *pos, *n;
     ek_list_foreach_safe(pos, n, &msg->recv_wait)
@@ -539,7 +547,7 @@ void ek_pt_msg_destroy(ek_pt_msg_t *msg)
 
 bool ek_pt_msg_send(ek_pt_msg_t *msg, const void *data)
 {
-    if (msg == NULL || msg->rb == NULL || data == NULL) return false;
+    if (ek_is_err_or_null(msg) || !msg->rb || !data) return false;
     ek_assert(s_cur_pt != NULL);
 
     int ret = ek_ringbuf_write(msg->rb, data);
@@ -568,7 +576,7 @@ bool ek_pt_msg_send(ek_pt_msg_t *msg, const void *data)
 
 bool ek_pt_msg_recv(ek_pt_msg_t *msg, void *data)
 {
-    if (msg == NULL || msg->rb == NULL) return false;
+    if (ek_is_err_or_null(msg) || !msg->rb) return false;
     ek_assert(s_cur_pt != NULL);
 
     int ret = ek_ringbuf_read(msg->rb, data);

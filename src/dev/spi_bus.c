@@ -55,12 +55,14 @@ int ek_spi_bus_register(ek_spi_bus_t *bus, const char *name, const ek_spi_bus_op
     bus->flags = EK_SPI_BUS_FLAG_REGISTERED;
 
 #    if EKCFG_OS == 1
-    bus->lock = ek_os_mutex_create_static(bus->lock_buf, sizeof(bus->lock_buf));
-    if (!bus->lock)
+    ek_os_mutex_t *lock = ek_os_mutex_create_static(bus->lock_buf, sizeof(bus->lock_buf));
+    if (ek_is_err(lock))
     {
+        int err = ek_ptr_err(lock);
         memset(bus, 0, sizeof(*bus));
-        return -ENOMEM;
+        return err;
     }
+    bus->lock = lock;
 #    endif
 
     ek_list_insert_tail(&s_spi_bus_list, &bus->node);

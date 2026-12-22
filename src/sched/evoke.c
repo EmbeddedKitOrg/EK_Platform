@@ -88,9 +88,17 @@ void ek_evoke_init(void)
         ek_list_insert_tail(&s_defer_pool_free_list, &s_defer_req_pool[i].node);
     }
 
-    s_isr_fifo = ek_ringbuf_create_spsc_static(
+    ek_ringbuf_spsc_t *rb = ek_ringbuf_create_spsc_static(
         s_isr_fifo_mem.storage, sizeof(s_isr_fifo_mem.storage), sizeof(isr_req_t), EK_EVOKE_MAX_ISR_REQ);
-    if (s_isr_fifo == NULL) EK_LOG_ERROR("create evoke isr fifo failed");
+    if (ek_is_err(rb))
+    {
+        s_isr_fifo = NULL;
+        EK_LOG_ERROR("create evoke isr fifo failed: %s (%d)", ek_errname(ek_ptr_err(rb)), ek_ptr_err(rb));
+    }
+    else
+    {
+        s_isr_fifo = rb;
+    }
 
     s_defer_earliest_tick = UINT32_MAX;
     s_event_tick_base = 0;
@@ -152,10 +160,10 @@ void ek_evoke_event_deinit_static(ek_evoke_event_t *evt)
 
 ek_evoke_task_t *ek_evoke_task_create(ek_evoke_cb_t cb, void *arg)
 {
-    if (cb == NULL) return NULL;
+    if (!cb) return ek_err_ptr(-EINVAL);
 
     ek_evoke_task_t *tsk = ek_malloc(sizeof(*tsk));
-    if (tsk == NULL) return NULL;
+    if (!tsk) return ek_err_ptr(-ENOMEM);
 
     ek_list_init(&tsk->node);
     tsk->cb = cb;
@@ -168,7 +176,7 @@ ek_evoke_task_t *ek_evoke_task_create(ek_evoke_cb_t cb, void *arg)
 
 void ek_evoke_task_destroy(ek_evoke_task_t *tsk)
 {
-    if (tsk == NULL) return;
+    if (ek_is_err_or_null(tsk)) return;
     if (tsk->state != EK_EVOKE_STATE_IDLE)
     {
         ek_list_remove(&tsk->node);
@@ -179,7 +187,7 @@ void ek_evoke_task_destroy(ek_evoke_task_t *tsk)
 ek_evoke_event_t *ek_evoke_event_create(uint32_t init)
 {
     ek_evoke_event_t *evt = ek_malloc(sizeof(*evt));
-    if (evt == NULL) return NULL;
+    if (!evt) return ek_err_ptr(-ENOMEM);
 
     ek_list_init(&evt->wait_list);
     evt->count = init;
@@ -190,7 +198,7 @@ ek_evoke_event_t *ek_evoke_event_create(uint32_t init)
 
 void ek_evoke_event_destroy(ek_evoke_event_t *evt)
 {
-    if (evt == NULL) return;
+    if (ek_is_err_or_null(evt)) return;
     while (!ek_list_is_empty(&evt->wait_list))
     {
         ek_list_node_t *node = ek_list_get_first(&evt->wait_list);
@@ -204,7 +212,7 @@ void ek_evoke_event_destroy(ek_evoke_event_t *evt)
 
 bool ek_evoke_event_subscribe(ek_evoke_task_t *tsk, ek_evoke_event_t *evt)
 {
-    if (tsk == NULL || evt == NULL) return false;
+    if (ek_is_err_or_null(tsk) || ek_is_err_or_null(evt)) return false;
 
     tsk->wait_event = evt;
     // 等待的事件中有计数量
@@ -228,7 +236,7 @@ bool ek_evoke_event_subscribe(ek_evoke_task_t *tsk, ek_evoke_event_t *evt)
 
 void ek_evoke_event_broadcast(ek_evoke_event_t *evt, void *payload)
 {
-    if (evt == NULL) return;
+    if (ek_is_err_or_null(evt)) return;
 
     evt->data = payload;
     // 没有任务等待这个事件
@@ -252,7 +260,7 @@ void ek_evoke_event_broadcast(ek_evoke_event_t *evt, void *payload)
 
 void ek_evoke_event_publish(ek_evoke_event_t *evt, void *payload)
 {
-    if (evt == NULL) return;
+    if (ek_is_err_or_null(evt)) return;
 
     evt->data = payload;
     // 只唤醒第一个等待该事件的任务
@@ -299,7 +307,7 @@ static void _defer_req_free(defer_req_t *req)
 
 void ek_evoke_event_defer(ek_evoke_event_t *evt, void *payload, uint32_t delay, bool broadcast)
 {
-    if (evt == NULL) return;
+    if (ek_is_err_or_null(evt)) return;
 
     if (!delay)
     {
@@ -331,7 +339,7 @@ void ek_evoke_event_defer(ek_evoke_event_t *evt, void *payload, uint32_t delay, 
 
 int ek_evoke_event_broadcast_from_isr(ek_evoke_event_t *evt, void *payload)
 {
-    if (evt == NULL) return -EINVAL;
+    if (ek_is_err_or_null(evt)) return -EINVAL;
 
     uint32_t flags = ek_arch_irq_lock();
 
@@ -350,7 +358,7 @@ defer:
 
 int ek_evoke_event_publish_from_isr(ek_evoke_event_t *evt, void *payload)
 {
-    if (evt == NULL) return -EINVAL;
+    if (ek_is_err_or_null(evt)) return -EINVAL;
 
     uint32_t flags = ek_arch_irq_lock();
 
@@ -369,7 +377,7 @@ defer:
 
 int ek_evoke_event_defer_from_isr(ek_evoke_event_t *evt, void *payload, uint32_t delay, bool broadcast)
 {
-    if (evt == NULL) return -EINVAL;
+    if (ek_is_err_or_null(evt)) return -EINVAL;
 
     uint32_t flags = ek_arch_irq_lock();
 

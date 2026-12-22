@@ -69,6 +69,9 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 
 ### 3. Startup, Interrupts, and Platform Hooks
 
+- **Error Handling & Error-Pointer Convention (`ek/core/err.h`)**:
+  - Handle creation APIs (`*_create()`, `*_create_static()`, `ek_str_slice()`) return `ek_err_ptr(-EXXX)` on failure; callers must check with `ek_is_err()` and extract the negative errno via `ek_ptr_err()` (do not check with `if (!ptr)` alone). Downstream handle APIs safely reject both `NULL` and error pointers.
+  - Allocation APIs (`ek_malloc`, `ek_heap_alloc`, `ek_slab_alloc`, `ek_arena_alloc*`, etc.) and simple lookup APIs (`ek_*_find`, `ek_heap_default`, etc.) continue to return `NULL`; caller-owned control-block initializers return `int` (`0` or negative `errno`).
 - **Auto-initialization**: When `EKCFG_EXPORT=1` (default), the heap, IO, static objects, and `EK_EXPORT_*` functions are initialized automatically before `main()`. Do not call them manually.
 - **Built-in Startup & Fault Coredump (Cortex-M)**: Compiles `port/startup/cortexm/startup.S` by default (all core exception vectors are uniformly named `ek_*_handler` with `.weak` linkage, entry point `ek_reset_handler`); **do not add the vendor `startup_xxx.s` to your project**. The four fault handlers (`ek_hardfault_handler` / `ek_memmanage_handler` / `ek_busfault_handler` / `ek_usagefault_handler`) branch to `ek_arch_coredump` by default to dump registers, SCB fault status, and the current RTOS thread (automatically identifying the fault via `IPSR`), and any individual handler can be overridden by application code. Set the external interrupt count in `ek_conf.h` via `#define EKCFG_ARCH_IRQ_COUNT (91)` (plain integer expression, no `U` suffix).
 - **Register External Interrupts (Cortex-M)**:

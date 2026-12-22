@@ -87,30 +87,54 @@ static void _serial_sync_cleanup(ek_serial_t *serial)
 
 static int _serial_sync_setup(ek_serial_t *serial)
 {
+    int err = 0;
+
     if (serial->rx_sb)
     {
-        serial->rx_sem = ek_os_sem_create_static(0U, serial->rx_sem_buf, sizeof(serial->rx_sem_buf));
-        serial->rx_lock = ek_os_mutex_create_static(serial->rx_lock_buf, sizeof(serial->rx_lock_buf));
-        if (!serial->rx_sem || !serial->rx_lock) goto err_cleanup;
+        ek_os_sem_t *rx_sem = ek_os_sem_create_static(0U, serial->rx_sem_buf, sizeof(serial->rx_sem_buf));
+        if (ek_is_err(rx_sem))
+        {
+            err = ek_ptr_err(rx_sem);
+            goto err_cleanup;
+        }
+        serial->rx_sem = rx_sem;
+
+        ek_os_mutex_t *rx_lock = ek_os_mutex_create_static(serial->rx_lock_buf, sizeof(serial->rx_lock_buf));
+        if (ek_is_err(rx_lock))
+        {
+            err = ek_ptr_err(rx_lock);
+            goto err_cleanup;
+        }
+        serial->rx_lock = rx_lock;
     }
 
     if (serial->tx_sb)
     {
-        serial->tx_sem = ek_os_sem_create_static(0U, serial->tx_sem_buf, sizeof(serial->tx_sem_buf));
-        if (!serial->tx_sem) goto err_cleanup;
+        ek_os_sem_t *tx_sem = ek_os_sem_create_static(0U, serial->tx_sem_buf, sizeof(serial->tx_sem_buf));
+        if (ek_is_err(tx_sem))
+        {
+            err = ek_ptr_err(tx_sem);
+            goto err_cleanup;
+        }
+        serial->tx_sem = tx_sem;
     }
 
     if (serial->tx_sb || serial->ops->putc)
     {
-        serial->tx_lock = ek_os_mutex_create_static(serial->tx_lock_buf, sizeof(serial->tx_lock_buf));
-        if (!serial->tx_lock) goto err_cleanup;
+        ek_os_mutex_t *tx_lock = ek_os_mutex_create_static(serial->tx_lock_buf, sizeof(serial->tx_lock_buf));
+        if (ek_is_err(tx_lock))
+        {
+            err = ek_ptr_err(tx_lock);
+            goto err_cleanup;
+        }
+        serial->tx_lock = tx_lock;
     }
 
     return 0;
 
 err_cleanup:
     _serial_sync_cleanup(serial);
-    return -ENOMEM;
+    return err;
 }
 #    endif /* EKCFG_OS == 1 */
 

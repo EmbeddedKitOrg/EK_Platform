@@ -11,6 +11,7 @@
 
 #include "ek/conf_internal.h"
 #include "ek/core/def.h"
+#include "ek/core/err.h"
 
 #if (EKCFG_RINGBUF == 1) || (EKCFG_RINGBUF_SPSC == 1)
 
@@ -90,7 +91,7 @@ bool ek_ringbuf_empty(const ek_ringbuf_t *rb);
  * @brief 创建环形缓冲区
  * @param item_size 单个元素大小（字节）
  * @param item_amount 缓冲区容量（元素个数）
- * @return 成功返回缓冲区指针，失败返回 NULL
+ * @return 成功返回缓冲区指针，失败返回 ek_err_ptr(-EINVAL / -ENOMEM)
  */
 ek_ringbuf_t *ek_ringbuf_create(size_t item_size, uint32_t item_amount);
 
@@ -100,7 +101,7 @@ ek_ringbuf_t *ek_ringbuf_create(size_t item_size, uint32_t item_amount);
  * @param size        缓冲区字节数，不得小于 EK_RINGBUF_STATIC_BUF_SIZE(item_size, item_amount)
  * @param item_size   单个元素大小（字节，须大于 0）
  * @param item_amount 缓冲区容量（元素个数，须大于 0）
- * @return 成功返回缓冲区指针，失败返回 NULL
+ * @return 成功返回缓冲区指针，失败返回 ek_err_ptr(-EINVAL)
  *
  * @note 缓冲区由调用者持有；destroy 只清除生命周期标记，不会释放缓冲区
  */
@@ -136,9 +137,15 @@ void ek_ringbuf_destroy(ek_ringbuf_t *rb);
                 ek_ringbuf_t *handle;                                                                \
                 static int _static_alloc_init_##handle(void)                                         \
                 {                                                                                    \
-                    handle = ek_ringbuf_create_static(                                               \
+                    ek_ringbuf_t *tmp = ek_ringbuf_create_static(                                    \
                         handle##_mem.storage, sizeof(handle##_mem.storage), sizeof(type), (amount)); \
-                    return handle ? 0 : -EINVAL;                                                     \
+                    if (ek_is_err(tmp))                                                              \
+                    {                                                                                \
+                        handle = NULL;                                                               \
+                        return ek_ptr_err(tmp);                                                      \
+                    }                                                                                \
+                    handle = tmp;                                                                    \
+                    return 0;                                                                        \
                 }                                                                                    \
                 EK_STATIC_ALLOC_REGISTER(handle, EK_STATIC_ALLOC_ORDER_RINGBUF, _static_alloc_init_##handle)
 #        endif
@@ -227,7 +234,7 @@ bool ek_ringbuf_empty_spsc(const ek_ringbuf_spsc_t *rb);
  * @brief 创建 SPSC 环形缓冲区
  * @param item_size 单个元素大小（字节）
  * @param item_amount 底层槽位数量（必须大于 1），实际最大可存元素数为 item_amount - 1
- * @return 成功返回缓冲区指针，失败返回 NULL
+ * @return 成功返回缓冲区指针，失败返回 ek_err_ptr(-EINVAL / -ENOMEM)
  */
 ek_ringbuf_spsc_t *ek_ringbuf_create_spsc(size_t item_size, uint32_t item_amount);
 
@@ -237,7 +244,7 @@ ek_ringbuf_spsc_t *ek_ringbuf_create_spsc(size_t item_size, uint32_t item_amount
  * @param size      缓冲区字节数，不得小于 EK_RINGBUF_SPSC_STATIC_BUF_SIZE(item_size, amount)
  * @param item_size 单个元素大小（字节，须大于 0）
  * @param amount    底层槽位数量（须大于 1，实际最大可存元素数为 amount - 1）
- * @return 成功返回缓冲区指针，失败返回 NULL
+ * @return 成功返回缓冲区指针，失败返回 ek_err_ptr(-EINVAL)
  *
  * @note 缓冲区由调用者持有；destroy 只清除生命周期标记，不会释放缓冲区
  */
@@ -273,9 +280,15 @@ void ek_ringbuf_destroy_spsc(ek_ringbuf_spsc_t *rb);
                 ek_ringbuf_spsc_t *handle;                                                           \
                 static int _static_alloc_init_##handle(void)                                         \
                 {                                                                                    \
-                    handle = ek_ringbuf_create_spsc_static(                                          \
+                    ek_ringbuf_spsc_t *tmp = ek_ringbuf_create_spsc_static(                          \
                         handle##_mem.storage, sizeof(handle##_mem.storage), sizeof(type), (amount)); \
-                    return handle ? 0 : -EINVAL;                                                     \
+                    if (ek_is_err(tmp))                                                              \
+                    {                                                                                \
+                        handle = NULL;                                                               \
+                        return ek_ptr_err(tmp);                                                      \
+                    }                                                                                \
+                    handle = tmp;                                                                    \
+                    return 0;                                                                        \
                 }                                                                                    \
                 EK_STATIC_ALLOC_REGISTER(handle, EK_STATIC_ALLOC_ORDER_RINGBUF, _static_alloc_init_##handle)
 #        endif

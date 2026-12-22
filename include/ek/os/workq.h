@@ -19,6 +19,7 @@
 #if EKCFG_OS == 1
 
 #    include "ek/core/def.h"
+#    include "ek/core/err.h"
 #    include "ek/core/arch.h"
 #    include "ek/container/list.h"
 #    include "ek/os/kernel.h"
@@ -128,7 +129,7 @@ struct ek_os_work_delay
  * @param name       工作线程名称
  * @param prio       工作线程基础优先级（数值越小优先级越高）
  * @param stack_size 工作线程栈大小（字节，不得小于 EKCFG_OS_THREAD_MIN_STACK）
- * @return 成功返回工作队列句柄，失败返回 NULL
+ * @return 成功返回工作队列句柄，失败返回 ek_err_ptr(-EPERM / -EINVAL / -ENOMEM / -EAGAIN)
  *
  * @note 控制块与工作线程栈均由内核堆分配，使用完毕后需调用 ek_os_workq_destroy() 销毁回收。
  * @note 不允许在中断上下文调用。
@@ -141,7 +142,7 @@ ek_os_workq_t *ek_os_workq_create(const char *name, uint8_t prio, size_t stack_s
  * @param size 缓冲区字节数，不得小于 EK_OS_WORKQ_STATIC_BUF_SIZE(EKCFG_OS_THREAD_MIN_STACK)
  * @param name 工作线程名称
  * @param prio 工作线程基础优先级（数值越小优先级越高）
- * @return 成功返回工作队列句柄，失败返回 NULL
+ * @return 成功返回工作队列句柄，失败返回 ek_err_ptr(-EPERM / -EINVAL / -EAGAIN)
  *
  * @note 缓冲区由调用者持有；destroy 会先等待工作线程退出并清除隐藏生命周期标记，不会释放缓冲区。
  * @note 不允许在中断上下文调用。
@@ -359,9 +360,15 @@ int ek_os_workq_flush(ek_os_workq_t *wq, int64_t timeout);
             ek_os_workq_t *handle;                                                                                  \
             static int _static_alloc_init_##handle(void)                                                            \
             {                                                                                                       \
-                handle =                                                                                            \
+                ek_os_workq_t *tmp =                                                                                \
                     ek_os_workq_create_static(handle##_mem.storage, sizeof(handle##_mem.storage), #handle, (prio)); \
-                return handle ? 0 : -ENOMEM;                                                                        \
+                if (ek_is_err(tmp))                                                                                 \
+                {                                                                                                   \
+                    handle = NULL;                                                                                  \
+                    return ek_ptr_err(tmp);                                                                         \
+                }                                                                                                   \
+                handle = tmp;                                                                                       \
+                return 0;                                                                                           \
             }                                                                                                       \
             EK_STATIC_ALLOC_REGISTER(handle, EK_STATIC_ALLOC_ORDER_OS_WORKQ, _static_alloc_init_##handle)
 #    endif /* EKCFG_STATIC_ALLOC == 1 */

@@ -22,10 +22,10 @@
 
 ek_os_fifo_t *ek_os_fifo_create(void)
 {
-    if (ek_arch_in_isr()) return NULL;
+    if (ek_arch_in_isr()) return ek_err_ptr(-EPERM);
 
     ek_os_fifo_t *fifo = ek_malloc(sizeof(*fifo));
-    if (!fifo) return NULL;
+    if (!fifo) return ek_err_ptr(-ENOMEM);
 
     fifo->mem_owned = true;
     fifo->head = fifo->tail = NULL;
@@ -36,9 +36,9 @@ ek_os_fifo_t *ek_os_fifo_create(void)
 
 ek_os_fifo_t *ek_os_fifo_create_static(void *buf, size_t size)
 {
-    if (ek_arch_in_isr()) return NULL;
-    if (!buf || size < EK_OS_FIFO_STATIC_BUF_SIZE) return NULL;
-    if (((uintptr_t)buf % alignof(ek_os_fifo_t)) != 0U) return NULL;
+    if (ek_arch_in_isr()) return ek_err_ptr(-EPERM);
+    if (!buf || size < EK_OS_FIFO_STATIC_BUF_SIZE) return ek_err_ptr(-EINVAL);
+    if ((uintptr_t)buf % alignof(ek_os_fifo_t)) return ek_err_ptr(-EINVAL);
 
     ek_os_fifo_t *fifo = FIFO_FROM_BUF(buf);
 
@@ -52,7 +52,7 @@ ek_os_fifo_t *ek_os_fifo_create_static(void *buf, size_t size)
 
 static inline bool _fifo_valid(const ek_os_fifo_t *fifo)
 {
-    if (!fifo) return false;
+    if (ek_is_err_or_null(fifo)) return false;
     if (!fifo->mem_owned) return FIFO_GET_MAGIC(fifo) == MAGIC;
     return true;
 }

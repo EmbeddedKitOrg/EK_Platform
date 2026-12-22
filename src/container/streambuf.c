@@ -28,7 +28,7 @@ static inline bool _sb_pow2_valid(size_t cap)
 
 static inline bool _sb_valid(const ek_streambuf_t *sb)
 {
-    if (!sb) return false;
+    if (ek_is_err_or_null(sb)) return false;
     if (!sb->mem_owned) return STREAMBUF_GET_MAGIC(sb) == STREAMBUF_MAGIC;
     return true;
 }
@@ -54,13 +54,13 @@ static size_t _sb_copy_out(const ek_streambuf_t *sb, size_t out, void *buf, size
 
 ek_streambuf_t *ek_streambuf_create(size_t cap)
 {
-    if (cap < 2U) return NULL;
+    if (cap < 2U) return ek_err_ptr(-EINVAL);
     ek_assert(_sb_pow2_valid(cap) && "'cap' must be a power of 2.");
-    if (!_sb_pow2_valid(cap)) return NULL;
-    if (cap > (SIZE_MAX - sizeof(ek_streambuf_t))) return NULL;
+    if (!_sb_pow2_valid(cap)) return ek_err_ptr(-EINVAL);
+    if (cap > (SIZE_MAX - sizeof(ek_streambuf_t))) return ek_err_ptr(-EINVAL);
 
     ek_streambuf_t *sb = ek_malloc(sizeof(*sb) + cap);
-    if (!sb) return NULL;
+    if (!sb) return ek_err_ptr(-ENOMEM);
 
     sb->mem_owned = true;
     ek_atomic_init(&sb->in, 0U);
@@ -72,12 +72,12 @@ ek_streambuf_t *ek_streambuf_create(size_t cap)
 
 ek_streambuf_t *ek_streambuf_create_static(void *buf, size_t size, size_t cap)
 {
-    if (!buf || cap < 2U) return NULL;
+    if (!buf || cap < 2U) return ek_err_ptr(-EINVAL);
     ek_assert(_sb_pow2_valid(cap) && "'cap' must be a power of 2.");
-    if (!_sb_pow2_valid(cap)) return NULL;
-    if (((uintptr_t)buf % alignof(ek_streambuf_t)) != 0U) return NULL;
-    if (cap > (SIZE_MAX - STREAMBUF_HDR - sizeof(ek_streambuf_t))) return NULL;
-    if (size < EK_STREAMBUF_STATIC_BUF_SIZE(cap)) return NULL;
+    if (!_sb_pow2_valid(cap)) return ek_err_ptr(-EINVAL);
+    if ((uintptr_t)buf % alignof(ek_streambuf_t)) return ek_err_ptr(-EINVAL);
+    if (cap > (SIZE_MAX - STREAMBUF_HDR - sizeof(ek_streambuf_t))) return ek_err_ptr(-EINVAL);
+    if (size < EK_STREAMBUF_STATIC_BUF_SIZE(cap)) return ek_err_ptr(-EINVAL);
 
     ek_streambuf_t *sb = STREAMBUF_FROM_BUF(buf);
     sb->mem_owned = false;

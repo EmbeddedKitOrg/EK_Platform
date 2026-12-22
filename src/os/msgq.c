@@ -37,16 +37,16 @@ static bool _msgq_setup(ek_os_msgq_t *mq, size_t item_size, size_t depth, bool o
 
 ek_os_msgq_t *ek_os_msgq_create(const size_t item_size, const size_t depth)
 {
-    if (ek_arch_in_isr()) return NULL;
-    if (!item_size || !depth) return NULL;
-    if (depth > SIZE_MAX / item_size) return NULL;
+    if (ek_arch_in_isr()) return ek_err_ptr(-EPERM);
+    if (!item_size || !depth) return ek_err_ptr(-EINVAL);
+    if (depth > SIZE_MAX / item_size) return ek_err_ptr(-EINVAL);
 
     size_t slots = item_size * depth;
     size_t overhead = sizeof(ek_os_msgq_t) + 7U;
-    if (slots > SIZE_MAX - overhead) return NULL;
+    if (slots > SIZE_MAX - overhead) return ek_err_ptr(-EINVAL);
 
     ek_os_msgq_t *mq = ek_malloc(overhead + slots);
-    if (!mq) return NULL;
+    if (!mq) return ek_err_ptr(-ENOMEM);
 
     _msgq_setup(mq, item_size, depth, true);
 
@@ -55,11 +55,11 @@ ek_os_msgq_t *ek_os_msgq_create(const size_t item_size, const size_t depth)
 
 ek_os_msgq_t *ek_os_msgq_create_static(const size_t item_size, const size_t depth, void *buf, size_t size)
 {
-    if (ek_arch_in_isr()) return NULL;
-    if (!item_size || !depth || !buf) return NULL;
-    if (((uintptr_t)buf % alignof(ek_os_msgq_t)) != 0U) return NULL;
-    if (depth > SIZE_MAX / item_size) return NULL;
-    if (size < EK_OS_MSGQ_STATIC_BUF_SIZE(item_size, depth)) return NULL;
+    if (ek_arch_in_isr()) return ek_err_ptr(-EPERM);
+    if (!item_size || !depth || !buf) return ek_err_ptr(-EINVAL);
+    if ((uintptr_t)buf % alignof(ek_os_msgq_t)) return ek_err_ptr(-EINVAL);
+    if (depth > SIZE_MAX / item_size) return ek_err_ptr(-EINVAL);
+    if (size < EK_OS_MSGQ_STATIC_BUF_SIZE(item_size, depth)) return ek_err_ptr(-EINVAL);
 
     ek_os_msgq_t *mq = MSGQ_FROM_BUF(buf);
     MSGQ_SET_MAGIC(mq, MAGIC);
@@ -70,7 +70,7 @@ ek_os_msgq_t *ek_os_msgq_create_static(const size_t item_size, const size_t dept
 
 static inline bool _msgq_valid(const ek_os_msgq_t *msgq)
 {
-    if (!msgq) return false;
+    if (ek_is_err_or_null(msgq)) return false;
     if (msgq->mem_owned) return true;
     return MSGQ_GET_MAGIC(msgq) == MAGIC;
 }

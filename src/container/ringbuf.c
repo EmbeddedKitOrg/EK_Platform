@@ -20,7 +20,7 @@
 
 static inline bool _ringbuf_valid(const ek_ringbuf_t *rb)
 {
-    if (!rb) return false;
+    if (ek_is_err_or_null(rb)) return false;
     if (!rb->mem_owned) return RINGBUF_GET_MAGIC(rb) == RINGBUF_MAGIC;
     return true;
 }
@@ -39,14 +39,14 @@ bool ek_ringbuf_empty(const ek_ringbuf_t *rb)
 
 ek_ringbuf_t *ek_ringbuf_create_static(void *buf, size_t size, size_t item_size, uint32_t item_amount)
 {
-    if (!buf || item_size == 0U || item_amount == 0U) return NULL;
-    if (((uintptr_t)buf % alignof(ek_ringbuf_t)) != 0U) return NULL;
+    if (!buf || !item_size || !item_amount) return ek_err_ptr(-EINVAL);
+    if ((uintptr_t)buf % alignof(ek_ringbuf_t)) return ek_err_ptr(-EINVAL);
     // 防止总大小溢出
     if (item_amount > (SIZE_MAX - RINGBUF_HDR - sizeof(ek_ringbuf_t)) / item_size)
     {
-        return NULL;
+        return ek_err_ptr(-EINVAL);
     }
-    if (size < EK_RINGBUF_STATIC_BUF_SIZE(item_size, item_amount)) return NULL;
+    if (size < EK_RINGBUF_STATIC_BUF_SIZE(item_size, item_amount)) return ek_err_ptr(-EINVAL);
 
     ek_ringbuf_t *rb = RINGBUF_FROM_BUF(buf);
     rb->mem_owned = false;
@@ -61,17 +61,17 @@ ek_ringbuf_t *ek_ringbuf_create_static(void *buf, size_t size, size_t item_size,
 
 ek_ringbuf_t *ek_ringbuf_create(size_t item_size, uint32_t item_amount)
 {
-    if (item_amount == 0U || item_size == 0U) return NULL;
+    if (!item_amount || !item_size) return ek_err_ptr(-EINVAL);
     // 防止总大小溢出
     if (item_amount > (SIZE_MAX - sizeof(ek_ringbuf_t)) / item_size)
     {
-        return NULL;
+        return ek_err_ptr(-EINVAL);
     }
 
     ek_ringbuf_t *rb = (ek_ringbuf_t *)ek_malloc(sizeof(ek_ringbuf_t) + (size_t)item_amount * item_size);
-    if (rb == NULL)
+    if (!rb)
     {
-        return NULL;
+        return ek_err_ptr(-ENOMEM);
     }
 
     rb->mem_owned = true;
@@ -168,7 +168,7 @@ int ek_ringbuf_peek(ek_ringbuf_t *rb, void *item)
 
 static inline bool _ringbuf_spsc_valid(const ek_ringbuf_spsc_t *rb)
 {
-    if (!rb) return false;
+    if (ek_is_err_or_null(rb)) return false;
     if (!rb->mem_owned) return RINGBUF_SPSC_GET_MAGIC(rb) == RINGBUF_SPSC_MAGIC;
     return true;
 }
@@ -192,14 +192,14 @@ bool ek_ringbuf_empty_spsc(const ek_ringbuf_spsc_t *rb)
 
 ek_ringbuf_spsc_t *ek_ringbuf_create_spsc_static(void *buf, size_t size, size_t item_size, uint32_t amount)
 {
-    if (!buf || item_size == 0U || amount <= 1U) return NULL;
-    if (((uintptr_t)buf % alignof(ek_ringbuf_spsc_t)) != 0U) return NULL;
+    if (!buf || !item_size || amount <= 1U) return ek_err_ptr(-EINVAL);
+    if ((uintptr_t)buf % alignof(ek_ringbuf_spsc_t)) return ek_err_ptr(-EINVAL);
     // 防止总大小溢出
     if (amount > (SIZE_MAX - RINGBUF_SPSC_HDR - sizeof(ek_ringbuf_spsc_t)) / item_size)
     {
-        return NULL;
+        return ek_err_ptr(-EINVAL);
     }
-    if (size < EK_RINGBUF_SPSC_STATIC_BUF_SIZE(item_size, amount)) return NULL;
+    if (size < EK_RINGBUF_SPSC_STATIC_BUF_SIZE(item_size, amount)) return ek_err_ptr(-EINVAL);
 
     ek_ringbuf_spsc_t *rb = RINGBUF_SPSC_FROM_BUF(buf);
     rb->mem_owned = false;
@@ -213,17 +213,17 @@ ek_ringbuf_spsc_t *ek_ringbuf_create_spsc_static(void *buf, size_t size, size_t 
 
 ek_ringbuf_spsc_t *ek_ringbuf_create_spsc(size_t item_size, uint32_t item_amount)
 {
-    if (item_amount <= 1U || item_size == 0U) return NULL;
+    if (item_amount <= 1U || !item_size) return ek_err_ptr(-EINVAL);
     // 防止总大小溢出
     if (item_amount > (SIZE_MAX - sizeof(ek_ringbuf_spsc_t)) / item_size)
     {
-        return NULL;
+        return ek_err_ptr(-EINVAL);
     }
 
     ek_ringbuf_spsc_t *rb = (ek_ringbuf_spsc_t *)ek_malloc(sizeof(ek_ringbuf_spsc_t) + (size_t)item_amount * item_size);
-    if (rb == NULL)
+    if (!rb)
     {
-        return NULL;
+        return ek_err_ptr(-ENOMEM);
     }
 
     rb->mem_owned = true;

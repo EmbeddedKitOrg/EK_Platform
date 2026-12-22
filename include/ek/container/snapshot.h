@@ -19,6 +19,7 @@
 #if EKCFG_SNAPSHOT == 1
 
 #    include "ek/core/def.h"
+#    include "ek/core/err.h"
 
 /**
  * @brief 快照结构体前向声明
@@ -66,7 +67,7 @@ extern "C"
  * @param buf       缓冲区起始地址，必须按 alignof(ek_snapshot_t) 对齐
  * @param size      缓冲区字节数，不得小于 EK_SNAPSHOT_STATIC_BUF_SIZE(data_size)
  * @param data_size 快照数据大小（字节，须大于 0）
- * @return 成功返回快照对象指针，失败返回 NULL
+ * @return 成功返回快照对象指针，失败返回 ek_err_ptr(-EINVAL)
  *
  * @note 缓冲区由调用者持有；destroy 只清除生命周期标记，不会释放缓冲区
  */
@@ -82,18 +83,25 @@ ek_snapshot_t *ek_snapshot_create_static(void *buf, size_t size, size_t data_siz
  *
  * 展开 union 容器（快照对象与数据连续）与自动初始化函数，并注册到静态初始化机制
  */
-#        define EK_SNAPSHOT_DEFINE(handle, size)                                                                \
-            static union                                                                                        \
-            {                                                                                                   \
-                ek_snapshot_t snapshot;                                                                         \
-                uint8_t storage[EK_SNAPSHOT_STATIC_BUF_SIZE(size)];                                             \
-            } handle##_mem;                                                                                     \
-            ek_snapshot_t *handle;                                                                              \
-            static int _static_alloc_init_##handle(void)                                                        \
-            {                                                                                                   \
-                handle = ek_snapshot_create_static(handle##_mem.storage, sizeof(handle##_mem.storage), (size)); \
-                return handle ? 0 : -EINVAL;                                                                    \
-            }                                                                                                   \
+#        define EK_SNAPSHOT_DEFINE(handle, size)                                                           \
+            static union                                                                                   \
+            {                                                                                              \
+                ek_snapshot_t snapshot;                                                                    \
+                uint8_t storage[EK_SNAPSHOT_STATIC_BUF_SIZE(size)];                                        \
+            } handle##_mem;                                                                                \
+            ek_snapshot_t *handle;                                                                         \
+            static int _static_alloc_init_##handle(void)                                                   \
+            {                                                                                              \
+                ek_snapshot_t *tmp =                                                                       \
+                    ek_snapshot_create_static(handle##_mem.storage, sizeof(handle##_mem.storage), (size)); \
+                if (ek_is_err(tmp))                                                                        \
+                {                                                                                          \
+                    handle = NULL;                                                                         \
+                    return ek_ptr_err(tmp);                                                                \
+                }                                                                                          \
+                handle = tmp;                                                                              \
+                return 0;                                                                                  \
+            }                                                                                              \
             EK_STATIC_ALLOC_REGISTER(handle, EK_STATIC_ALLOC_ORDER_SNAPSHOT, _static_alloc_init_##handle)
 
 #    endif // EKCFG_STATIC_ALLOC == 1
@@ -101,7 +109,7 @@ ek_snapshot_t *ek_snapshot_create_static(void *buf, size_t size, size_t data_siz
 /**
  * @brief 创建快照
  * @param data_size 快照数据大小（字节）
- * @return 成功返回快照对象指针，失败返回 NULL
+ * @return 成功返回快照对象指针，失败返回 ek_err_ptr(-EINVAL / -ENOMEM)
  * @note 控制块与数据区单次分配，unique 初始为 0（无数据）
  * @note 使用完毕后需调用 ek_snapshot_destroy() 释放
  */

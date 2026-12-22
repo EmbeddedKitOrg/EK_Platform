@@ -64,7 +64,7 @@ static inline void _heap_unlock(bool locked)
 
 static inline bool _heap_valid(const ek_heap_t *heap)
 {
-    return heap && (heap->magic == HEAP_MAGIC) && heap->tlsf;
+    return !ek_is_err_or_null(heap) && (heap->magic == HEAP_MAGIC) && heap->tlsf;
 }
 
 static inline size_t _heap_hdr_size(void)
@@ -198,26 +198,26 @@ ek_heap_t *ek_heap_default(void)
 
 ek_heap_t *ek_heap_create_static_ex(void *buf, size_t size, const ek_heap_cfg_t *cfg)
 {
-    if (!buf) return NULL;
+    if (!buf) return ek_err_ptr(-EINVAL);
 
     const size_t align = tlsf_align_size();
     if (((uintptr_t)buf % alignof(ek_heap_t)) || ((uintptr_t)buf % align))
     {
-        return NULL;
+        return ek_err_ptr(-EINVAL);
     }
 
     int fl_max = 0;
     int sl_log2 = 0;
     if (!_heap_resolve_params(size, cfg, &fl_max, &sl_log2))
     {
-        return NULL;
+        return ek_err_ptr(-EINVAL);
     }
 
     const size_t hdr_size = _heap_hdr_size();
     const size_t ctrl_size = tlsf_size(fl_max, sl_log2);
     if ((size <= hdr_size) || ((size - hdr_size) <= ctrl_size))
     {
-        return NULL;
+        return ek_err_ptr(-EINVAL);
     }
 
     uint8_t *tlsf_mem = (uint8_t *)buf + hdr_size;
@@ -226,11 +226,11 @@ ek_heap_t *ek_heap_create_static_ex(void *buf, size_t size, const ek_heap_cfg_t 
 
     if (!_pool_region_valid(pool_mem, pool_region_bytes, tlsf_block_size_max(fl_max)))
     {
-        return NULL;
+        return ek_err_ptr(-EINVAL);
     }
 
     tlsf_t tlsf = tlsf_create_with_pool(tlsf_mem, size - hdr_size, fl_max, sl_log2);
-    if (!tlsf) return NULL;
+    if (!tlsf) return ek_err_ptr(-EINVAL);
 
     ek_heap_t *heap = (ek_heap_t *)buf;
     heap->magic = HEAP_MAGIC;

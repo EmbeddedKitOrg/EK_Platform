@@ -33,6 +33,10 @@
 
 ### 破坏性变更
 
+- **对象创建类返回指针接口统一迁移至 Linux 风格错误指针（`ek_err_ptr()`）**（`include/ek/{mem,os,container,sched}/*.h`、`src/{mem,os,container,sched,dev}/*.c`、`README.md`、`README.en.md`）：
+  - 分场景落地错误指针约定：多原因失败的对象工厂创建接口（`ek_heap_create_static*`、`ek_os_{mutex,sem,rwlock,condvar,barrier,fifo,msgq,workq}_create*`、`ek_ringbuf_create*`、`ek_snapshot_create*`、`ek_stack_create*`、`ek_streambuf_create*`、`ek_str_create` / `ek_str_slice`、`ek_pt{,_sem,_msg}_create`、`ek_evoke_{task,event}_create`）失败时统一返回 `ek_err_ptr(-EXXX)`（按实际原因返回 `-EPERM` / `-EINVAL` / `-ENOMEM` 或透传子调用错误码），不再返回 `NULL`；调用方须将失败判定由 `if (!p)` 迁移为 `if (ek_is_err(p))` 并通过 `ek_ptr_err(p)` 提取错误码。
+  - 内存分配类（`ek_malloc` / `ek_heap_alloc*` / `ek_slab_alloc` / `ek_arena_alloc*` / `ek_shared_ptr_*`）与查找/查询类（`ek_*_find` / `ek_heap_default` / `ek_os_workq_isr` / `ek_pt_suspend` / `ek_pt_active`）保持返回 `NULL`。
+  - 全库下游句柄合法性校验统一升级为 `ek_is_err_or_null()`，防止误传错误指针引发非法解引用；同步升级各 `EK_DEFINE_*` 静态注册宏及内部驱动/调度器调用点（`i2c_bus`、`spi_bus`、`serial`、`workq`、`picothread`、`evoke`），将底层真实负错误码原样向上透传。
 - **移除全局编译期 TLSF 参数配置宏与 Kconfig 选项**（`include/ek/conf_internal.h`、`ek_conf_template.h`、`src/mem/Kconfig.mem`、`tools/menuconfig.py`）：移除 `EKCFG_HEAP_MAX_POOL_SIZE`、`EKCFG_TLSF_FL_INDEX_MAX`、`EKCFG_TLSF_SL_INDEX_COUNT_LOG2`、`EKCFG_KCONF_TLSF_ADVANCED` 及内部推导宏 `_EK_TLSF_FL_MAX_AUTO` / `_EK_TLSF_SL_LOG2_AUTO`，相关参数改为运行时自动推导或按实例配置（`ek_heap_cfg_t` / `EK_DEFINE_HEAP*_EX`）；直接调用底层 `tlsf_create*()` / `tlsf_size()` / `tlsf_block_size_max()` 的外部代码须同步补充 `fl_index_max` / `sl_index_count_log2` 参数。
 
 ## [7.5.0] - 2026-12-21

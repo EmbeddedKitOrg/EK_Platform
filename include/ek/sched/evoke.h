@@ -18,6 +18,7 @@
 #if EKCFG_OS == 0 && EKCFG_EVOKE == 1
 
 #    include "ek/core/def.h"
+#    include "ek/core/err.h"
 #    include "ek/container/list.h"
 
 #    ifdef __cplusplus
@@ -137,7 +138,7 @@ void ek_evoke_init(void);
  * @brief 创建任务
  * @param cb 任务回调函数
  * @param arg 用户参数
- * @return 任务句柄
+ * @return 成功返回任务句柄，失败返回 ek_err_ptr(-EINVAL / -ENOMEM)
  */
 ek_evoke_task_t *ek_evoke_task_create(ek_evoke_cb_t cb, void *arg);
 
@@ -150,7 +151,7 @@ void ek_evoke_task_destroy(ek_evoke_task_t *tsk);
 /**
  * @brief 创建事件
  * @param init 初始计数值
- * @return 事件句柄
+ * @return 成功返回事件句柄，失败返回 ek_err_ptr(-ENOMEM)
  */
 ek_evoke_event_t *ek_evoke_event_create(uint32_t init);
 

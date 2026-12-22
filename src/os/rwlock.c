@@ -29,10 +29,10 @@ static inline void _setup(ek_os_rwlock_t *rwlock)
 
 ek_os_rwlock_t *ek_os_rwlock_create(void)
 {
-    if (ek_arch_in_isr()) return NULL;
+    if (ek_arch_in_isr()) return ek_err_ptr(-EPERM);
 
     ek_os_rwlock_t *rwlock = ek_malloc(sizeof(*rwlock));
-    if (!rwlock) return NULL;
+    if (!rwlock) return ek_err_ptr(-ENOMEM);
 
     rwlock->mem_owned = true;
     _setup(rwlock);
@@ -41,9 +41,9 @@ ek_os_rwlock_t *ek_os_rwlock_create(void)
 
 ek_os_rwlock_t *ek_os_rwlock_create_static(void *buf, size_t size)
 {
-    if (ek_arch_in_isr()) return NULL;
-    if (!buf || size < EK_OS_RWLOCK_STATIC_BUF_SIZE) return NULL;
-    if (((uintptr_t)buf % alignof(ek_os_rwlock_t)) != 0U) return NULL;
+    if (ek_arch_in_isr()) return ek_err_ptr(-EPERM);
+    if (!buf || size < EK_OS_RWLOCK_STATIC_BUF_SIZE) return ek_err_ptr(-EINVAL);
+    if ((uintptr_t)buf % alignof(ek_os_rwlock_t)) return ek_err_ptr(-EINVAL);
 
     ek_os_rwlock_t *rwlock = RWLOCK_FROM_BUF(buf);
     RWLOCK_SET_MAGIC(rwlock, MAGIC);
@@ -56,7 +56,7 @@ ek_os_rwlock_t *ek_os_rwlock_create_static(void *buf, size_t size)
 
 static inline bool _rwlock_valid(const ek_os_rwlock_t *rwlock)
 {
-    if (!rwlock) return false;
+    if (ek_is_err_or_null(rwlock)) return false;
     if (rwlock->mem_owned) return true;
     return RWLOCK_GET_MAGIC(rwlock) == MAGIC;
 }

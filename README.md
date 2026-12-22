@@ -69,6 +69,9 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 
 ### 3. 启动、中断与平台适配
 
+- **错误处理与错误指针约定（`ek/core/err.h`）**：
+  - 句柄创建类接口（`*_create()` / `*_create_static()` / `ek_str_slice()`）失败时统一返回 `ek_err_ptr(-EXXX)`，调用方须使用 `ek_is_err()` 判错并用 `ek_ptr_err()` 提取负错误码（不可仅用 `if (!ptr)` 判错）；下游句柄操作接口均支持安全拦截 `NULL` 与错误指针。
+  - 内存分配类（`ek_malloc` / `ek_heap_alloc` / `ek_slab_alloc` / `ek_arena_alloc*` 等）与简单查找类（`ek_*_find` / `ek_heap_default` 等）保持返回 `NULL`；外置控制块初始化接口直接返回 `int`（`0` 或负 `errno`）。
 - **自动初始化**：启用 `EKCFG_EXPORT=1`（默认）时，进入 `main()` 前已自动完成堆、IO、静态对象及 `EK_EXPORT_*` 导出函数的初始化，无需手动调用。
 - **内置启动文件与故障 Coredump（Cortex-M）**：默认编译 `port/startup/cortexm/startup.S`（全部核心异常向量统一命名为 `ek_*_handler` 且默认 `.weak`，入口为 `ek_reset_handler`），**请勿再将厂商 `startup_xxx.s` 加入工程**。其中 4 个故障异常（`ek_hardfault_handler` / `ek_memmanage_handler` / `ek_busfault_handler` / `ek_usagefault_handler`）默认通过 `b ek_arch_coredump` 输出寄存器、SCB 故障状态与当前 RTOS 线程信息（按 `IPSR` 自动区分故障类型），应用层可按需单独覆写任一弱函数。需在 `ek_conf.h` 中设置外部中断数 `#define EKCFG_ARCH_IRQ_COUNT (91)`（纯整数，勿加 `U`）。
 - **注册外部中断（Cortex-M）**：

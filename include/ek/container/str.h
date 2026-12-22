@@ -17,6 +17,7 @@
 
 #include "ek/conf_internal.h"
 #include "ek/core/def.h"
+#include "ek/core/err.h"
 
 #if EKCFG_STR == 1
 
@@ -40,7 +41,7 @@ struct ek_str
 /**
  * @brief 创建动态字符串
  * @param str 初始字符串内容（可为 NULL，表示创建空字符串）
- * @return 字符串对象指针，失败返回 NULL
+ * @return 成功返回字符串对象指针，失败返回 ek_err_ptr(-EINVAL / -ENOMEM)
  * @note 使用完毕后需调用 ek_str_free() 释放
  */
 ek_str_t *ek_str_create(const char *str);
@@ -107,7 +108,7 @@ int ek_str_cat(ek_str_t *dst, ek_str_t *src);
  * @param s 源字符串
  * @param start 起始索引（支持负数，-1 表示最后一个字符）
  * @param end 结束索引（不包含，支持负数）
- * @return 新的字符串对象，失败返回 NULL
+ * @return 成功返回新的字符串对象，失败返回 ek_err_ptr(-EINVAL / -ENOMEM)
  * @note 返回的字符串需要调用 ek_str_free() 释放
  */
 ek_str_t *ek_str_slice(const ek_str_t *s, int32_t start, int32_t end);

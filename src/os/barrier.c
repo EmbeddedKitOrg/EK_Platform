@@ -21,11 +21,11 @@
 
 ek_os_barrier_t *ek_os_barrier_create(uint32_t expected)
 {
-    if (ek_arch_in_isr()) return NULL;
-    if (!expected) return NULL;
+    if (ek_arch_in_isr()) return ek_err_ptr(-EPERM);
+    if (!expected) return ek_err_ptr(-EINVAL);
 
     ek_os_barrier_t *barrier = ek_malloc(sizeof(*barrier));
-    if (!barrier) return NULL;
+    if (!barrier) return ek_err_ptr(-ENOMEM);
 
     barrier->mem_owned = true;
     barrier->count = 0;
@@ -38,10 +38,10 @@ ek_os_barrier_t *ek_os_barrier_create(uint32_t expected)
 
 ek_os_barrier_t *ek_os_barrier_create_static(void *buf, size_t size, uint32_t expected)
 {
-    if (ek_arch_in_isr()) return NULL;
-    if (!buf || size < EK_OS_BARRIER_STATIC_BUF_SIZE) return NULL;
-    if (((uintptr_t)buf % alignof(ek_os_barrier_t)) != 0U) return NULL;
-    if (!expected) return NULL;
+    if (ek_arch_in_isr()) return ek_err_ptr(-EPERM);
+    if (!buf || size < EK_OS_BARRIER_STATIC_BUF_SIZE) return ek_err_ptr(-EINVAL);
+    if ((uintptr_t)buf % alignof(ek_os_barrier_t)) return ek_err_ptr(-EINVAL);
+    if (!expected) return ek_err_ptr(-EINVAL);
 
     ek_os_barrier_t *barrier = BARRIER_FROM_BUF(buf);
     barrier->mem_owned = false;
@@ -57,7 +57,7 @@ ek_os_barrier_t *ek_os_barrier_create_static(void *buf, size_t size, uint32_t ex
 
 static inline bool _barrier_valid(const ek_os_barrier_t *barrier)
 {
-    if (!barrier) return false;
+    if (ek_is_err_or_null(barrier)) return false;
     if (barrier->mem_owned) return true;
     return BARRIER_GET_MAGIC(barrier) == MAGIC;
 }

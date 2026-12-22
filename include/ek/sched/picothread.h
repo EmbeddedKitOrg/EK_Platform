@@ -19,6 +19,7 @@ extern "C"
 {
 #    endif
 
+#    include "ek/core/err.h"
 #    include "ek/container/list.h"
 
 #    if EKCFG_PICOTHREAD_SEM == 1
@@ -182,7 +183,7 @@ void ek_pt_init(void);
  * @param cb   回调函数
  * @param prio 优先级（数值越小优先级越高，范围为 0..EKCFG_PT_PRIO_LOWEST）
  * @param arg  用户参数
- * @return 微线程句柄，参数非法或内存不足时返回 NULL
+ * @return 成功返回微线程句柄，失败返回 ek_err_ptr(-EINVAL / -ENOMEM)
  */
 ek_pt_t *ek_pt_create(ek_pt_cb_t cb, uint8_t prio, void *arg);
 
@@ -398,7 +399,7 @@ ek_pt_t *ek_pt_active(void);
  * @brief 创建信号量
  *
  * @param count 初始计数
- * @return 信号量句柄，内存不足时返回 NULL
+ * @return 成功返回信号量句柄，失败返回 ek_err_ptr(-ENOMEM)
  */
 ek_pt_sem_t *ek_pt_sem_create(uint8_t count);
 
@@ -468,7 +469,7 @@ void ek_pt_sem_give(ek_pt_sem_t *sem);
  *
  * @param item_size   单条消息大小（字节）
  * @param item_amount 消息容量
- * @return 消息队列句柄，失败返回 NULL
+ * @return 成功返回消息队列句柄，失败返回 ek_err_ptr(-EINVAL / -ENOMEM)
  */
 ek_pt_msg_t *ek_pt_msg_create(size_t item_size, uint32_t item_amount);
 

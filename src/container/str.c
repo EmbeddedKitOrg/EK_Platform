@@ -22,19 +22,20 @@
 ek_str_t *ek_str_create(const char *str)
 {
     ek_str_t *s = ek_malloc(sizeof(ek_str_t));
-    if (s == NULL) return NULL;
+    if (!s) return ek_err_ptr(-ENOMEM);
 
     s->buf = NULL;
     s->cap = 0;
     s->len = 0;
 
     // 传入 NULL 则创建一个空的字符串
-    if (str == NULL) return s;
+    if (!str) return s;
 
-    if (ek_str_append(s, str) != 0)
+    int err = ek_str_append(s, str);
+    if (err < 0)
     {
         ek_free(s);
-        return NULL;
+        return ek_err_ptr(err);
     }
 
     return s;
@@ -42,7 +43,7 @@ ek_str_t *ek_str_create(const char *str)
 
 void ek_str_free(ek_str_t *s)
 {
-    if (s == NULL) return;
+    if (ek_is_err_or_null(s)) return;
 
     s->cap = 0;
     s->len = 0;
@@ -52,14 +53,14 @@ void ek_str_free(ek_str_t *s)
 
 void ek_str_clear(ek_str_t *s)
 {
-    if (s == NULL) return;
+    if (ek_is_err_or_null(s)) return;
 
     s->len = 0;
 }
 
 static int _str_ensure_cap(ek_str_t *s, uint32_t len)
 {
-    if (s == NULL) return -EINVAL;
+    if (ek_is_err_or_null(s)) return -EINVAL;
 
     if (s->cap >= len) return 0;
 
@@ -85,12 +86,12 @@ static int _str_ensure_cap(ek_str_t *s, uint32_t len)
 
 int ek_str_append_len(ek_str_t *s, const char *str, uint32_t len)
 {
-    if (s == NULL) return -EINVAL;
+    if (ek_is_err_or_null(s)) return -EINVAL;
 
     // 如果传入追加内容为空，并且字符长度也为空
     // 什么也不做
-    if (str == NULL && len == 0) return 0;
-    if (str == NULL || len == 0) return -EINVAL;
+    if (!str && !len) return 0;
+    if (!str || !len) return -EINVAL;
 
     EK_ERR_RETURN(_str_ensure_cap(s, s->len + len + 1));
     memcpy(s->buf + s->len, str, len);
@@ -103,7 +104,7 @@ int ek_str_append_len(ek_str_t *s, const char *str, uint32_t len)
 
 int ek_str_append_fmt(ek_str_t *s, const char *fmt, ...)
 {
-    if (s == NULL || fmt == NULL) return -EINVAL;
+    if (ek_is_err_or_null(s) || !fmt) return -EINVAL;
 
     // 获取格式化字符串的长度
     va_list args;
@@ -133,31 +134,32 @@ int ek_str_append(ek_str_t *s, const char *str)
 
 int ek_str_cat(ek_str_t *dst, ek_str_t *src)
 {
-    if (dst == NULL || src == NULL) return -EINVAL;
+    if (ek_is_err_or_null(dst) || ek_is_err_or_null(src)) return -EINVAL;
     return ek_str_append_len(dst, src->buf, src->len);
 }
 
 ek_str_t *ek_str_slice(const ek_str_t *s, int32_t start, int32_t end)
 {
-    if (s == NULL) return NULL;
+    if (ek_is_err_or_null(s)) return ek_err_ptr(-EINVAL);
 
     int32_t len = (int32_t)s->len;
 
     INDEX_CLAMP(start, len);
     INDEX_CLAMP(end, len);
 
-    if (start == end) return ek_str_create("");
+    if (start > end) return ek_err_ptr(-EINVAL);
+    if (start == end) return ek_str_create(NULL);
 
     uint32_t new_len = (uint32_t)(end - start);
 
     ek_str_t *new_s = ek_str_create(NULL);
-    if (new_s == NULL) return NULL;
+    if (ek_is_err(new_s)) return new_s;
 
     new_s->buf = ek_malloc(new_len + 1);
-    if (new_s->buf == NULL)
+    if (!new_s->buf)
     {
         ek_free(new_s);
-        return NULL;
+        return ek_err_ptr(-ENOMEM);
     }
 
     memcpy(new_s->buf, s->buf + start, new_len);
@@ -170,7 +172,7 @@ ek_str_t *ek_str_slice(const ek_str_t *s, int32_t start, int32_t end)
 
 int ek_str_reverse(ek_str_t *s)
 {
-    if (s == NULL || s->buf == NULL) return -EINVAL;
+    if (ek_is_err_or_null(s) || !s->buf) return -EINVAL;
 
     char *left = s->buf;
     char *right = s->buf + s->len - 1;
@@ -189,20 +191,20 @@ int ek_str_reverse(ek_str_t *s)
 
 const char *ek_str_get_cstring(ek_str_t *s)
 {
-    if (s == NULL || s->buf == NULL) return "";
+    if (ek_is_err_or_null(s) || !s->buf) return "";
     return s->buf;
 }
 
 uint32_t ek_str_get_len(ek_str_t *s)
 {
-    if (s == NULL) return 0U;
+    if (ek_is_err_or_null(s)) return 0U;
 
     return s->len;
 }
 
 uint32_t ek_str_get_cap(ek_str_t *s)
 {
-    if (s == NULL) return 0U;
+    if (ek_is_err_or_null(s)) return 0U;
 
     return s->cap;
 }

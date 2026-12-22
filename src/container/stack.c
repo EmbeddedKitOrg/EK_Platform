@@ -18,7 +18,7 @@
 
 static inline bool _stack_valid(const ek_stack_t *sk)
 {
-    if (!sk) return false;
+    if (ek_is_err_or_null(sk)) return false;
     if (!sk->mem_owned) return STACK_GET_MAGIC(sk) == STACK_MAGIC;
     return true;
 }
@@ -37,14 +37,14 @@ bool ek_stack_empty(ek_stack_t *sk)
 
 ek_stack_t *ek_stack_create_static(void *buf, size_t size, size_t item_size, uint32_t item_amount)
 {
-    if (!buf || item_size == 0U || item_amount == 0U) return NULL;
-    if (((uintptr_t)buf % alignof(ek_stack_t)) != 0U) return NULL;
+    if (!buf || !item_size || !item_amount) return ek_err_ptr(-EINVAL);
+    if ((uintptr_t)buf % alignof(ek_stack_t)) return ek_err_ptr(-EINVAL);
     // 防止总大小溢出
     if (item_amount > (SIZE_MAX - STACK_HDR - sizeof(ek_stack_t)) / item_size)
     {
-        return NULL;
+        return ek_err_ptr(-EINVAL);
     }
-    if (size < EK_STACK_STATIC_BUF_SIZE(item_size, item_amount)) return NULL;
+    if (size < EK_STACK_STATIC_BUF_SIZE(item_size, item_amount)) return ek_err_ptr(-EINVAL);
 
     ek_stack_t *sk = STACK_FROM_BUF(buf);
     sk->mem_owned = false;
@@ -57,17 +57,17 @@ ek_stack_t *ek_stack_create_static(void *buf, size_t size, size_t item_size, uin
 
 ek_stack_t *ek_stack_create(size_t item_size, uint32_t item_amount)
 {
-    if (item_amount == 0U || item_size == 0U) return NULL;
+    if (!item_amount || !item_size) return ek_err_ptr(-EINVAL);
     // 防止总大小溢出
     if (item_amount > (SIZE_MAX - sizeof(ek_stack_t)) / item_size)
     {
-        return NULL;
+        return ek_err_ptr(-EINVAL);
     }
 
     ek_stack_t *sk = (ek_stack_t *)ek_malloc(sizeof(ek_stack_t) + (size_t)item_amount * item_size);
-    if (sk == NULL)
+    if (!sk)
     {
-        return NULL;
+        return ek_err_ptr(-ENOMEM);
     }
 
     sk->mem_owned = true;

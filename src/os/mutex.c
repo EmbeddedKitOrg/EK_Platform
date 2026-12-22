@@ -21,10 +21,10 @@
 
 ek_os_mutex_t *ek_os_mutex_create(void)
 {
-    if (ek_arch_in_isr()) return NULL;
+    if (ek_arch_in_isr()) return ek_err_ptr(-EPERM);
 
     ek_os_mutex_t *mutex = ek_malloc(sizeof(*mutex));
-    if (!mutex) return NULL;
+    if (!mutex) return ek_err_ptr(-ENOMEM);
 
     mutex->lock_count = 0;
     mutex->mem_owned = true;
@@ -37,9 +37,9 @@ ek_os_mutex_t *ek_os_mutex_create(void)
 
 ek_os_mutex_t *ek_os_mutex_create_static(void *buf, size_t size)
 {
-    if (ek_arch_in_isr()) return NULL;
-    if (!buf || size < EK_OS_MUTEX_STATIC_BUF_SIZE) return NULL;
-    if (((uintptr_t)buf % alignof(ek_os_mutex_t)) != 0U) return NULL;
+    if (ek_arch_in_isr()) return ek_err_ptr(-EPERM);
+    if (!buf || size < EK_OS_MUTEX_STATIC_BUF_SIZE) return ek_err_ptr(-EINVAL);
+    if ((uintptr_t)buf % alignof(ek_os_mutex_t)) return ek_err_ptr(-EINVAL);
 
     ek_os_mutex_t *mutex = MUTEX_FROM_BUF(buf);
     MUTEX_SET_MAGIC(mutex, MAGIC);
@@ -55,7 +55,7 @@ ek_os_mutex_t *ek_os_mutex_create_static(void *buf, size_t size)
 
 static inline bool _mutex_valid(const ek_os_mutex_t *mutex)
 {
-    if (!mutex) return false;
+    if (ek_is_err_or_null(mutex)) return false;
     if (mutex->mem_owned) return true;
     return MUTEX_GET_MAGIC(mutex) == MAGIC;
 }
