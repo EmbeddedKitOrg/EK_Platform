@@ -80,6 +80,8 @@
 #    define EKCFG_HEAP_SECTION ".heap" /**< 堆内存所在链接器段 (如 ".tcmram") */
 #    define EKCFG_HEAP_SIZE    (4 * 1024) /**< 默认内存堆大小（字节），TLSF 索引参数在初始化时按堆大小自动计算 */
 #endif
+#define EKCFG_SLAB  (0) /**< 固定块大小分配器 (slab) */
+#define EKCFG_ARENA (0) /**< 线性区域分配器 (arena) */
 
 /* ========================================================================
  * 容器与工具模块

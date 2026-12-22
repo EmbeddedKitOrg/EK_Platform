@@ -26,6 +26,8 @@ set(EK_CORES_SRCS
 
 set(EK_MEM_SRCS
     ${CMAKE_CURRENT_SOURCE_DIR}/src/mem/heap.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/mem/slab.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/mem/arena.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/mem/static_alloc.c
 )
 

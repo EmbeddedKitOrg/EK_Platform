@@ -207,6 +207,8 @@ def render_ek_conf_h(kconf, config_name: str) -> str:
         if heap_section:
             _emit_str(lines, kconf, "EKCFG_HEAP_SECTION")
         _emit_int(lines, kconf, "EKCFG_HEAP_SIZE")
+    _emit_bool(lines, kconf, "EKCFG_SLAB")
+    _emit_bool(lines, kconf, "EKCFG_ARENA")
 
     lines.extend([
         "",

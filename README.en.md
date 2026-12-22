@@ -177,6 +177,8 @@ Attach a `POST_BUILD` step to a `SLOT0`-linked application target that invokes `
 
 | Macro | Default | Description |
 |---|---|---|
+| `EKCFG_SLAB` | `0` | Fixed-size block allocator (O(1) intrusive free list, lazy init, ISR-safe) |
+| `EKCFG_ARENA` | `0` | Linear arena allocator (O(1) bump-pointer aligned alloc, reset, and mark/rewind) |
 | `EKCFG_STR` / `EKCFG_STR_VIEW` | `0` | Dynamic string / Read-only string view |
 | `EKCFG_LIST` | `0` | Intrusive doubly circular linked list |
 | `EKCFG_VEC` | `0` | Type-safe dynamic array |

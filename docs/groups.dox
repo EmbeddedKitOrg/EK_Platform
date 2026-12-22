@@ -38,6 +38,12 @@
  *   @defgroup ek_mem_heap 实时内存堆 (heap.h)
  *   @brief 基于按实例参数化 TLSF 的实时内存分配接口、多池管理与独立命名堆（EK_DEFINE_HEAP）。
  *
+ *   @defgroup ek_mem_slab 固定块分配器 (slab.h)
+ *   @brief 基于侵入式空闲链表与懒初始化的 O(1) 中断安全定长块分配器（EK_DEFINE_SLAB）。
+ *
+ *   @defgroup ek_mem_arena 线性区域分配器 (arena.h)
+ *   @brief 基于单向游标的 O(1) 变长区域分配器，支持对齐分配、整块 reset 与 mark/rewind 回滚。
+ *
  *   @defgroup ek_mem_static_alloc 静态对象分配 (static_alloc.h)
  *   @brief 编译期静态对象链接器段登记、顺序常量与统一初始化入口。
  * @}

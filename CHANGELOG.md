@@ -6,6 +6,35 @@
 
 ## [Unreleased]
 
+### 新增
+
+- **独立命名内存堆与静态声明宏（`ek/mem/heap.h`）**（`include/ek/mem/heap.h`、`src/mem/heap.c`、`include/ek/mem/static_alloc.h`）：
+  - 新增独立 TLSF 内存堆句柄 `ek_heap_t`、按实例配置结构 `ek_heap_cfg_t`、统计快照 `ek_heap_stat_t`、静态对齐缓冲区宏 `EK_HEAP_STATIC_BUF()` 及静态注册顺序常量 `EK_STATIC_ALLOC_ORDER_HEAP`（`5`）。
+  - 新增完整独立堆实例接口：`ek_heap_min_size()`、`ek_heap_default()`、`ek_heap_create_static()`、`ek_heap_create_static_ex()`、`ek_heap_destroy()` / `ek_heap_destroy_safely()`、`ek_heap_alloc()`、`ek_heap_calloc()`、`ek_heap_memalign()`、`ek_heap_realloc()`、`ek_heap_free()` / `ek_heap_free_safely()`、`ek_heap_pool_add()`、`ek_heap_pool_remove()`、`ek_heap_get_total_size()`、`ek_heap_get_used()`、`ek_heap_get_unused()` 与单次加锁统计 `ek_heap_get_stat()`；原有默认堆接口保持 100% 向后兼容。
+  - 新增 `EK_DEFINE_HEAP()`、`EK_DEFINE_HEAP_IN()`、`EK_DEFINE_HEAP_EX()` 与 `EK_DEFINE_HEAP_IN_EX()` 链接器段静态注册宏，支持将多个独立内存堆分别放置到 `.bss`、`.tcmram`、`.sdram0_data` 等不同存储段，并按各实例容量自动推导或显式指定 `FL_INDEX_MAX` / `SL_INDEX_COUNT_LOG2`。
+- **固定块大小分配器（`ek/mem/slab.h`）**（`include/ek/mem/slab.h`、`src/mem/slab.c`、`include/ek/mem/static_alloc.h`、`CMakeLists.txt`、`include/ek/conf_internal.h`、`ek_conf_template.h`、`src/mem/Kconfig.mem`、`tools/menuconfig.py`、`Doxyfile`、`docs/groups.dox`）：
+  - 新增可选配置项 `EKCFG_SLAB`（默认 `0`），接入 Kconfig、`menuconfig.py` 与 Doxygen `ek_mem_slab` 分组，并新增静态注册顺序常量 `EK_STATIC_ALLOC_ORDER_SLAB`（`6`）。
+  - 采用侵入式单链表与懒初始化水位线（`bump`）实现严格 O(1) 初始化、分配与释放，每块零额外元数据开销且无外部碎片；内置关中断临界区保护（允许线程与中断上下文安全调用）、释放地址边界与步长对齐校验及生命周期魔数防误用。
+  - 提供 `EK_SLAB_STRIDE()`、`EK_SLAB_STATIC_BUF()`、`ek_slab_create()`、`ek_slab_destroy()`、`ek_slab_alloc()`、`ek_slab_free()` / `ek_slab_free_safely()`、`ek_slab_total()` / `used()` / `unused()` / `peak()` 及静态自动注册宏 `EK_DEFINE_SLAB()` / `EK_DEFINE_SLAB_IN()`（懒初始化阶段不提前读写目标段内存）。
+- **线性区域分配器（`ek/mem/arena.h`）**（`include/ek/mem/arena.h`、`src/mem/arena.c`、`CMakeLists.txt`、`include/ek/conf_internal.h`、`ek_conf_template.h`、`src/mem/Kconfig.mem`、`tools/menuconfig.py`、`Doxyfile`、`docs/groups.dox`）：
+  - 新增可选配置项 `EKCFG_ARENA`（默认 `0`），接入 Kconfig、`menuconfig.py` 与 Doxygen `ek_mem_arena` 分组。
+  - 面向单线程/单次事务临时内存场景提供无锁 O(1) 线性推进分配器，支持指定对齐分配 `ek_arena_alloc_aligned()`、默认 `alignof(max_align_t)` 对齐分配 `ek_arena_alloc()`、清零数组分配 `ek_arena_calloc()`（内置对齐与乘法溢出防护）、整块回收 `ek_arena_reset()`、局部回滚存档点 `ek_arena_mark()` / `ek_arena_rewind()`、`ek_arena_total()` / `used()` / `unused()` / `peak()` 状态查询及 `EK_ARENA_STATIC_BUF()` 辅助宏。
+
+### 变更
+
+- **第三方 TLSF 源码解耦与按实例运行时参数化**（`third_party/tlsf/tlsf.h`、`third_party/tlsf/tlsf.c`、`src/mem/heap.c`、`README.md`、`README.en.md`）：
+  - 剥离 `third_party/tlsf` 对 `ek/conf_internal.h` 及 `EKCFG_*` 宏的耦合，精简无用编译器分支与 `_DEBUG` 测试代码；诊断输出接入 `ek_log`（不再直接调用 `printf`），独立编译时自动退化为空实现。
+  - 将 TLSF 的 `FL_INDEX_MAX`（`10..30`）与 `SL_INDEX_COUNT_LOG2`（`1..5`）由全局编译期常量升级为 `control_t` 实例字段并动态排布紧凑 `blocks[]` 矩阵；相应更新 `tlsf_create()`、`tlsf_create_with_pool()`、`tlsf_size()`、`tlsf_block_size_max()` 签名，新增 `tlsf_size_of()` 与 `tlsf_block_size_max_of()`。
+  - 堆管理层改由内部函数 `_heap_resolve_params()` 在运行时按实例容量自动推导最优 `FL` / `SL`，同步更新中英文 `README.md` / `README.en.md` 内存子系统说明。
+
+### 修复
+
+- **修复上游 TLSF `tlsf_add_pool()` 边界检查隐患**（`third_party/tlsf/tlsf.c`）：修正 `pool_bytes == block_size_max` 时可能引发 `sl_bitmap[FL_INDEX_COUNT]` 越界写的问题（收紧为 `pool_bytes >= max_size`），并补充 `bytes <= pool_overhead` 下溢保护。
+
+### 破坏性变更
+
+- **移除全局编译期 TLSF 参数配置宏与 Kconfig 选项**（`include/ek/conf_internal.h`、`ek_conf_template.h`、`src/mem/Kconfig.mem`、`tools/menuconfig.py`）：移除 `EKCFG_HEAP_MAX_POOL_SIZE`、`EKCFG_TLSF_FL_INDEX_MAX`、`EKCFG_TLSF_SL_INDEX_COUNT_LOG2`、`EKCFG_KCONF_TLSF_ADVANCED` 及内部推导宏 `_EK_TLSF_FL_MAX_AUTO` / `_EK_TLSF_SL_LOG2_AUTO`，相关参数改为运行时自动推导或按实例配置（`ek_heap_cfg_t` / `EK_DEFINE_HEAP*_EX`）；直接调用底层 `tlsf_create*()` / `tlsf_size()` / `tlsf_block_size_max()` 的外部代码须同步补充 `fl_index_max` / `sl_index_count_log2` 参数。
+
 ## [7.5.0] - 2026-12-21
 
 ### 新增

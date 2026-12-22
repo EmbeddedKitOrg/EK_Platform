@@ -177,6 +177,8 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 
 | 宏 | 默认值 | 说明 |
 |---|---|---|
+| `EKCFG_SLAB` | `0` | 固定块大小分配器（O(1) 侵入式空闲链表、懒初始化、中断安全） |
+| `EKCFG_ARENA` | `0` | 线性区域分配器（O(1) 单向游标对齐分配、reset 与 mark/rewind 回滚） |
 | `EKCFG_STR` / `EKCFG_STR_VIEW` | `0` | 动态字符串 / 只读字符串视图 |
 | `EKCFG_LIST` | `0` | 侵入式双向循环链表 |
 | `EKCFG_VEC` | `0` | 类型安全动态数组 |

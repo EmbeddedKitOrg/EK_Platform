@@ -29,4 +29,18 @@ menu "Memory & Allocator"
 
     endif # EKCFG_HEAP_TLSF
 
+    config EKCFG_SLAB
+        bool "Fixed-size block allocator (slab)"
+        default n
+        help
+            Enable O(1) fixed-size block allocator (ek/mem/slab.h) with
+            intrusive free list, lazy initialization, and ISR safety.
+
+    config EKCFG_ARENA
+        bool "Linear arena allocator (arena)"
+        default n
+        help
+            Enable O(1) bump-pointer arena allocator (ek/mem/arena.h) with
+            aligned allocation, reset, and mark/rewind rollback.
+
 endmenu

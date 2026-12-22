@@ -90,6 +90,8 @@ PREDEFINED             = __DOXYGEN__=1 \
                          EKCFG_ARCH_IRQ_COUNT=91 \
                          EKCFG_HEAP_TLSF=1 \
                          EKCFG_HEAP_SIZE=30720 \
+                         EKCFG_SLAB=1 \
+                         EKCFG_ARENA=1 \
                          EKCFG_STR=1 \
                          EKCFG_STR_VIEW=1 \
                          EKCFG_LIST=1 \
