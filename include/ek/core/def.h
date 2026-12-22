@@ -16,7 +16,7 @@
 
 /* ========== 软件版本号 ========== */
 #define EK_VERSION_MAJOR 7
-#define EK_VERSION_MINOR 5
+#define EK_VERSION_MINOR 6
 #define EK_VERSION_PATCH 0
 
 #include "ek/core/compiler.h"

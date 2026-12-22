@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [7.6.0] - 2026-12-22
+
 ### 新增
 
 - **独立命名内存堆与静态声明宏（`ek/mem/heap.h`）**（`include/ek/mem/heap.h`、`src/mem/heap.c`、`include/ek/mem/static_alloc.h`）：
@@ -22,6 +24,7 @@
 
 ### 变更
 
+- 版本宏更新：`EK_VERSION_MINOR` 5 → 6、`EK_VERSION_PATCH` 0（`7.6.0`）；同步更新 `Doxyfile` 默认版本号为 `v7.6.0`。
 - **RTOS 内核三层目录分级与架构重构**（`src/os/os_priv.h`、`src/os/core/{timeout,sched,waitq,thread,kernel}.c`、`src/os/sync/{mutex,condvar,sem,rwlock,barrier}.c`、`src/os/ipc/{fifo,msgq,workq}.c`、`CMakeLists.txt`、`README.md`、`README.en.md`）：
   - 将 `src/os/` 划分为 `core/`（内核机制与线程核心）、`sync/`（同步原语）、`ipc/`（通信与异步执行）三层目录，保留单一分层契约头 `src/os/os_priv.h`（通过 `CMakeLists.txt` 的 `PRIVATE` 包含路径提供，不向外部暴露），对外公开头文件 `include/ek/os/*.h` 与汇编上下文切换接口（`context.S`）保持 100% 兼容。
   - 将原 `kernel.c` 拆分为 4 个单向依赖模块：`timeout.c`（Tickless 64 位单调时钟、通用侵入式 `os_timeout_t` 超时链表与嵌套延迟批量硬件闹钟同步）、`sched.c`（就绪队列与位图、线程状态机、调度判决与单一收口时间片策略）、`waitq.c`（优先级有序等待队列原语）与瘦身后的 `kernel.c`（启动装配、Idle 线程、栈溢出检测与顶层查询）。
@@ -485,4 +488,5 @@
 [7.4.0]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.3.0...v7.4.0
 [7.4.1]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.4.0...v7.4.1
 [7.5.0]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.4.1...v7.5.0
-[Unreleased]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.5.0...HEAD
+[7.6.0]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.5.0...v7.6.0
+[Unreleased]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.6.0...HEAD
