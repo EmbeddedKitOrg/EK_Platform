@@ -129,7 +129,7 @@ struct os_thread
 };
 
 /* ========================================================================
- * 1. Tickless 超时核心（core/timeout.c）
+ * 1. Tickless 超时核心（kernel/timeout.c）
  * ======================================================================== */
 
 /**
@@ -197,7 +197,7 @@ void os_timeout_defer_end_locked(void);
 void os_timeout_announce_isr(void);
 
 /* ========================================================================
- * 2. 调度器与线程状态机（core/sched.c）
+ * 2. 调度器与线程状态机（kernel/sched.c）
  * ======================================================================== */
 
 extern os_thread_t *g_next_thrd; /**< 汇编上下文切换目标线程指针 */
@@ -278,7 +278,7 @@ void os_sched_reschedule_locked(void);
 void os_sched_yield_locked(void);
 
 /* ========================================================================
- * 3. 等待队列原语（core/waitq.c）
+ * 3. 等待队列原语（kernel/waitq.c）
  * ======================================================================== */
 
 /**
@@ -388,7 +388,7 @@ void os_mutex_on_thread_dead_locked(os_thread_t *thrd);
 void os_mutex_wait_morph_locked(os_thread_t *thrd, ek_os_mutex_t *mutex);
 
 /* ========================================================================
- * 6. 内核诊断与内置服务（core/kernel.c / ipc/workq.c）
+ * 6. 内核诊断与内置服务（kernel/kernel.c / ipc/workq.c）
  * ======================================================================== */
 
 #    if EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK > 0

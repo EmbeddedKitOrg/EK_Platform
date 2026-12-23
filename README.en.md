@@ -10,7 +10,7 @@ A lightweight embedded C foundation library (v7) for resource-constrained MCUs, 
 - **`mem`**: TLSF independent named heaps, fixed-block allocator (`slab`), linear arena allocator (`arena`), static object registration
 - **`container`**: Intrusive list, vector, string, string view, ring buffer, byte stream buffer (`streambuf`), stack, snapshot, bitstream, shared pointer
 - **`sched`**: Event-driven scheduler (`evoke`), cooperative microthreads (`picothread`)
-- **`os`**: Built-in tickless preemptive RTOS kernel (layered into `core` / `sync` / `ipc`: generic tickless timeout queue, priority scheduler & time-slicing, wait queues, threads, mutexes with priority inheritance, condvars with wait morphing, semaphores, rwlocks, barriers, message queues, FIFO, work queues)
+- **`os`**: Built-in tickless preemptive RTOS kernel (layered into `kernel` / `core` / `sync` / `ipc`: generic tickless timeout queue, priority scheduler & time-slicing, wait queues, threads, mutexes with priority inheritance, condvars with wait morphing, semaphores, rwlocks, barriers, message queues, FIFO, work queues)
 - **`dev`**: Device framework, serial, I2C / SPI bus
 - **`vfs`**: Virtual File System
 - **`shell`**: Command-line Shell
@@ -102,7 +102,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 
 ### 4. Direct Source Integration without CMake (Optional)
 
-- **Include Paths**: `include/`, `third_party/tlsf/`, `third_party/lwprintf/inc/`, plus the directories containing `ek_conf.h` and `ek_soc.h`; when `EKCFG_OS=1`, also add `src/os/` as a private include path so `src/os/{core,sync,ipc}/*.c` can locate `os_priv.h`.
+- **Include Paths**: `include/`, `third_party/tlsf/`, `third_party/lwprintf/inc/`, plus the directories containing `ek_conf.h` and `ek_soc.h`; when `EKCFG_OS=1`, also add `src/os/` as a private include path so `src/os/{kernel,core,sync,ipc}/*.c` can locate `os_priv.h`.
 - **Sources**: `src/**/*.c`, `third_party/tlsf/tlsf.c`, `third_party/lwprintf/lwprintf.c`, `port/arch/stub/arch_stub.c`, and the matching `port/arch/<arch>/*`, `port/clib/*`, and `port/startup/cortexm/startup.S`.
 - **Required Compile Definitions** (for both C and ASM): `-DEK_CONF_PATH="ek_conf.h"`, plus `-DEK_SOC_PATH="ek_soc.h"` on Cortex-M.
 

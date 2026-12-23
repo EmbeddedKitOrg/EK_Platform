@@ -10,7 +10,7 @@
 - **`mem`**：TLSF 独立命名内存堆、固定块分配器（`slab`）、线性区域分配器（`arena`）、静态对象注册
 - **`container`**：链表、动态数组、字符串、字符串视图、环形缓冲区、字节流缓冲区（`streambuf`）、栈、快照、比特流、共享指针
 - **`sched`**：事件驱动调度器（`evoke`）、协作式微线程（`picothread`）
-- **`os`**：内置无滴答抢占式 RTOS 内核（按 `core` / `sync` / `ipc` 三层划分：通用 Tickless 超时队列、优先级调度与时间片、等待队列、线程、互斥量/优先级继承、条件变量/Wait Morphing、信号量、读写锁、屏障、消息队列、FIFO、工作队列）
+- **`os`**：内置无滴答抢占式 RTOS 内核（按 `kernel` / `core` / `sync` / `ipc` 四层划分：通用 Tickless 超时队列、优先级调度与时间片、等待队列、线程、互斥量/优先级继承、条件变量/Wait Morphing、信号量、读写锁、屏障、消息队列、FIFO、工作队列）
 - **`dev`**：设备驱动框架、串口、I2C / SPI 总线
 - **`vfs`**：虚拟文件系统
 - **`shell`**：命令行解释器
@@ -102,7 +102,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 
 ### 4. 非 CMake 直接集成（可选）
 
-- **Include 路径**：`include/`、`third_party/tlsf/`、`third_party/lwprintf/inc/`，以及 `ek_conf.h`、`ek_soc.h` 所在目录；启用 `EKCFG_OS=1` 时另需将 `src/os/` 加入私有 Include 路径（供 `src/os/{core,sync,ipc}/*.c` 引用 `os_priv.h`）。
+- **Include 路径**：`include/`、`third_party/tlsf/`、`third_party/lwprintf/inc/`，以及 `ek_conf.h`、`ek_soc.h` 所在目录；启用 `EKCFG_OS=1` 时另需将 `src/os/` 加入私有 Include 路径（供 `src/os/{kernel,core,sync,ipc}/*.c` 引用 `os_priv.h`）。
 - **源文件**：`src/**/*.c`、`third_party/tlsf/tlsf.c`、`third_party/lwprintf/lwprintf.c`，以及 `port/arch/stub/arch_stub.c` 和对应平台的 `port/arch/<arch>/*`、`port/clib/*`、`port/startup/cortexm/startup.S`。
 - **必需编译宏**（C 与 ASM 均需添加）：`-DEK_CONF_PATH="ek_conf.h"`，Cortex-M 还需 `-DEK_SOC_PATH="ek_soc.h"`。
 
