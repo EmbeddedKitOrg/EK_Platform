@@ -6,6 +6,23 @@
 
 ## [Unreleased]
 
+## [7.7.0] - 2026-12-25
+
+### 新增
+
+- **RTOS 事件标志组同步原语（`ek/os/event.h`）**（`include/ek/os/event.h`、`src/os/sync/event.c`、`include/ek/mem/static_alloc.h`、`CMakeLists.txt`、`README.md`、`README.en.md`）：
+  - 新增 32 位事件标志组对象 `ek_os_event_t`，支持内核堆动态创建 `ek_os_event_create()` 与调用者缓冲区静态创建 `ek_os_event_create_static()`（配套 `EK_OS_EVENT_STATIC_BUF_SIZE`、`EK_OS_EVENT_STATIC_BUF()` 及自动注册宏 `EK_DEFINE_OS_EVENT()` / `EK_STATIC_ALLOC_ORDER_OS_EVENT`（`59`）），失败统一返回 `ek_err_ptr(-EXXX)`，静态对象销毁后通过生命周期魔数拒绝后续访问。
+  - 提供按任意位等待 `ek_os_event_wait()`（OR）与按全部位等待 `ek_os_event_wait_all()`（AND），支持非阻塞（`timeout == 0` 返回 `-EAGAIN`）、Tickless 相对超时（`-ETIMEDOUT`）、线程打断（`-EINTR`）与对象销毁取消（`-ECANCELED`），可选返回本次命中的期望位图 `got`（`bits & events`）并在条件满足时原子清位（`reset`）。
+  - 提供中断安全的写事件接口 `ek_os_event_post()`（增量按位或置位）、`ek_os_event_set()`（全量覆写）、`ek_os_event_set_masked()`（按掩码原子更新局部事件位）与 `ek_os_event_clear()`（清位）；触发时按快照广播唤醒全部满足条件的等待者，统一汇总清位并在 `os_timeout_defer` 区间内合并硬件闹钟重编。
+- **等待队列定向唤醒原语 `os_waitq_wake_thread_locked()`**（`src/os/kernel/waitq.c`、`src/os/os_priv.h`、`src/os/core/thread.c`、`src/os/sync/mutex.c`、`src/os/sync/rwlock.c`）：
+  - 新增定向摘除并唤醒指定等待线程的内核原语 `os_waitq_wake_thread_locked()`，供事件标志组按条件挑选唤醒使用，并同步收口 `thread.c`、`mutex.c`、`rwlock.c` 中重复的节点摘除与取消阻塞操作。
+
+### 变更
+
+- 版本宏更新：`EK_VERSION_MINOR` 6 → 7、`EK_VERSION_PATCH` 0（`7.7.0`）；同步更新 `Doxyfile` 默认版本号为 `v7.7.0`。
+- **平级拆分 `src/os/kernel/` 目录**（`src/os/kernel/{kernel,sched,timeout,waitq}.c`、`src/os/os_priv.h`、`CMakeLists.txt`、`README.md`、`README.en.md`）：
+  - 将原 `src/os/core/` 中的内核底层机制（`kernel.c`、`sched.c`、`timeout.c`、`waitq.c`）平级拆出至 `src/os/kernel/`，`src/os/core/` 专注线程管理与 TID 表，形成 `kernel` / `core` / `sync` / `ipc` 四层目录结构，并同步更新构建脚本与中英文文档。
+
 ## [7.6.0] - 2026-12-22
 
 ### 新增
