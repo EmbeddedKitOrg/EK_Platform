@@ -20,6 +20,12 @@ static void _waitq_timeout_cb(os_timeout_t *t, uint64_t now)
     os_sched_reschedule_locked();
 }
 
+void os_waitq_wake_thread_locked(os_thread_t *thrd, int err)
+{
+    ek_list_remove(&thrd->wait.node);
+    os_sched_unblock_locked(thrd, err);
+}
+
 void os_waitq_enqueue_locked(ek_list_node_t *wait_list, os_thread_t *thrd)
 {
     ek_list_node_t *pnode = NULL;

@@ -282,6 +282,11 @@ void os_sched_yield_locked(void);
  * ======================================================================== */
 
 /**
+ * @brief 将指定线程从所在等待队列摘除并唤醒（不触发调度）
+ */
+void os_waitq_wake_thread_locked(os_thread_t *thrd, int err);
+
+/**
  * @brief 将指定线程按当前有效优先级升序插入等待队列
  * @note 调用前必须已持 ek_os_kernel_spin_lock()
  */

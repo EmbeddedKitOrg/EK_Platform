@@ -478,8 +478,7 @@ int ek_os_thread_interrupt(int tid)
     {
         os_timeout_defer_begin_locked();
         os_mutex_on_thread_cancel_wait_locked(thrd);
-        ek_list_remove(&thrd->wait.node);
-        os_sched_unblock_locked(thrd, -EINTR);
+        os_waitq_wake_thread_locked(thrd, -EINTR);
         os_sched_reschedule_locked();
         os_timeout_defer_end_locked();
     }

@@ -37,8 +37,7 @@ static bool _mutex_wake_all_locked(ek_os_mutex_t *mutex, int err)
     {
         os_thread_t *thrd = EK_CONTAINER_OF(pos, os_thread_t, wait.node);
         thrd->lock.waiting_lock = NULL;
-        ek_list_remove(&thrd->wait.node);
-        os_sched_unblock_locked(thrd, err);
+        os_waitq_wake_thread_locked(thrd, err);
         woke = true;
     }
     os_timeout_defer_end_locked();
@@ -130,13 +129,12 @@ void os_mutex_release_locked(ek_os_mutex_t *mutex)
     if (!ek_list_is_empty(&mutex->wait_list))
     {
         os_thread_t *next = EK_CONTAINER_OF(ek_list_get_first(&mutex->wait_list), os_thread_t, wait.node);
-        ek_list_remove(&next->wait.node);
         next->lock.waiting_lock = NULL;
 
         mutex->owner = next;
         mutex->lock_count = 1U;
         ek_list_insert_tail(&next->lock.owned_list, &mutex->owner_node);
-        os_sched_unblock_locked(next, 0);
+        os_waitq_wake_thread_locked(next, 0);
     }
     else
     {

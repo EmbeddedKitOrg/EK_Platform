@@ -166,8 +166,7 @@ static inline bool _rwlock_wakeup_locked(ek_os_rwlock_t *rwlock)
     {
         ek_list_node_t *header = ek_list_get_first(&rwlock->w_wait);
         os_thread_t *thrd = EK_CONTAINER_OF(header, os_thread_t, wait.node);
-        ek_list_remove(&thrd->wait.node);
-        os_sched_unblock_locked(thrd, 0);
+        os_waitq_wake_thread_locked(thrd, 0);
         rwlock->w_owner = thrd;
         return true;
     }
