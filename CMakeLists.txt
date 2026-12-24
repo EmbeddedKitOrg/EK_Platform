@@ -69,6 +69,7 @@ set(EK_OS_SRCS
     ${CMAKE_CURRENT_SOURCE_DIR}/src/os/kernel/waitq.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/os/kernel/kernel.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/os/core/thread.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/os/sync/event.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/os/sync/mutex.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/os/sync/condvar.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/os/sync/sem.c

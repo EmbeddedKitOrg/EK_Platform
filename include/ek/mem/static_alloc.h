@@ -80,6 +80,7 @@ typedef struct
 #    define EK_STATIC_ALLOC_ORDER_OS_FIFO    (56)
 #    define EK_STATIC_ALLOC_ORDER_OS_WORKQ   (57)
 #    define EK_STATIC_ALLOC_ORDER_OS_RWLOCK  (58)
+#    define EK_STATIC_ALLOC_ORDER_OS_EVENT   (59)
 
 #    define _EK_STATIC_ALLOC_JOIN2(a, b)     a##b
 #    define _EK_STATIC_ALLOC_JOIN(a, b)      _EK_STATIC_ALLOC_JOIN2(a, b)
