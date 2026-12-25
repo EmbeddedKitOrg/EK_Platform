@@ -83,7 +83,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 - **标准 IO 适配（`ek/core/io.h`）**：
   - **开启 VFS（`EKCFG_VFS=1`）**：标准流直接路由到 VFS `fd 0/1/2`；在 `ek_conf.h` 中定义 `#define EKCFG_IO_CONSOLE_PATH "/dev/uart0"` 可在 `ek_io_init()` 启动阶段自动绑定 `stdin/stdout/stderr`，运行期可通过 `ek_vfs_bind_fd()` / `ek_vfs_bind_stdio()` 热重定向。
   - **关闭 VFS（`EKCFG_VFS=0`）**：通过 `ek_io_set_ops(&ops)` 注册 `ek_io_ops_t`（`put_ch` / `get_ch` / `write` / `read`）即可接管 `ek_printf` / `printf`。
-- **接入内置 RTOS（`EKCFG_OS=1`）**：实现 `ek_os_timer_ops_t`（`now` 与 `set_timeout`），在定时闹钟中断中调用 `ek_os_kernel_announce_isr()`，并在 `main()` 中通过 `ek_os_kernel_start(&timer_ops)` 启动调度器。BSP 可直接引入 [ek/os/timer_ext.h](include/ek/os/timer_ext.h) 提供的内联助手（`ek_os_timer_ext_t` / `sync_overflow` / `now` / `calc_target` / `is_expired`），将 16/24/32 位硬件计数器零开销扩展为 64 位单调时钟与单次比较闹钟。
+- **接入内置 RTOS（`EKCFG_OS=1`）**：实现 `ek_os_timer_ops_t`（`now` 与 `set_timeout`），在定时闹钟中断中调用 `ek_os_kernel_announce_isr()`，并在 `main()` 中通过 `ek_os_kernel_start(&timer_ops)` 启动调度器。BSP 可直接引入 [ek/os/tickless.h](include/ek/os/tickless.h) 提供的内联助手（`ek_os_tickless_t` / `sync_overflow` / `now` / `calc_target` / `is_expired`），将 16/24/32 位硬件计数器零开销扩展为 64 位单调时钟与单次比较闹钟。
 - **双槽 Bootloader（`EKCFG_BOOT=1`）**：
   - 在 `ek_board.h` 中将整片 `EKLD_FLASH_*` 替换为 `EKLD_BOOT_*`、`EKLD_SLOT0_*` 与 `EKLD_SLOT1_*` 分区；若备选槽 `SLOT1` 位于普通非 XIP 片外 SPI Flash，可设置 `EKLD_SLOT1_EXTERNAL=1`。
   - **Bootloader 镜像（`EKCFG_BOOT_ROLE=0`）**：在用户代码覆写 `ek_boot_main(void)`，初始化所需外设后组装 `ek_boot_ops_t`（按 `.slot0`/`.slot1` 组合 `ek_boot_flash_ops_t`）并调用 `ek_boot_run(&boot_ops)`。

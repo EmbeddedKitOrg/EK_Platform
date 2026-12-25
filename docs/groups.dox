@@ -146,7 +146,7 @@
  *   @defgroup ek_os_kernel 内核调度与时间 (kernel.h)
  *   @brief 调度器启停、无滴答时间基、临界区、调度器锁、线程查询与内核钩子。
  *
- *   @defgroup ek_os_timer_ext 定时器位宽扩展助手 (timer_ext.h)
+ *   @defgroup ek_os_tickless 无滴答定时器扩展助手 (tickless.h)
  *   @brief 将 1..32 位递增硬件定时器扩展为 64 位单调时钟与单次比较闹钟的内联辅助函数。
  *
  *   @defgroup ek_os_thread 线程管理 (thread.h)
