@@ -271,7 +271,7 @@ int ek_os_thread_suspend(int tid)
         os_mutex_on_thread_cancel_wait_locked(thrd);
         ek_list_remove(&thrd->wait.node);
         os_sched_suspend_locked(thrd);
-        if (thrd == g_cur_thrd || thrd == g_next_thrd)
+        if (thrd == os_sched_current_thread() || thrd == g_next_thrd)
         {
             os_sched_reschedule_locked();
         }
@@ -342,7 +342,7 @@ int ek_os_thread_join(int tid, int64_t timeout, void **retval)
 {
     if (ek_arch_in_isr()) return -EPERM;
 
-    os_thread_t *cur = g_cur_thrd;
+    os_thread_t *cur = os_sched_current_thread();
     if (!cur) return -EPERM;
     if (tid == cur->tid) return -EDEADLK;
 
@@ -394,7 +394,7 @@ int ek_os_thread_join(int tid, int64_t timeout, void **retval)
 __EK_NO_RETURN void ek_os_thread_exit(void *retval)
 {
     uint32_t flags = ek_os_kernel_spin_lock();
-    os_thread_t *cur = g_cur_thrd;
+    os_thread_t *cur = os_sched_current_thread();
 
     if (cur && !os_thread_is_idle(cur))
     {
@@ -412,7 +412,7 @@ int ek_os_thread_yield(void)
     if (ek_arch_in_isr()) return -EPERM;
 
     uint32_t flags = ek_os_kernel_spin_lock();
-    os_thread_t *cur = g_cur_thrd;
+    os_thread_t *cur = os_sched_current_thread();
     if (!cur || cur->sched.state != EK_OS_THREAD_RUNNING || os_thread_is_idle(cur) || cur->sched.sched_lock)
     {
         ek_os_kernel_spin_unlock(flags);
@@ -433,7 +433,7 @@ int ek_os_thread_sleep(int64_t timeout)
     if (!timeout) return 0;
 
     uint32_t flags = ek_os_kernel_spin_lock();
-    os_thread_t *cur = g_cur_thrd;
+    os_thread_t *cur = os_sched_current_thread();
     if (!cur || os_thread_is_idle(cur))
     {
         ek_os_kernel_spin_unlock(flags);
@@ -501,7 +501,7 @@ int ek_os_thread_abort(int tid)
         return err;
     }
 
-    bool is_self = (thrd == g_cur_thrd);
+    bool is_self = (thrd == os_sched_current_thread());
     if (!is_self && thrd->sched.sched_lock)
     {
         ek_os_kernel_spin_unlock(flags);

@@ -448,7 +448,7 @@ int ek_os_workq_cancel_sync(ek_os_work_t *w, int64_t timeout)
 
     uint32_t flags = ek_os_kernel_spin_lock();
 
-    const os_thread_t *thrd = g_cur_thrd;
+    const os_thread_t *thrd = os_sched_current_thread();
     if (!thrd || os_thread_is_idle(thrd))
     {
         ek_os_kernel_spin_unlock(flags);
@@ -538,7 +538,7 @@ int ek_os_workq_flush(ek_os_workq_t *wq, int64_t timeout)
         return err;
     }
 
-    const os_thread_t *thrd = g_cur_thrd;
+    const os_thread_t *thrd = os_sched_current_thread();
     if (!thrd || os_thread_is_idle(thrd))
     {
         ek_os_kernel_spin_unlock(flags);

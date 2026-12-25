@@ -215,12 +215,12 @@ void os_sched_init(void);
 void os_sched_start_first_locked(void);
 
 /**
- * @brief 获取当前有效运行线程（若存在已裁决但尚未 PendSV 切入的 g_next_thrd 则返回它）
- * @note 调用前必须已持 ek_os_kernel_spin_lock()
+ * @brief 获取当前正在 CPU 上运行的线程（当前调用栈所属线程）
+ * @note 始终返回实际运行线程 g_cur_thrd，不会返回尚未 PendSV 切入的 g_next_thrd
  */
-static inline os_thread_t *os_sched_cur_thread_locked(void)
+static inline os_thread_t *os_sched_current_thread(void)
 {
-    return g_next_thrd ? g_next_thrd : g_cur_thrd;
+    return g_cur_thrd;
 }
 
 /**

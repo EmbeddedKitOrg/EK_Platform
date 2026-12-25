@@ -130,7 +130,7 @@ int ek_os_fifo_get(ek_os_fifo_t *fifo, void **data, int64_t timeout)
         return -EAGAIN;
     }
 
-    os_thread_t *cur = g_cur_thrd;
+    os_thread_t *cur = os_sched_current_thread();
     if (!cur || os_thread_is_idle(cur))
     {
         ek_os_kernel_spin_unlock(flags);

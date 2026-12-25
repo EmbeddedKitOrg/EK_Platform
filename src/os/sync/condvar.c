@@ -82,7 +82,7 @@ int ek_os_condvar_wait(ek_os_condvar_t *condvar, ek_os_mutex_t *mutex, int64_t t
 
     uint32_t flags = ek_os_kernel_spin_lock();
 
-    os_thread_t *cur = g_cur_thrd;
+    os_thread_t *cur = os_sched_current_thread();
 
     if (!cur || os_thread_is_idle(cur) || (os_thread_t *)mutex->owner != cur)
     {
@@ -137,7 +137,7 @@ static bool _condvar_wake_one_locked(ek_os_condvar_t *condvar)
     if (mtx && os_mutex_valid(mtx) && mtx->owner)
     {
         os_mutex_wait_morph_locked(thrd, mtx);
-        return ((os_thread_t *)mtx->owner != g_cur_thrd);
+        return ((os_thread_t *)mtx->owner != os_sched_current_thread());
     }
 
     os_waitq_wake_one_locked(&condvar->wait_list, 0);

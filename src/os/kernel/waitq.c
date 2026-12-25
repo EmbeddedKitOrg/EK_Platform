@@ -45,7 +45,7 @@ void os_waitq_requeue_locked(ek_list_node_t *wait_list, os_thread_t *thrd)
 
 int os_waitq_wait_locked(ek_list_node_t *wait_list, int64_t timeout, uint32_t irq_flags)
 {
-    os_thread_t *cur = g_cur_thrd;
+    os_thread_t *cur = os_sched_current_thread();
     if (!cur || os_thread_is_idle(cur))
     {
         ek_os_kernel_spin_unlock(irq_flags);

@@ -101,7 +101,7 @@ int ek_os_msgq_send(ek_os_msgq_t *msgq, const void *item, int64_t timeout)
     if (ek_arch_in_isr()) timeout = 0;
     else
     {
-        os_thread_t *cur = g_cur_thrd;
+        os_thread_t *cur = os_sched_current_thread();
         if (!cur || os_thread_is_idle(cur)) return -EPERM;
     }
 
@@ -151,7 +151,7 @@ int ek_os_msgq_recv(ek_os_msgq_t *msgq, void *item, int64_t timeout)
     if (!_msgq_valid(msgq)) return -ENOENT;
     if (!item) return -EINVAL;
 
-    os_thread_t *cur = g_cur_thrd;
+    os_thread_t *cur = os_sched_current_thread();
     if (!cur || os_thread_is_idle(cur)) return -EPERM;
 
     int64_t deadline = (timeout > 0) ? (int64_t)ek_os_kernel_time() + timeout : EK_OS_FOREVER;

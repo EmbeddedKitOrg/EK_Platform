@@ -113,7 +113,7 @@ __EK_NO_RETURN void ek_os_kernel_start(const ek_os_timer_ops_t *ops)
 
 bool ek_os_kernel_is_running(void)
 {
-    return g_cur_thrd != NULL;
+    return os_sched_current_thread() != NULL;
 }
 
 uint64_t ek_os_kernel_time(void)
@@ -128,7 +128,8 @@ void ek_os_kernel_announce_isr(void)
 
 int ek_os_kernel_current_tid(void)
 {
-    return g_cur_thrd ? g_cur_thrd->tid : -ESRCH;
+    const os_thread_t *cur = os_sched_current_thread();
+    return cur ? cur->tid : -ESRCH;
 }
 
 const char *ek_os_kernel_thread_name(int tid)

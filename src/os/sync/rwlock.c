@@ -89,7 +89,7 @@ int ek_os_rwlock_wlock(ek_os_rwlock_t *rwlock, int64_t timeout)
 
     uint32_t flags = ek_os_kernel_spin_lock();
 
-    os_thread_t *cur = g_cur_thrd;
+    os_thread_t *cur = os_sched_current_thread();
     if (!cur || os_thread_is_idle(cur))
     {
         ek_os_kernel_spin_unlock(flags);
@@ -125,7 +125,7 @@ int ek_os_rwlock_rlock(ek_os_rwlock_t *rwlock, int64_t timeout)
 
     uint32_t flags = ek_os_kernel_spin_lock();
 
-    os_thread_t *cur = g_cur_thrd;
+    os_thread_t *cur = os_sched_current_thread();
     if (!cur || os_thread_is_idle(cur))
     {
         ek_os_kernel_spin_unlock(flags);
@@ -189,7 +189,7 @@ int ek_os_rwlock_wunlock(ek_os_rwlock_t *rwlock)
 
     uint32_t flags = ek_os_kernel_spin_lock();
 
-    os_thread_t *cur = g_cur_thrd;
+    os_thread_t *cur = os_sched_current_thread();
     if (!cur || os_thread_is_idle(cur))
     {
         ek_os_kernel_spin_unlock(flags);
@@ -218,7 +218,7 @@ int ek_os_rwlock_runlock(ek_os_rwlock_t *rwlock)
 
     uint32_t flags = ek_os_kernel_spin_lock();
 
-    os_thread_t *cur = g_cur_thrd;
+    os_thread_t *cur = os_sched_current_thread();
     if (!cur || os_thread_is_idle(cur))
     {
         ek_os_kernel_spin_unlock(flags);

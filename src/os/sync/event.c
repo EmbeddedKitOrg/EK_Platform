@@ -47,7 +47,7 @@ ek_os_event_t *ek_os_event_create_static(void *buf, size_t size)
 
 static inline bool _event_valid(const ek_os_event_t *e)
 {
-    if (!e) return false;
+    if (ek_is_err_or_null(e)) return false;
     if (!e->mem_owned) return EVENT_GET_MAGIC(e) == MAGIC;
     return true;
 }
@@ -112,7 +112,7 @@ static int _event_wait(ek_os_event_t *e, uint32_t events, uint8_t mode, bool res
         return -EAGAIN;
     }
 
-    os_thread_t *cur = os_sched_cur_thread_locked();
+    os_thread_t *cur = os_sched_current_thread();
     if (!cur || os_thread_is_idle(cur))
     {
         ek_os_kernel_spin_unlock(flags);

@@ -227,7 +227,7 @@ int ek_os_mutex_lock(ek_os_mutex_t *mutex, int64_t timeout)
 
     uint32_t flags = ek_os_kernel_spin_lock();
 
-    os_thread_t *cur = g_cur_thrd;
+    os_thread_t *cur = os_sched_current_thread();
     if (!cur || os_thread_is_idle(cur))
     {
         ek_os_kernel_spin_unlock(flags);
@@ -287,7 +287,7 @@ int ek_os_mutex_unlock(ek_os_mutex_t *mutex)
 
     uint32_t flags = ek_os_kernel_spin_lock();
 
-    os_thread_t *cur = g_cur_thrd;
+    os_thread_t *cur = os_sched_current_thread();
     if (!cur || (os_thread_t *)mutex->owner != cur)
     {
         ek_os_kernel_spin_unlock(flags);

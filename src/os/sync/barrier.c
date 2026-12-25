@@ -109,7 +109,7 @@ int ek_os_barrier_wait(ek_os_barrier_t *barrier, int64_t timeout)
 
     uint32_t flags = ek_os_kernel_spin_lock();
 
-    const os_thread_t *cur = g_cur_thrd;
+    const os_thread_t *cur = os_sched_current_thread();
     if (!cur || os_thread_is_idle(cur))
     {
         ek_os_kernel_spin_unlock(flags);

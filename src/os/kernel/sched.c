@@ -22,6 +22,12 @@ static bool s_sched_inited;
 os_thread_t *g_next_thrd;
 os_thread_t *g_cur_thrd;
 
+// 调度器内部视角下的逻辑当前运行线程（若已裁决待 PendSV 切入的 g_next_thrd 则优先返回它）
+static inline os_thread_t *_sched_active_thread_locked(void)
+{
+    return g_next_thrd ? g_next_thrd : g_cur_thrd;
+}
+
 static inline void _sched_ensure_init(void)
 {
     if (s_sched_inited) return;
@@ -64,7 +70,7 @@ static void _timeslice_timeout_cb(os_timeout_t *t, uint64_t now)
     __EK_UNUSED(t);
     __EK_UNUSED(now);
 
-    os_thread_t *cur = os_sched_cur_thread_locked();
+    os_thread_t *cur = _sched_active_thread_locked();
     if (!cur || cur->sched.state != EK_OS_THREAD_RUNNING) return;
 
     // 调度器锁期间先清零时间片，待 ek_os_kernel_sched_unlock() 归零时延迟让出
@@ -81,7 +87,7 @@ static void _timeslice_timeout_cb(os_timeout_t *t, uint64_t now)
 // 统一收敛当前运行线程的时间片闹钟状态（幂等）
 static void _timeslice_sync_locked(void)
 {
-    os_thread_t *cur = os_sched_cur_thread_locked();
+    os_thread_t *cur = _sched_active_thread_locked();
     if (_valid_for_slice(cur))
     {
         if (!os_timeout_is_active_locked(&s_slice_timer) && cur->sched.time_slice)
@@ -288,7 +294,7 @@ void os_sched_reschedule_locked(void)
 {
     if (!g_cur_thrd) return;
 
-    os_thread_t *cur = os_sched_cur_thread_locked();
+    os_thread_t *cur = _sched_active_thread_locked();
     if (cur->sched.state == EK_OS_THREAD_RUNNING)
     {
         if (s_ready_bitmap && !cur->sched.sched_lock)
@@ -331,7 +337,7 @@ void os_sched_reschedule_locked(void)
 
 void os_sched_yield_locked(void)
 {
-    os_thread_t *cur = os_sched_cur_thread_locked();
+    os_thread_t *cur = _sched_active_thread_locked();
     if (!cur || cur->sched.state != EK_OS_THREAD_RUNNING || cur->sched.sched_lock) return;
 
     // 同优先级无人竞争时无需轮转，避免无谓 PendSV 往返
@@ -392,7 +398,7 @@ int ek_os_kernel_sched_unlock(void)
     {
         os_sched_reschedule_locked();
 #    if EKCFG_OS_KERNEL_TIMESLICE == 1
-        if (os_sched_cur_thread_locked() == cur && !cur->sched.time_slice)
+        if (_sched_active_thread_locked() == cur && !cur->sched.time_slice)
         {
             if (_valid_for_slice(cur)) os_sched_yield_locked();
             else cur->sched.time_slice = TIMESLICE_TICKS;
