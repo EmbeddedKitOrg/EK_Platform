@@ -6,7 +6,7 @@
 # 项目基本信息
 # ---------------------------------------------------------------------------
 PROJECT_NAME           = "ek_platform"
-PROJECT_NUMBER         = "v7.7.0"
+PROJECT_NUMBER         = "v7.7.1"
 PROJECT_BRIEF          = "面向资源受限 MCU 的轻量级嵌入式 C 基础库与内置无滴答 RTOS"
 OUTPUT_DIRECTORY       = build
 CREATE_SUBDIRS         = NO

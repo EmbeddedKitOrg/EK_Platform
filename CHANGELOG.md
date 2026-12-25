@@ -6,6 +6,20 @@
 
 ## [Unreleased]
 
+## [7.7.1] - 2026-12-25
+
+### 变更
+
+- 版本宏更新：`EK_VERSION_PATCH` 0 → 1（`7.7.1`）；同步更新 `Doxyfile` 默认版本号为 `v7.7.1`。
+- **收口调度器逻辑当前线程查询并统一 `os_sched_current_thread()`**（`src/os/os_priv.h`、`src/os/kernel/{kernel,sched,waitq}.c`、`src/os/core/thread.c`、`src/os/sync/{barrier,condvar,event,mutex,rwlock}.c`、`src/os/ipc/{fifo,msgq,workq}.c`）：
+  - 将原暴露于 `os_priv.h` 的 `os_sched_cur_thread_locked()`（优先返回待 PendSV 切入的 `g_next_thrd`）收回为 `sched.c` 内部 `static inline _sched_active_thread_locked()`，避免上层模块误用。
+  - 在 `os_priv.h` 新增模块内公共接口 `os_sched_current_thread()`，始终返回实际运行于 CPU 的 `g_cur_thrd`，并将 `src/os/` 下 11 个调用点（除 `sched.c` 外）全部统一迁至该接口。
+- 完善 `include/ek/os/event.h` 中 `ek_os_event_wait()` 与 `ek_os_event_wait_all()` 的 `reset` 参数注释，明确一次更新同时满足多个阻塞等待者时先全部唤醒再统一清位。
+
+### 修复
+
+- **修复 `ek_os_event` 句柄校验遗漏错误指针拦截**（`src/os/sync/event.c`）：将 `_event_valid()` 中的 `if (!e)` 改为 `if (ek_is_err_or_null(e))`，防止误传 `ek_err_ptr(...)` 导致非法解引用。
+
 ## [7.7.0] - 2026-12-25
 
 ### 新增
@@ -506,4 +520,6 @@
 [7.4.1]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.4.0...v7.4.1
 [7.5.0]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.4.1...v7.5.0
 [7.6.0]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.5.0...v7.6.0
-[Unreleased]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.6.0...HEAD
+[7.7.0]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.6.0...v7.7.0
+[7.7.1]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.7.0...v7.7.1
+[Unreleased]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.7.1...HEAD
