@@ -92,7 +92,7 @@ void ek_os_event_destroy(ek_os_event_t *e);
  * @brief 等待指定事件位中的任意一位就绪（OR 语义）
  * @param e       事件标志组句柄
  * @param events  期望等待的事件位掩码，不可为 0
- * @param reset   true 表示条件满足时原子清除本次等待的对应事件位；false 表示保留
+ * @param reset   true 表示条件满足时原子清除本次等待的对应事件位（若一次更新同时满足多个阻塞等待者，先全部唤醒再统一清位）；false 表示保留
  * @param timeout 相对超时时长（单位为内核时间基计数，推荐通过 EK_OS_MSEC()/EK_OS_SEC() 构造）；传 EK_OS_FOREVER 表示永久等待，传 0 表示不等待
  * @param got     可选输出参数，成功返回时写入本次命中的事件位（bits & events）；可为 NULL
  * @return 0 等待成功
@@ -112,7 +112,7 @@ int ek_os_event_wait(ek_os_event_t *e, uint32_t events, bool reset, int64_t time
  * @brief 等待指定事件位全部就绪（AND 语义）
  * @param e       事件标志组句柄
  * @param events  期望等待的事件位掩码，不可为 0
- * @param reset   true 表示条件满足时原子清除本次等待的对应事件位；false 表示保留
+ * @param reset   true 表示条件满足时原子清除本次等待的对应事件位（若一次更新同时满足多个阻塞等待者，先全部唤醒再统一清位）；false 表示保留
  * @param timeout 相对超时时长（单位为内核时间基计数，推荐通过 EK_OS_MSEC()/EK_OS_SEC() 构造）；传 EK_OS_FOREVER 表示永久等待，传 0 表示不等待
  * @param got     可选输出参数，成功返回时写入本次命中的事件位（bits & events）；可为 NULL
  * @return 0 等待成功
