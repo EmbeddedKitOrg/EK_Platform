@@ -20,7 +20,6 @@
 
 #    include "ek/core/def.h"
 #    include "ek/core/err.h"
-#    include "ek/container/list.h"
 #    include "ek/os/kernel.h"
 
 #    ifdef __cplusplus
@@ -29,40 +28,26 @@ extern "C"
 #    endif
 
 /**
- * @brief 消息队列对象
+ * @brief 消息队列对象（不透明句柄）
  */
 typedef struct ek_os_msgq ek_os_msgq_t;
 
-/**
- * @brief 消息队列控制块
- */
-struct ek_os_msgq
-{
-    bool mem_owned; /**< true 表示控制块由内核堆分配，destroy 时释放；false 表示位于调用者缓冲区 */
-    size_t item_size; /**< 单条消息字节数，同时作为槽步长 */
-    size_t cap; /**< 队列深度（槽位总数） */
-    size_t count; /**< 当前消息条数 */
-    size_t head; /**< 下一个写入槽下标 */
-    size_t tail; /**< 下一个读取槽下标 */
-    ek_list_node_t recv_list; /**< 队列空时阻塞的接收者链表，按线程优先级升序 */
-    ek_list_node_t send_list; /**< 队列满时阻塞的发送者链表，按线程优先级升序 */
-    uint8_t *buf; /**< 数据槽区，cap * item_size 字节，位于控制块之后 */
-};
+/** @brief 静态创建消息队列缓冲区所需的对齐要求（字节） */
+#    define EK_OS_MSGQ_STATIC_ALIGN (sizeof(void *))
 
 /**
  * @brief 静态创建所需缓冲区中，生命周期标记头占用的字节数
  */
-#    define EK_OS_MSGQ_HDR_SIZE (EK_ALIGN_UP(sizeof(uint32_t), alignof(ek_os_msgq_t)))
+#    define EK_OS_MSGQ_HDR_SIZE (sizeof(void *))
 
 /**
  * @brief 计算静态创建消息队列所需的最小缓冲区字节数
  * @param item_size 单条消息字节数
  * @param depth     队列深度
  *
- * @note 缓冲区前部预留生命周期标记头，其后依次是控制块、至多 7 字节对齐填充和数据槽区。
+ * @note 缓冲区前部预留 sizeof(void *) 字节的生命周期标记头，其后依次是控制块、至多 7 字节对齐填充和数据槽区。
  */
-#    define EK_OS_MSGQ_STATIC_BUF_SIZE(item_size, depth) \
-        (EK_OS_MSGQ_HDR_SIZE + sizeof(ek_os_msgq_t) + 7U + (item_size) * (depth))
+#    define EK_OS_MSGQ_STATIC_BUF_SIZE(item_size, depth) (sizeof(void *) * 12U + 7U + (item_size) * (depth))
 
 /**
  * @brief 声明一个满足对齐与容量要求的静态消息队列缓冲区
@@ -71,7 +56,7 @@ struct ek_os_msgq
  * @param depth     队列深度
  */
 #    define EK_OS_MSGQ_STATIC_BUF(name, item_size, depth) \
-        uint8_t name[EK_OS_MSGQ_STATIC_BUF_SIZE(item_size, depth)] __EK_ALIGNED(alignof(ek_os_msgq_t))
+        uint8_t name[EK_OS_MSGQ_STATIC_BUF_SIZE(item_size, depth)] __EK_ALIGNED(EK_OS_MSGQ_STATIC_ALIGN)
 
 /**
  * @brief 动态创建消息队列
@@ -88,7 +73,7 @@ ek_os_msgq_t *ek_os_msgq_create(size_t item_size, size_t depth);
  * @brief 在调用者提供的缓冲区上创建消息队列
  * @param item_size 单条消息字节数（须大于 0）
  * @param depth     队列深度（须大于 0）
- * @param buf       缓冲区起始地址，必须按 alignof(ek_os_msgq_t) 对齐
+ * @param buf       缓冲区起始地址，必须按 EK_OS_MSGQ_STATIC_ALIGN 对齐
  * @param size      缓冲区字节数，不得小于 EK_OS_MSGQ_STATIC_BUF_SIZE(item_size, depth)
  * @return 成功返回消息队列句柄，失败返回 ek_err_ptr(-EPERM / -EINVAL)
  *
@@ -161,14 +146,14 @@ int ek_os_msgq_count(ek_os_msgq_t *msgq);
  * @param item_size 单条消息字节数（须为常量表达式）
  * @param depth     队列深度（须为常量表达式）
  *
- * @note 缓冲区按 alignof(ek_os_msgq_t) 对齐，大小为 EK_OS_MSGQ_STATIC_BUF_SIZE(item_size, depth)。
+ * @note 缓冲区按 EK_OS_MSGQ_STATIC_ALIGN 对齐，大小为 EK_OS_MSGQ_STATIC_BUF_SIZE(item_size, depth)。
  * @note 必须在 .c 文件作用域使用，且同一翻译单元内重复使用 handle 会重定义。
  * @note 句柄在 ek_static_alloc_init() 执行前为 NULL，不可提前使用。
  */
 #        define EK_DEFINE_OS_MSGQ(handle, item_size, depth)                                    \
             static union                                                                       \
             {                                                                                  \
-                ek_os_msgq_t msgq; /* 抬高 union 的对齐到 alignof(ek_os_msgq_t) */             \
+                void *align; /* 抬高 union 的对齐到 EK_OS_MSGQ_STATIC_ALIGN */                 \
                 uint8_t storage[EK_OS_MSGQ_STATIC_BUF_SIZE(item_size, depth)];                 \
             } handle##_mem;                                                                    \
             ek_os_msgq_t *handle;                                                              \

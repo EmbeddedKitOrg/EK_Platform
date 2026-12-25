@@ -31,7 +31,7 @@ extern "C"
 #    endif
 
 /**
- * @brief 工作队列对象
+ * @brief 工作队列对象（不透明句柄）
  */
 typedef struct ek_os_workq ek_os_workq_t;
 
@@ -63,21 +63,6 @@ enum ek_os_work_state_e
 };
 
 /**
- * @brief 工作队列控制块
- */
-struct ek_os_workq
-{
-    ek_list_node_t ready_list; /**< 待立即执行的 work 链表（FIFO） */
-    ek_list_node_t delay_list; /**< 延时执行的 delay_work 链表（按到期时刻升序） */
-    ek_list_node_t worker_wait; /**< 工作线程空转时的阻塞等待队列 */
-    ek_list_node_t sync_wait; /**< 同步等待队列（供 cancel_sync 使用） */
-    ek_os_work_t *cur_work; /**< 当前正在执行的 work，空闲时为 NULL */
-    int worker_tid; /**< 后端工作线程 TID */
-    bool mem_owned; /**< true 表示控制块与线程栈由内核堆分配；false 表示位于调用者静态缓冲区 */
-    bool stop; /**< 停机标志，置位后拒绝新提交并通知工作线程退出 */
-};
-
-/**
  * @brief 普通工作项节点
  */
 struct ek_os_work
@@ -97,14 +82,14 @@ struct ek_os_work_delay
     int64_t deadline; /**< 绝对到期时刻（内核微秒时基） */
 };
 
-/** @brief 静态缓冲区头部生命周期标记字节数（含对齐填充） */
-#    define _EK_OS_WORKQ_STATIC_HDR_SIZE EK_ALIGN_UP(sizeof(uint32_t), alignof(ek_os_workq_t))
+/** @brief 静态缓冲区头部生命周期标记字节数 */
+#    define _EK_OS_WORKQ_STATIC_HDR_SIZE (sizeof(void *))
 
 /** @brief 静态缓冲区中队列控制块（含隐藏头）占用的 8 字节对齐空间 */
-#    define _EK_OS_WORKQ_STATIC_CTRL_SIZE EK_ALIGN_UP(_EK_OS_WORKQ_STATIC_HDR_SIZE + sizeof(ek_os_workq_t), 8)
+#    define _EK_OS_WORKQ_STATIC_CTRL_SIZE EK_ALIGN_UP(sizeof(void *) * 10U + 8U, 8U)
 
 /** @brief 静态创建工作队列缓冲区所需的对齐要求（字节） */
-#    define EK_OS_WORKQ_STATIC_ALIGN (EK_MAX(alignof(ek_os_workq_t), 8U))
+#    define EK_OS_WORKQ_STATIC_ALIGN ((sizeof(void *) > 8U) ? sizeof(void *) : 8U)
 
 /**
  * @brief 静态创建工作队列所需的最小缓冲区字节数
@@ -122,7 +107,7 @@ struct ek_os_work_delay
  * @param stack_size 工作线程栈大小（字节，不得小于 EKCFG_OS_THREAD_MIN_STACK）
  */
 #    define EK_OS_WORKQ_STATIC_BUF(name, stack_size) \
-        uint8_t name[EK_OS_WORKQ_STATIC_BUF_SIZE(stack_size)] __EK_ALIGNED(alignof(ek_os_workq_t)) __EK_ALIGNED(8)
+        uint8_t name[EK_OS_WORKQ_STATIC_BUF_SIZE(stack_size)] __EK_ALIGNED(EK_OS_WORKQ_STATIC_ALIGN)
 
 /**
  * @brief 动态创建工作队列及其后台工作线程
@@ -353,8 +338,8 @@ int ek_os_workq_flush(ek_os_workq_t *wq, int64_t timeout);
 #        define EK_DEFINE_OS_WORKQ(handle, prio, stack_size)                                                        \
             static union                                                                                            \
             {                                                                                                       \
-                ek_os_workq_t workq;                                                                                \
-                uint64_t align; /* 确保同时满足 alignof(ek_os_workq_t) 与 8 字节栈对齐 */                           \
+                void *ptr_align;                                                                                    \
+                uint64_t align; /* 确保同时满足 EK_OS_WORKQ_STATIC_ALIGN 与 8 字节栈对齐 */                         \
                 uint8_t storage[EK_OS_WORKQ_STATIC_BUF_SIZE(stack_size)];                                           \
             } handle##_mem;                                                                                         \
             ek_os_workq_t *handle;                                                                                  \

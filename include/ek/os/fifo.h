@@ -25,7 +25,6 @@
 
 #    include "ek/core/def.h"
 #    include "ek/core/err.h"
-#    include "ek/container/list.h"
 #    include "ek/os/kernel.h"
 
 #    ifdef __cplusplus
@@ -39,7 +38,7 @@ extern "C"
 typedef struct ek_os_fifo_node ek_os_fifo_node_t;
 
 /**
- * @brief FIFO 队列对象
+ * @brief FIFO 队列对象（不透明句柄）
  */
 typedef struct ek_os_fifo ek_os_fifo_t;
 
@@ -51,30 +50,22 @@ struct ek_os_fifo_node
     struct ek_os_fifo_node *next; /**< 指向下一个入队元素，由内核在入队/出队时维护 */
 };
 
-/**
- * @brief FIFO 队列控制块
- */
-struct ek_os_fifo
-{
-    bool mem_owned; /**< true 表示控制块由内核堆分配，destroy 时释放；false 表示位于调用者缓冲区 */
-    ek_os_fifo_node_t *head; /**< 队头指针（下一个出队元素） */
-    ek_os_fifo_node_t *tail; /**< 队尾指针（用于 O(1) 尾插） */
-    ek_list_node_t wait_list; /**< 队列空时阻塞的接收者链表，按线程有效优先级升序 */
-};
+/** @brief 静态创建 FIFO 队列缓冲区所需的对齐要求（字节） */
+#    define EK_OS_FIFO_STATIC_ALIGN (sizeof(void *))
 
 /**
  * @brief 静态创建 FIFO 队列所需的最小缓冲区字节数
  *
- * 缓冲区前部会预留一个按 alignof(ek_os_fifo_t) 对齐的生命周期标记头，
- * 剩余部分容纳控制块。缓冲区起始地址必须按 alignof(ek_os_fifo_t) 对齐。
+ * 缓冲区前部会预留 sizeof(void *) 字节的生命周期标记头，
+ * 剩余部分容纳控制块。缓冲区起始地址必须按 EK_OS_FIFO_STATIC_ALIGN 对齐。
  */
-#    define EK_OS_FIFO_STATIC_BUF_SIZE (sizeof(ek_os_fifo_t) + EK_ALIGN_UP(sizeof(uint32_t), alignof(ek_os_fifo_t)))
+#    define EK_OS_FIFO_STATIC_BUF_SIZE (sizeof(void *) * 6U)
 
 /**
  * @brief 声明一个满足对齐与容量要求的静态 FIFO 队列缓冲区
  * @param name 缓冲区变量名（uint8_t 数组，可直接配合 sizeof(name) 传给 ek_os_fifo_create_static()）
  */
-#    define EK_OS_FIFO_STATIC_BUF(name) uint8_t name[EK_OS_FIFO_STATIC_BUF_SIZE] __EK_ALIGNED(alignof(ek_os_fifo_t))
+#    define EK_OS_FIFO_STATIC_BUF(name) uint8_t name[EK_OS_FIFO_STATIC_BUF_SIZE] __EK_ALIGNED(EK_OS_FIFO_STATIC_ALIGN)
 
 /**
  * @brief 动态创建侵入式 FIFO 队列
@@ -87,7 +78,7 @@ ek_os_fifo_t *ek_os_fifo_create(void);
 
 /**
  * @brief 在调用者提供的缓冲区上创建侵入式 FIFO 队列
- * @param buf  缓冲区起始地址，必须按 alignof(ek_os_fifo_t) 对齐
+ * @param buf  缓冲区起始地址，必须按 EK_OS_FIFO_STATIC_ALIGN 对齐
  * @param size 缓冲区字节数，不得小于 EK_OS_FIFO_STATIC_BUF_SIZE
  * @return 成功返回队列句柄，失败返回 ek_err_ptr(-EPERM / -EINVAL)
  *
@@ -167,14 +158,14 @@ bool ek_os_fifo_is_empty(const ek_os_fifo_t *fifo);
  * @brief 静态声明一个侵入式 FIFO 队列并自动注册初始化
  * @param handle FIFO 句柄变量名（ek_os_fifo_t *，初始化后指向静态缓冲区内的控制块）
  *
- * @note 缓冲区按 alignof(ek_os_fifo_t) 对齐，大小为 EK_OS_FIFO_STATIC_BUF_SIZE。
+ * @note 缓冲区按 EK_OS_FIFO_STATIC_ALIGN 对齐，大小为 EK_OS_FIFO_STATIC_BUF_SIZE。
  * @note 必须在 .c 文件作用域使用，且同一翻译单元内重复使用 handle 会重定义。
  * @note 句柄在 ek_static_alloc_init() 执行前为 NULL，不可提前使用。
  */
 #        define EK_DEFINE_OS_FIFO(handle)                                                                         \
             static union                                                                                          \
             {                                                                                                     \
-                ek_os_fifo_t fifo; /* 抬高 union 的对齐到 alignof(ek_os_fifo_t) */                                \
+                void *align; /* 抬高 union 的对齐到 EK_OS_FIFO_STATIC_ALIGN */                                    \
                 uint8_t storage[EK_OS_FIFO_STATIC_BUF_SIZE];                                                      \
             } handle##_mem;                                                                                       \
             ek_os_fifo_t *handle;                                                                                 \

@@ -12,12 +12,27 @@
 #    include "ek/mem/heap.h"
 #    include "ek/core/arch.h"
 
-#    define MAGIC                         0x42415252UL
-#    define BARRIER_HDR                   ((size_t)(EK_OS_BARRIER_STATIC_BUF_SIZE - sizeof(ek_os_barrier_t)))
-#    define BARRIER_FROM_BUF(buf)         ((ek_os_barrier_t *)(uintptr_t)((uintptr_t)(buf) + BARRIER_HDR))
-#    define BARRIER_TO_BUF(barrier)       ((void *)(uintptr_t)((uintptr_t)(barrier) - BARRIER_HDR))
-#    define BARRIER_GET_MAGIC(barrier)    (*(const uint32_t *)(uintptr_t)((uintptr_t)(barrier) - BARRIER_HDR))
-#    define BARRIER_SET_MAGIC(barrier, v) (*(uint32_t *)(uintptr_t)((uintptr_t)(barrier) - BARRIER_HDR) = (uint32_t)(v))
+struct ek_os_barrier
+{
+    ek_list_node_t wait_list; /**< 等待本屏障的线程链表，按线程有效优先级升序 */
+    uint32_t count; /**< 本轮已到达并等待在屏障处的线程计数 */
+    uint32_t expected; /**< 本轮触发放行所需的线程总数量（必须大于 0） */
+    uint32_t generation; /**< 轮次代号，每次放行或 reset 递增，用于防跨轮次误回滚计数 */
+    bool mem_owned; /**< true 表示控制块由内核堆分配，destroy 时释放；false 表示位于调用者缓冲区 */
+};
+
+#    define MAGIC                      ((uintptr_t)0x42415252UL)
+#    define BARRIER_HDR                (sizeof(void *))
+#    define BARRIER_FROM_BUF(buf)      ((ek_os_barrier_t *)(uintptr_t)((uintptr_t)(buf) + BARRIER_HDR))
+#    define BARRIER_TO_BUF(barrier)    ((void *)(uintptr_t)((uintptr_t)(barrier) - BARRIER_HDR))
+#    define BARRIER_GET_MAGIC(barrier) (*(const uintptr_t *)(uintptr_t)((uintptr_t)(barrier) - BARRIER_HDR))
+#    define BARRIER_SET_MAGIC(barrier, v) \
+        (*(uintptr_t *)(uintptr_t)((uintptr_t)(barrier) - BARRIER_HDR) = (uintptr_t)(v))
+
+static_assert(BARRIER_HDR + sizeof(ek_os_barrier_t) <= EK_OS_BARRIER_STATIC_BUF_SIZE,
+              "EK_OS_BARRIER_STATIC_BUF_SIZE is too small");
+static_assert(alignof(ek_os_barrier_t) <= EK_OS_BARRIER_STATIC_ALIGN,
+              "ek_os_barrier_t alignment exceeds EK_OS_BARRIER_STATIC_ALIGN");
 
 ek_os_barrier_t *ek_os_barrier_create(uint32_t expected)
 {
@@ -40,7 +55,7 @@ ek_os_barrier_t *ek_os_barrier_create_static(void *buf, size_t size, uint32_t ex
 {
     if (ek_arch_in_isr()) return ek_err_ptr(-EPERM);
     if (!buf || size < EK_OS_BARRIER_STATIC_BUF_SIZE) return ek_err_ptr(-EINVAL);
-    if ((uintptr_t)buf % alignof(ek_os_barrier_t)) return ek_err_ptr(-EINVAL);
+    if ((uintptr_t)buf % EK_OS_BARRIER_STATIC_ALIGN) return ek_err_ptr(-EINVAL);
     if (!expected) return ek_err_ptr(-EINVAL);
 
     ek_os_barrier_t *barrier = BARRIER_FROM_BUF(buf);

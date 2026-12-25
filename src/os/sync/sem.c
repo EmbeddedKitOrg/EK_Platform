@@ -13,12 +13,22 @@
 #    include "ek/mem/heap.h"
 #    include "ek/core/arch.h"
 
-#    define MAGIC                 0x53454D50UL
-#    define SEM_HDR               ((size_t)(EK_OS_SEM_STATIC_BUF_SIZE - sizeof(ek_os_sem_t)))
+struct ek_os_sem
+{
+    ek_list_node_t wait_list; /**< 等待本信号量的线程链表，按线程优先级升序 */
+    size_t count; /**< 当前可用计数 */
+    bool mem_owned; /**< true 表示控制块由内核堆分配，destroy 时释放；false 表示位于调用者缓冲区 */
+};
+
+#    define MAGIC                 ((uintptr_t)0x53454D50UL)
+#    define SEM_HDR               (sizeof(void *))
 #    define SEM_FROM_BUF(buf)     ((ek_os_sem_t *)(uintptr_t)((uintptr_t)(buf) + SEM_HDR))
 #    define SEM_TO_BUF(sem)       ((void *)(uintptr_t)((uintptr_t)(sem) - SEM_HDR))
-#    define SEM_GET_MAGIC(sem)    (*(const uint32_t *)(uintptr_t)((uintptr_t)(sem) - SEM_HDR))
-#    define SEM_SET_MAGIC(sem, v) (*(uint32_t *)(uintptr_t)((uintptr_t)(sem) - SEM_HDR) = (uint32_t)(v))
+#    define SEM_GET_MAGIC(sem)    (*(const uintptr_t *)(uintptr_t)((uintptr_t)(sem) - SEM_HDR))
+#    define SEM_SET_MAGIC(sem, v) (*(uintptr_t *)(uintptr_t)((uintptr_t)(sem) - SEM_HDR) = (uintptr_t)(v))
+
+static_assert(SEM_HDR + sizeof(ek_os_sem_t) <= EK_OS_SEM_STATIC_BUF_SIZE, "EK_OS_SEM_STATIC_BUF_SIZE is too small");
+static_assert(alignof(ek_os_sem_t) <= EK_OS_SEM_STATIC_ALIGN, "ek_os_sem_t alignment exceeds EK_OS_SEM_STATIC_ALIGN");
 
 ek_os_sem_t *ek_os_sem_create(size_t init)
 {
@@ -38,7 +48,7 @@ ek_os_sem_t *ek_os_sem_create_static(size_t init, void *buf, size_t size)
 {
     if (ek_arch_in_isr()) return ek_err_ptr(-EPERM);
     if (!buf || size < EK_OS_SEM_STATIC_BUF_SIZE) return ek_err_ptr(-EINVAL);
-    if ((uintptr_t)buf % alignof(ek_os_sem_t)) return ek_err_ptr(-EINVAL);
+    if ((uintptr_t)buf % EK_OS_SEM_STATIC_ALIGN) return ek_err_ptr(-EINVAL);
 
     ek_os_sem_t *sem = SEM_FROM_BUF(buf);
     SEM_SET_MAGIC(sem, MAGIC);

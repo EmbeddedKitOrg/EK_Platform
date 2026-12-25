@@ -20,7 +20,6 @@
 
 #    include "ek/core/def.h"
 #    include "ek/core/err.h"
-#    include "ek/container/list.h"
 #    include "ek/os/kernel.h"
 
 #    ifdef __cplusplus
@@ -29,37 +28,27 @@ extern "C"
 #    endif
 
 /**
- * @brief 屏障对象
+ * @brief 屏障对象（不透明句柄）
  */
 typedef struct ek_os_barrier ek_os_barrier_t;
 
-/**
- * @brief 屏障控制块
- */
-struct ek_os_barrier
-{
-    bool mem_owned; /**< true 表示控制块由内核堆分配，destroy 时释放；false 表示位于调用者缓冲区 */
-    uint32_t count; /**< 本轮已到达并等待在屏障处的线程计数 */
-    uint32_t expected; /**< 本轮触发放行所需的线程总数量（必须大于 0） */
-    uint32_t generation; /**< 轮次代号，每次放行或 reset 递增，用于防跨轮次误回滚计数 */
-    ek_list_node_t wait_list; /**< 等待本屏障的线程链表，按线程有效优先级升序 */
-};
+/** @brief 静态创建屏障缓冲区所需的对齐要求（字节） */
+#    define EK_OS_BARRIER_STATIC_ALIGN (sizeof(void *))
 
 /**
  * @brief 静态创建屏障所需的最小缓冲区字节数
  *
- * 缓冲区前部会预留一个按 alignof(ek_os_barrier_t) 对齐的生命周期标记头，
- * 剩余部分容纳控制块。缓冲区起始地址必须按 alignof(ek_os_barrier_t) 对齐。
+ * 缓冲区前部会预留 sizeof(void *) 字节的生命周期标记头，
+ * 剩余部分容纳控制块。缓冲区起始地址必须按 EK_OS_BARRIER_STATIC_ALIGN 对齐。
  */
-#    define EK_OS_BARRIER_STATIC_BUF_SIZE \
-        (sizeof(ek_os_barrier_t) + EK_ALIGN_UP(sizeof(uint32_t), alignof(ek_os_barrier_t)))
+#    define EK_OS_BARRIER_STATIC_BUF_SIZE (sizeof(void *) * 3U + 16U)
 
 /**
  * @brief 声明一个满足对齐与容量要求的静态屏障缓冲区
  * @param name 缓冲区变量名（uint8_t 数组，可直接配合 sizeof(name) 传给 ek_os_barrier_create_static()）
  */
 #    define EK_OS_BARRIER_STATIC_BUF(name) \
-        uint8_t name[EK_OS_BARRIER_STATIC_BUF_SIZE] __EK_ALIGNED(alignof(ek_os_barrier_t))
+        uint8_t name[EK_OS_BARRIER_STATIC_BUF_SIZE] __EK_ALIGNED(EK_OS_BARRIER_STATIC_ALIGN)
 
 /**
  * @brief 动态创建屏障
@@ -73,7 +62,7 @@ ek_os_barrier_t *ek_os_barrier_create(uint32_t expected);
 
 /**
  * @brief 在调用者提供的缓冲区上创建屏障
- * @param buf      缓冲区起始地址，必须按 alignof(ek_os_barrier_t) 对齐
+ * @param buf      缓冲区起始地址，必须按 EK_OS_BARRIER_STATIC_ALIGN 对齐
  * @param size     缓冲区字节数，不得小于 EK_OS_BARRIER_STATIC_BUF_SIZE
  * @param expected 触发一次放行所需的等待线程数量（必须大于 0）
  * @return 成功返回屏障句柄，失败返回 ek_err_ptr(-EPERM / -EINVAL)
@@ -132,14 +121,14 @@ int ek_os_barrier_wait(ek_os_barrier_t *barrier, int64_t timeout);
  * @param handle   屏障句柄变量名（ek_os_barrier_t *，初始化后指向静态缓冲区内的控制块）
  * @param expected 触发一次放行所需的等待线程数量（必须大于 0）
  *
- * @note 缓冲区按 alignof(ek_os_barrier_t) 对齐，大小为 EK_OS_BARRIER_STATIC_BUF_SIZE。
+ * @note 缓冲区按 EK_OS_BARRIER_STATIC_ALIGN 对齐，大小为 EK_OS_BARRIER_STATIC_BUF_SIZE。
  * @note 必须在 .c 文件作用域使用，且同一翻译单元内重复使用 handle 会重定义。
  * @note 句柄在 ek_static_alloc_init() 执行前为 NULL，不可提前使用。
  */
 #        define EK_DEFINE_OS_BARRIER(handle, expected)                                                           \
             static union                                                                                         \
             {                                                                                                    \
-                ek_os_barrier_t barrier; /* 抬高 union 的对齐到 alignof(ek_os_barrier_t) */                      \
+                void *align; /* 抬高 union 的对齐到 EK_OS_BARRIER_STATIC_ALIGN */                                \
                 uint8_t storage[EK_OS_BARRIER_STATIC_BUF_SIZE];                                                  \
             } handle##_mem;                                                                                      \
             ek_os_barrier_t *handle;                                                                             \

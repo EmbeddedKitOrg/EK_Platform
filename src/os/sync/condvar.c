@@ -13,12 +13,24 @@
 #    include "ek/mem/heap.h"
 #    include "ek/core/arch.h"
 
-#    define MAGIC                         0x434F4E44UL
-#    define CONDVAR_HDR                   ((size_t)(EK_OS_CONDVAR_STATIC_BUF_SIZE - sizeof(ek_os_condvar_t)))
-#    define CONDVAR_FROM_BUF(buf)         ((ek_os_condvar_t *)(uintptr_t)((uintptr_t)(buf) + CONDVAR_HDR))
-#    define CONDVAR_TO_BUF(condvar)       ((void *)(uintptr_t)((uintptr_t)(condvar) - CONDVAR_HDR))
-#    define CONDVAR_GET_MAGIC(condvar)    (*(const uint32_t *)(uintptr_t)((uintptr_t)(condvar) - CONDVAR_HDR))
-#    define CONDVAR_SET_MAGIC(condvar, v) (*(uint32_t *)(uintptr_t)((uintptr_t)(condvar) - CONDVAR_HDR) = (uint32_t)(v))
+struct ek_os_condvar
+{
+    ek_list_node_t wait_list; /**< 等待本条件变量的线程链表，按线程有效优先级升序 */
+    bool mem_owned; /**< true 表示控制块由内核堆分配，destroy 时释放；false 表示位于调用者缓冲区 */
+};
+
+#    define MAGIC                      ((uintptr_t)0x434F4E44UL)
+#    define CONDVAR_HDR                (sizeof(void *))
+#    define CONDVAR_FROM_BUF(buf)      ((ek_os_condvar_t *)(uintptr_t)((uintptr_t)(buf) + CONDVAR_HDR))
+#    define CONDVAR_TO_BUF(condvar)    ((void *)(uintptr_t)((uintptr_t)(condvar) - CONDVAR_HDR))
+#    define CONDVAR_GET_MAGIC(condvar) (*(const uintptr_t *)(uintptr_t)((uintptr_t)(condvar) - CONDVAR_HDR))
+#    define CONDVAR_SET_MAGIC(condvar, v) \
+        (*(uintptr_t *)(uintptr_t)((uintptr_t)(condvar) - CONDVAR_HDR) = (uintptr_t)(v))
+
+static_assert(CONDVAR_HDR + sizeof(ek_os_condvar_t) <= EK_OS_CONDVAR_STATIC_BUF_SIZE,
+              "EK_OS_CONDVAR_STATIC_BUF_SIZE is too small");
+static_assert(alignof(ek_os_condvar_t) <= EK_OS_CONDVAR_STATIC_ALIGN,
+              "ek_os_condvar_t alignment exceeds EK_OS_CONDVAR_STATIC_ALIGN");
 
 ek_os_condvar_t *ek_os_condvar_create(void)
 {
@@ -37,7 +49,7 @@ ek_os_condvar_t *ek_os_condvar_create_static(void *buf, size_t size)
 {
     if (ek_arch_in_isr()) return NULL;
     if (!buf || size < EK_OS_CONDVAR_STATIC_BUF_SIZE) return NULL;
-    if ((uintptr_t)buf % alignof(ek_os_condvar_t)) return NULL;
+    if ((uintptr_t)buf % EK_OS_CONDVAR_STATIC_ALIGN) return NULL;
 
     ek_os_condvar_t *condvar = CONDVAR_FROM_BUF(buf);
 

@@ -358,6 +358,18 @@ bool os_thread_is_idle(const os_thread_t *thrd);
  * ======================================================================== */
 
 /**
+ * @brief 互斥量内部控制块（供 sync/mutex.c 与 sync/condvar.c 共享）
+ */
+struct ek_os_mutex
+{
+    os_thread_t *owner; /**< 当前持有者线程指针；NULL 表示未加锁 */
+    ek_list_node_t wait_list; /**< 等待本互斥量的线程链表，按线程有效优先级升序 */
+    ek_list_node_t owner_node; /**< 挂入持有者线程 lock.owned_list 链表的侵入式节点 */
+    uint32_t lock_count; /**< 重入加锁计数；0 表示空闲，同一线程重复 lock 时递增 */
+    bool mem_owned; /**< true 表示控制块由内核堆分配，destroy 时释放；false 表示位于调用者缓冲区 */
+};
+
+/**
  * @brief 检查互斥量句柄是否有效
  */
 bool os_mutex_valid(const ek_os_mutex_t *mutex);

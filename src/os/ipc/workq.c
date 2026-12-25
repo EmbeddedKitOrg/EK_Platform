@@ -16,11 +16,28 @@
 #    include "ek/os/thread.h"
 #    include "ek/os/sem.h"
 
-#    define MAGIC                 0x57524B51UL
+struct ek_os_workq
+{
+    ek_list_node_t ready_list; /**< 待立即执行的 work 链表（FIFO） */
+    ek_list_node_t delay_list; /**< 延时执行的 delay_work 链表（按到期时刻升序） */
+    ek_list_node_t worker_wait; /**< 工作线程空转时的阻塞等待队列 */
+    ek_list_node_t sync_wait; /**< 同步等待队列（供 cancel_sync 使用） */
+    ek_os_work_t *cur_work; /**< 当前正在执行的 work，空闲时为 NULL */
+    int worker_tid; /**< 后端工作线程 TID */
+    bool mem_owned; /**< true 表示控制块与线程栈由内核堆分配；false 表示位于调用者静态缓冲区 */
+    bool stop; /**< 停机标志，置位后拒绝新提交并通知工作线程退出 */
+};
+
+#    define MAGIC                 ((uintptr_t)0x57524B51UL)
 #    define WORKQ_HDR             ((size_t)_EK_OS_WORKQ_STATIC_HDR_SIZE)
 #    define WORKQ_FROM_BUF(buf)   ((ek_os_workq_t *)(uintptr_t)((uintptr_t)(buf) + WORKQ_HDR))
-#    define WORKQ_GET_MAGIC(q)    (*(const uint32_t *)(uintptr_t)((uintptr_t)(q) - WORKQ_HDR))
-#    define WORKQ_SET_MAGIC(q, v) (*(uint32_t *)(uintptr_t)((uintptr_t)(q) - WORKQ_HDR) = (uint32_t)(v))
+#    define WORKQ_GET_MAGIC(q)    (*(const uintptr_t *)(uintptr_t)((uintptr_t)(q) - WORKQ_HDR))
+#    define WORKQ_SET_MAGIC(q, v) (*(uintptr_t *)(uintptr_t)((uintptr_t)(q) - WORKQ_HDR) = (uintptr_t)(v))
+
+static_assert(WORKQ_HDR + sizeof(ek_os_workq_t) <= _EK_OS_WORKQ_STATIC_CTRL_SIZE,
+              "_EK_OS_WORKQ_STATIC_CTRL_SIZE is too small");
+static_assert(alignof(ek_os_workq_t) <= EK_OS_WORKQ_STATIC_ALIGN,
+              "ek_os_workq_t alignment exceeds EK_OS_WORKQ_STATIC_ALIGN");
 
 static void *_workq_thread(void *arg)
 {
@@ -562,7 +579,7 @@ int ek_os_workq_flush(ek_os_workq_t *wq, int64_t timeout)
 
     union
     {
-        ek_os_sem_t align; // 抬高 union 的对齐到 alignof(ek_os_sem_t)
+        void *align; // 抬高 union 的对齐到 EK_OS_SEM_STATIC_ALIGN
         uint8_t storage[EK_OS_SEM_STATIC_BUF_SIZE];
     } sem_buf;
 
@@ -591,7 +608,7 @@ int ek_os_workq_flush(ek_os_workq_t *wq, int64_t timeout)
 #    if EKCFG_OS_ISR_WORKQ == 1
 static union
 {
-    ek_os_workq_t workq;
+    void *ptr_align;
     uint64_t align;
     uint8_t storage[EK_OS_WORKQ_STATIC_BUF_SIZE(EKCFG_OS_ISR_WORKQ_STACK)];
 } s_isr_wq_buf;

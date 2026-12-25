@@ -13,7 +13,6 @@
 
 #    include "ek/core/def.h"
 #    include "ek/core/err.h"
-#    include "ek/container/list.h"
 #    include "ek/os/kernel.h"
 
 #    ifdef __cplusplus
@@ -22,37 +21,27 @@ extern "C"
 #    endif
 
 /**
- * @brief 读写锁对象
+ * @brief 读写锁对象（不透明句柄）
  */
 typedef struct ek_os_rwlock ek_os_rwlock_t;
 
-/**
- * @brief 读写锁控制块
- */
-struct ek_os_rwlock
-{
-    bool mem_owned; /**< true 表示控制块由内核堆分配，destroy 时释放；false 表示位于调用者缓冲区 */
-    uint32_t r_counters; /**< 当前活跃读锁计数（含刚被唤醒并预分配读权的读者） */
-    void *w_owner; /**< 当前写锁持有者线程指针 (os_thread_t *)；NULL 表示无人持写锁 */
-    ek_list_node_t w_wait; /**< 等待写锁的线程链表，按线程有效优先级升序 */
-    ek_list_node_t r_wait; /**< 等待读锁的线程链表，按线程有效优先级升序 */
-};
+/** @brief 静态创建读写锁缓冲区所需的对齐要求（字节） */
+#    define EK_OS_RWLOCK_STATIC_ALIGN (sizeof(void *))
 
 /**
  * @brief 静态创建读写锁所需的最小缓冲区字节数
  *
- * 缓冲区前部会预留一个按 alignof(ek_os_rwlock_t) 对齐的生命周期标记头，
- * 剩余部分容纳控制块。缓冲区起始地址必须按 alignof(ek_os_rwlock_t) 对齐。
+ * 缓冲区前部会预留 sizeof(void *) 字节的生命周期标记头，
+ * 剩余部分容纳控制块。缓冲区起始地址必须按 EK_OS_RWLOCK_STATIC_ALIGN 对齐。
  */
-#    define EK_OS_RWLOCK_STATIC_BUF_SIZE \
-        (sizeof(ek_os_rwlock_t) + EK_ALIGN_UP(sizeof(uint32_t), alignof(ek_os_rwlock_t)))
+#    define EK_OS_RWLOCK_STATIC_BUF_SIZE (sizeof(void *) * 6U + 8U)
 
 /**
  * @brief 声明一个满足对齐与容量要求的静态读写锁缓冲区
  * @param name 缓冲区变量名（uint8_t 数组，可直接配合 sizeof(name) 传给 ek_os_rwlock_create_static()）
  */
 #    define EK_OS_RWLOCK_STATIC_BUF(name) \
-        uint8_t name[EK_OS_RWLOCK_STATIC_BUF_SIZE] __EK_ALIGNED(alignof(ek_os_rwlock_t))
+        uint8_t name[EK_OS_RWLOCK_STATIC_BUF_SIZE] __EK_ALIGNED(EK_OS_RWLOCK_STATIC_ALIGN)
 
 /**
  * @brief 动态创建读写锁
@@ -65,7 +54,7 @@ ek_os_rwlock_t *ek_os_rwlock_create(void);
 
 /**
  * @brief 在调用者提供的缓冲区上静态创建读写锁
- * @param buf  缓冲区起始地址，必须按 alignof(ek_os_rwlock_t) 对齐
+ * @param buf  缓冲区起始地址，必须按 EK_OS_RWLOCK_STATIC_ALIGN 对齐
  * @param size 缓冲区字节数，不得小于 EK_OS_RWLOCK_STATIC_BUF_SIZE
  * @return 成功返回读写锁句柄，失败返回 ek_err_ptr(-EPERM / -EINVAL)
  *
@@ -171,14 +160,14 @@ int ek_os_rwlock_runlock(ek_os_rwlock_t *rwlock);
  * @brief 静态声明一个读写锁并自动注册初始化
  * @param handle 读写锁句柄变量名（ek_os_rwlock_t *，初始化后指向静态缓冲区内的控制块）
  *
- * @note 缓冲区按 alignof(ek_os_rwlock_t) 对齐，大小为 EK_OS_RWLOCK_STATIC_BUF_SIZE。
+ * @note 缓冲区按 EK_OS_RWLOCK_STATIC_ALIGN 对齐，大小为 EK_OS_RWLOCK_STATIC_BUF_SIZE。
  * @note 必须在 .c 文件作用域使用，且同一翻译单元内重复使用 handle 会重定义。
  * @note 句柄在 ek_static_alloc_init() 执行前为 NULL，不可提前使用。
  */
 #        define EK_DEFINE_OS_RWLOCK(handle)                                                                           \
             static union                                                                                              \
             {                                                                                                         \
-                ek_os_rwlock_t rwlock; /* 抬高 union 的对齐到 alignof(ek_os_rwlock_t) */                              \
+                void *align; /* 抬高 union 的对齐到 EK_OS_RWLOCK_STATIC_ALIGN */                                      \
                 uint8_t storage[EK_OS_RWLOCK_STATIC_BUF_SIZE];                                                        \
             } handle##_mem;                                                                                           \
             ek_os_rwlock_t *handle;                                                                                   \

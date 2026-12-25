@@ -5,12 +5,24 @@
 #    include "ek/core/arch.h"
 #    include "ek/mem/heap.h"
 
-#    define MAGIC                 0x45564e54UL
-#    define EVENT_HDR             ((size_t)(EK_OS_EVENT_STATIC_BUF_SIZE - sizeof(ek_os_event_t)))
+struct ek_os_event
+{
+    ek_list_node_t wait_list; /**< 等待本事件标志组的线程链表，按线程优先级升序 */
+    uint32_t bits; /**< 当前事件位图，bit 0..31 各自表示一个独立事件 */
+    bool mem_owned; /**< true 表示控制块由内核堆分配，destroy 时释放；false 表示位于调用者缓冲区 */
+};
+
+#    define MAGIC                 ((uintptr_t)0x45564e54UL)
+#    define EVENT_HDR             (sizeof(void *))
 #    define EVENT_FROM_BUF(buf)   ((ek_os_event_t *)(uintptr_t)((uintptr_t)(buf) + EVENT_HDR))
 #    define EVENT_TO_BUF(e)       ((void *)(uintptr_t)((uintptr_t)(e) - EVENT_HDR))
-#    define EVENT_GET_MAGIC(e)    (*(const uint32_t *)(uintptr_t)((uintptr_t)(e) - EVENT_HDR))
-#    define EVENT_SET_MAGIC(e, v) (*(uint32_t *)(uintptr_t)((uintptr_t)(e) - EVENT_HDR) = (uint32_t)(v))
+#    define EVENT_GET_MAGIC(e)    (*(const uintptr_t *)(uintptr_t)((uintptr_t)(e) - EVENT_HDR))
+#    define EVENT_SET_MAGIC(e, v) (*(uintptr_t *)(uintptr_t)((uintptr_t)(e) - EVENT_HDR) = (uintptr_t)(v))
+
+static_assert(EVENT_HDR + sizeof(ek_os_event_t) <= EK_OS_EVENT_STATIC_BUF_SIZE,
+              "EK_OS_EVENT_STATIC_BUF_SIZE is too small");
+static_assert(alignof(ek_os_event_t) <= EK_OS_EVENT_STATIC_ALIGN,
+              "ek_os_event_t alignment exceeds EK_OS_EVENT_STATIC_ALIGN");
 
 static inline void _setup(ek_os_event_t *e)
 {
@@ -35,7 +47,7 @@ ek_os_event_t *ek_os_event_create_static(void *buf, size_t size)
 {
     if (ek_arch_in_isr()) return ek_err_ptr(-EPERM);
     if (!buf || size < EK_OS_EVENT_STATIC_BUF_SIZE) return ek_err_ptr(-EINVAL);
-    if ((uintptr_t)buf % alignof(ek_os_event_t)) return ek_err_ptr(-EINVAL);
+    if ((uintptr_t)buf % EK_OS_EVENT_STATIC_ALIGN) return ek_err_ptr(-EINVAL);
 
     ek_os_event_t *e = EVENT_FROM_BUF(buf);
     EVENT_SET_MAGIC(e, MAGIC);

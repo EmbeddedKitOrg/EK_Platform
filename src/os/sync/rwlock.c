@@ -12,12 +12,26 @@
 #    include "ek/mem/heap.h"
 #    include "ek/os/kernel.h"
 
-#    define MAGIC                       0x52574C4BUL
-#    define RWLOCK_HDR                  ((size_t)(EK_OS_RWLOCK_STATIC_BUF_SIZE - sizeof(ek_os_rwlock_t)))
+struct ek_os_rwlock
+{
+    os_thread_t *w_owner; /**< 当前写锁持有者线程指针；NULL 表示无人持写锁 */
+    ek_list_node_t w_wait; /**< 等待写锁的线程链表，按线程有效优先级升序 */
+    ek_list_node_t r_wait; /**< 等待读锁的线程链表，按线程有效优先级升序 */
+    uint32_t r_counters; /**< 当前活跃读锁计数（含刚被唤醒并预分配读权的读者） */
+    bool mem_owned; /**< true 表示控制块由内核堆分配，destroy 时释放；false 表示位于调用者缓冲区 */
+};
+
+#    define MAGIC                       ((uintptr_t)0x52574C4BUL)
+#    define RWLOCK_HDR                  (sizeof(void *))
 #    define RWLOCK_FROM_BUF(buf)        ((ek_os_rwlock_t *)(uintptr_t)((uintptr_t)(buf) + RWLOCK_HDR))
 #    define RWLOCK_TO_BUF(rwlock)       ((void *)(uintptr_t)((uintptr_t)(rwlock) - RWLOCK_HDR))
-#    define RWLOCK_GET_MAGIC(rwlock)    (*(const uint32_t *)(uintptr_t)((uintptr_t)(rwlock) - RWLOCK_HDR))
-#    define RWLOCK_SET_MAGIC(rwlock, v) (*(uint32_t *)(uintptr_t)((uintptr_t)(rwlock) - RWLOCK_HDR) = (uint32_t)(v))
+#    define RWLOCK_GET_MAGIC(rwlock)    (*(const uintptr_t *)(uintptr_t)((uintptr_t)(rwlock) - RWLOCK_HDR))
+#    define RWLOCK_SET_MAGIC(rwlock, v) (*(uintptr_t *)(uintptr_t)((uintptr_t)(rwlock) - RWLOCK_HDR) = (uintptr_t)(v))
+
+static_assert(RWLOCK_HDR + sizeof(ek_os_rwlock_t) <= EK_OS_RWLOCK_STATIC_BUF_SIZE,
+              "EK_OS_RWLOCK_STATIC_BUF_SIZE is too small");
+static_assert(alignof(ek_os_rwlock_t) <= EK_OS_RWLOCK_STATIC_ALIGN,
+              "ek_os_rwlock_t alignment exceeds EK_OS_RWLOCK_STATIC_ALIGN");
 
 static inline void _setup(ek_os_rwlock_t *rwlock)
 {
@@ -43,7 +57,7 @@ ek_os_rwlock_t *ek_os_rwlock_create_static(void *buf, size_t size)
 {
     if (ek_arch_in_isr()) return ek_err_ptr(-EPERM);
     if (!buf || size < EK_OS_RWLOCK_STATIC_BUF_SIZE) return ek_err_ptr(-EINVAL);
-    if ((uintptr_t)buf % alignof(ek_os_rwlock_t)) return ek_err_ptr(-EINVAL);
+    if ((uintptr_t)buf % EK_OS_RWLOCK_STATIC_ALIGN) return ek_err_ptr(-EINVAL);
 
     ek_os_rwlock_t *rwlock = RWLOCK_FROM_BUF(buf);
     RWLOCK_SET_MAGIC(rwlock, MAGIC);

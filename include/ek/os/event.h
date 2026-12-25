@@ -21,7 +21,6 @@
 
 #    include "ek/core/def.h"
 #    include "ek/core/err.h"
-#    include "ek/container/list.h"
 #    include "ek/os/kernel.h"
 
 #    ifdef __cplusplus
@@ -30,33 +29,27 @@ extern "C"
 #    endif
 
 /**
- * @brief 事件标志组对象
+ * @brief 事件标志组对象（不透明句柄）
  */
 typedef struct ek_os_event ek_os_event_t;
 
-/**
- * @brief 事件标志组控制块
- */
-struct ek_os_event
-{
-    uint32_t bits; /**< 当前事件位图，bit 0..31 各自表示一个独立事件 */
-    ek_list_node_t wait_list; /**< 等待本事件标志组的线程链表，按线程优先级升序 */
-    bool mem_owned; /**< true 表示控制块由内核堆分配，destroy 时释放；false 表示位于调用者缓冲区 */
-};
+/** @brief 静态创建事件标志组缓冲区所需的对齐要求（字节） */
+#    define EK_OS_EVENT_STATIC_ALIGN (sizeof(void *))
 
 /**
  * @brief 静态创建事件标志组所需的最小缓冲区字节数
  *
- * 缓冲区前部会预留一个按 alignof(ek_os_event_t) 对齐的生命周期标记头，
- * 剩余部分容纳控制块。缓冲区起始地址必须按 alignof(ek_os_event_t) 对齐。
+ * 缓冲区前部会预留 sizeof(void *) 字节的生命周期标记头，
+ * 剩余部分容纳控制块。缓冲区起始地址必须按 EK_OS_EVENT_STATIC_ALIGN 对齐。
  */
-#    define EK_OS_EVENT_STATIC_BUF_SIZE (sizeof(ek_os_event_t) + EK_ALIGN_UP(sizeof(uint32_t), alignof(ek_os_event_t)))
+#    define EK_OS_EVENT_STATIC_BUF_SIZE (sizeof(void *) * 3U + 8U)
 
 /**
  * @brief 声明一个满足对齐与容量要求的静态事件标志组缓冲区
  * @param name 缓冲区变量名（uint8_t 数组，可直接配合 sizeof(name) 传给 ek_os_event_create_static()）
  */
-#    define EK_OS_EVENT_STATIC_BUF(name) uint8_t name[EK_OS_EVENT_STATIC_BUF_SIZE] __EK_ALIGNED(alignof(ek_os_event_t))
+#    define EK_OS_EVENT_STATIC_BUF(name) \
+        uint8_t name[EK_OS_EVENT_STATIC_BUF_SIZE] __EK_ALIGNED(EK_OS_EVENT_STATIC_ALIGN)
 
 /**
  * @brief 动态创建事件标志组
@@ -69,7 +62,7 @@ ek_os_event_t *ek_os_event_create(void);
 
 /**
  * @brief 在调用者提供的缓冲区上创建事件标志组
- * @param buf  缓冲区起始地址，必须按 alignof(ek_os_event_t) 对齐
+ * @param buf  缓冲区起始地址，必须按 EK_OS_EVENT_STATIC_ALIGN 对齐
  * @param size 缓冲区字节数，不得小于 EK_OS_EVENT_STATIC_BUF_SIZE
  * @return 成功返回事件标志组句柄，失败返回 ek_err_ptr(-EPERM / -EINVAL)
  *
@@ -180,14 +173,14 @@ int ek_os_event_clear(ek_os_event_t *e, uint32_t events);
  * @brief 静态声明一个事件标志组并自动注册初始化
  * @param handle 事件标志组句柄变量名（ek_os_event_t *，初始化后指向静态缓冲区内的控制块）
  *
- * @note 缓冲区按 alignof(ek_os_event_t) 对齐，大小为 EK_OS_EVENT_STATIC_BUF_SIZE。
+ * @note 缓冲区按 EK_OS_EVENT_STATIC_ALIGN 对齐，大小为 EK_OS_EVENT_STATIC_BUF_SIZE。
  * @note 必须在 .c 文件作用域使用，且同一翻译单元内重复使用 handle 会重定义。
  * @note 句柄在 ek_static_alloc_init() 执行前为 NULL，不可提前使用。
  */
 #        define EK_DEFINE_OS_EVENT(handle)                                                                          \
             static union                                                                                            \
             {                                                                                                       \
-                ek_os_event_t event; /* 抬高 union 的对齐到 alignof(ek_os_event_t) */                               \
+                void *align; /* 抬高 union 的对齐到 EK_OS_EVENT_STATIC_ALIGN */                                     \
                 uint8_t storage[EK_OS_EVENT_STATIC_BUF_SIZE];                                                       \
             } handle##_mem;                                                                                         \
             ek_os_event_t *handle;                                                                                  \

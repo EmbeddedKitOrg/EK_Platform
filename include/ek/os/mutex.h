@@ -13,7 +13,6 @@
 
 #    include "ek/core/def.h"
 #    include "ek/core/err.h"
-#    include "ek/container/list.h"
 
 #    ifdef __cplusplus
 extern "C"
@@ -21,32 +20,27 @@ extern "C"
 #    endif
 
 /**
- * @brief 互斥量对象
+ * @brief 互斥量对象（不透明句柄）
  */
 typedef struct ek_os_mutex ek_os_mutex_t;
 
-/**
- * @brief 互斥量控制块
- */
-struct ek_os_mutex
-{
-    bool mem_owned; /**< true 表示控制块由内核堆分配，destroy 时释放；false 表示位于调用者缓冲区 */
-    void *owner; /**< 当前持有者线程指针 (os_thread_t *)；NULL 表示未加锁 */
-    uint32_t lock_count; /**< 重入加锁计数；0 表示空闲，同一线程重复 lock 时递增 */
-    ek_list_node_t wait_list; /**< 等待本互斥量的线程链表，按线程有效优先级升序 */
-    ek_list_node_t owner_node; /**< 挂入持有者线程 lock.owned_list 链表的侵入式节点 */
-};
+/** @brief 静态创建互斥量缓冲区所需的对齐要求（字节） */
+#    define EK_OS_MUTEX_STATIC_ALIGN (sizeof(void *))
 
 /**
  * @brief 静态创建互斥量所需的最小缓冲区字节数
+ *
+ * 缓冲区前部会预留 sizeof(void *) 字节的生命周期标记头，
+ * 剩余部分容纳控制块。缓冲区起始地址必须按 EK_OS_MUTEX_STATIC_ALIGN 对齐。
  */
-#    define EK_OS_MUTEX_STATIC_BUF_SIZE (sizeof(ek_os_mutex_t) + EK_ALIGN_UP(sizeof(uint32_t), alignof(ek_os_mutex_t)))
+#    define EK_OS_MUTEX_STATIC_BUF_SIZE (sizeof(void *) * 6U + 8U)
 
 /**
  * @brief 声明一个满足对齐与容量要求的静态互斥量缓冲区
  * @param name 缓冲区变量名（uint8_t 数组，可直接配合 sizeof(name) 传给 ek_os_mutex_create_static()）
  */
-#    define EK_OS_MUTEX_STATIC_BUF(name) uint8_t name[EK_OS_MUTEX_STATIC_BUF_SIZE] __EK_ALIGNED(alignof(ek_os_mutex_t))
+#    define EK_OS_MUTEX_STATIC_BUF(name) \
+        uint8_t name[EK_OS_MUTEX_STATIC_BUF_SIZE] __EK_ALIGNED(EK_OS_MUTEX_STATIC_ALIGN)
 
 /**
  * @brief 动态创建互斥量
@@ -57,7 +51,7 @@ ek_os_mutex_t *ek_os_mutex_create(void);
 
 /**
  * @brief 在调用者提供的缓冲区上创建互斥量
- * @param buf  缓冲区起始地址，必须按 alignof(ek_os_mutex_t) 对齐
+ * @param buf  缓冲区起始地址，必须按 EK_OS_MUTEX_STATIC_ALIGN 对齐
  * @param size 缓冲区字节数，不得小于 EK_OS_MUTEX_STATIC_BUF_SIZE
  * @return 成功返回互斥量句柄，失败返回 ek_err_ptr(-EPERM / -EINVAL)
  * @note 缓冲区由调用者持有；destroy 只清除生命周期标记，不会释放缓冲区。
@@ -110,7 +104,7 @@ int ek_os_mutex_unlock(ek_os_mutex_t *mutex);
 #        define EK_DEFINE_OS_MUTEX(handle)                                                                          \
             static union                                                                                            \
             {                                                                                                       \
-                ek_os_mutex_t mutex;                                                                                \
+                void *align; /* 抬高 union 的对齐到 EK_OS_MUTEX_STATIC_ALIGN */                                     \
                 uint8_t storage[EK_OS_MUTEX_STATIC_BUF_SIZE];                                                       \
             } handle##_mem;                                                                                         \
             ek_os_mutex_t *handle;                                                                                  \

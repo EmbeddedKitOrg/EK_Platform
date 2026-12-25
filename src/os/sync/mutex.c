@@ -12,12 +12,17 @@
 #    include "ek/mem/heap.h"
 #    include "ek/os/kernel.h"
 
-#    define MAGIC                     0x4D555458UL
-#    define MUTEX_HDR                 ((size_t)(EK_OS_MUTEX_STATIC_BUF_SIZE - sizeof(ek_os_mutex_t)))
+#    define MAGIC                     ((uintptr_t)0x4D555458UL)
+#    define MUTEX_HDR                 (sizeof(void *))
 #    define MUTEX_FROM_BUF(buf)       ((ek_os_mutex_t *)(uintptr_t)((uintptr_t)(buf) + MUTEX_HDR))
 #    define MUTEX_TO_BUF(mutex)       ((void *)(uintptr_t)((uintptr_t)(mutex) - MUTEX_HDR))
-#    define MUTEX_GET_MAGIC(mutex)    (*(const uint32_t *)(uintptr_t)((uintptr_t)(mutex) - MUTEX_HDR))
-#    define MUTEX_SET_MAGIC(mutex, v) (*(uint32_t *)(uintptr_t)((uintptr_t)(mutex) - MUTEX_HDR) = (uint32_t)(v))
+#    define MUTEX_GET_MAGIC(mutex)    (*(const uintptr_t *)(uintptr_t)((uintptr_t)(mutex) - MUTEX_HDR))
+#    define MUTEX_SET_MAGIC(mutex, v) (*(uintptr_t *)(uintptr_t)((uintptr_t)(mutex) - MUTEX_HDR) = (uintptr_t)(v))
+
+static_assert(MUTEX_HDR + sizeof(ek_os_mutex_t) <= EK_OS_MUTEX_STATIC_BUF_SIZE,
+              "EK_OS_MUTEX_STATIC_BUF_SIZE is too small");
+static_assert(alignof(ek_os_mutex_t) <= EK_OS_MUTEX_STATIC_ALIGN,
+              "ek_os_mutex_t alignment exceeds EK_OS_MUTEX_STATIC_ALIGN");
 
 static inline bool _mutex_valid(const ek_os_mutex_t *mutex)
 {
@@ -180,7 +185,7 @@ ek_os_mutex_t *ek_os_mutex_create_static(void *buf, size_t size)
 {
     if (ek_arch_in_isr()) return NULL;
     if (!buf || size < EK_OS_MUTEX_STATIC_BUF_SIZE) return NULL;
-    if ((uintptr_t)buf % alignof(ek_os_mutex_t)) return NULL;
+    if ((uintptr_t)buf % EK_OS_MUTEX_STATIC_ALIGN) return NULL;
 
     ek_os_mutex_t *mutex = MUTEX_FROM_BUF(buf);
     MUTEX_SET_MAGIC(mutex, MAGIC);
