@@ -1,3 +1,9 @@
+/**
+ * @file context.S
+ * @brief Cortex-M RTOS 首个线程启动与 PendSV 上下文切换汇编实现
+ * @author N1netyNine99
+ */
+
 #include "ek/conf_internal.h"
 
 #if (EKCFG_ARCH == 1) && (EKCFG_OS == 1)
@@ -54,12 +60,12 @@ ek_arch_switch_thread:
     mrs r3, primask
     cpsid i
 
-    /* 保存当前的线程 */
-    ldr r2, =g_cur_thrd       /* r2 = g_cur_thrd */
-    ldr r1, [r2]              /* r1 = *g_cur_thrd */
-    cbz r1, .Lswitch_thrd_ptr /* 切换 g_cur_thrd g_next_thrd */
+    /* 保存当前运行线程上下文 */
+    ldr r2, =g_cur_thrd       /* r2 = &g_cur_thrd */
+    ldr r1, [r2]              /* r1 = g_cur_thrd */
+    cbz r1, .Lswitch_thrd_ptr /* 若无当前线程则跳过保存，直接切入 g_next_thrd */
 
-    mrs r0, psp /* 将当前的 psp 存到 r0 */
+    mrs r0, psp /* r0 = 当前线程 PSP */
 
 #if defined(__ARM_FP) && (__ARM_FP != 0)
     /* 若 EXC_RETURN bit4 == 0，说明硬件压了 s0-s15+fpscr，软件需补压 s16-s31 */
@@ -74,7 +80,7 @@ ek_arch_switch_thread:
     stmdb    r0!, {r4-r11}
 #endif
 
-    str r0, [r1] /* sp = g_cur_thrd->arch.sp */
+    str r0, [r1] /* g_cur_thrd->arch.sp = sp */
 
 #if EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK > 0
     push {r1-r3, lr}                  /* 8 字节对齐，压在 MSP 主栈上，即使线程 PSP 已爆栈也安全 */
@@ -84,13 +90,13 @@ ek_arch_switch_thread:
 #endif
 
 .Lswitch_thrd_ptr:
-    /* 获取下一个线程 */
-    ldr r1, =g_next_thrd /* r1 = g_next_thrd */
-    ldr r1, [r1]         /* r1 = *g_next_thrd */
+    /* 切换当前线程指针至目标线程 */
+    ldr r1, =g_next_thrd /* r1 = &g_next_thrd */
+    ldr r1, [r1]         /* r1 = g_next_thrd */
     str r1, [r2]         /* g_cur_thrd = g_next_thrd */
 
-    /* 恢复下一个线程 */
-    ldr r0, [r1]
+    /* 恢复目标线程上下文 */
+    ldr r0, [r1]         /* r0 = g_next_thrd->arch.sp */
 
 #if defined(__ARM_FP) && (__ARM_FP != 0)
     ldr      lr, [r0], #4        /* 弹出 exc_return */
@@ -110,4 +116,4 @@ ek_arch_switch_thread:
 
 .size ek_arch_switch_thread, . - ek_arch_switch_thread
 
-#endif
+#endif /* (EKCFG_ARCH == 1) && (EKCFG_OS == 1) */

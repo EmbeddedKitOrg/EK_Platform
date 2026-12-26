@@ -1,6 +1,13 @@
+/**
+ * @file event.c
+ * @brief RTOS 事件标志组实现
+ * @author N1netyNine99
+ */
+
 #include "ek/os/event.h"
 
 #if EKCFG_OS == 1
+
 #    include "os_priv.h"
 #    include "ek/core/arch.h"
 #    include "ek/mem/heap.h"
@@ -86,9 +93,9 @@ void ek_os_event_destroy(ek_os_event_t *e)
 
 typedef struct
 {
-    uint32_t want;
-    uint32_t got;
-    uint8_t flags;
+    uint32_t want; /**< 期望等待的事件位掩码 */
+    uint32_t got; /**< 唤醒时实际匹配到的事件位快照 */
+    uint8_t flags; /**< 等待模式与清位标志（EVENT_FLAG_* 组合） */
 } event_ctx_t;
 
 static inline bool _match_event(const ek_os_event_t *e, const event_ctx_t *ctx)
@@ -133,8 +140,7 @@ static int _event_wait(ek_os_event_t *e, uint32_t events, uint8_t mode, bool res
 
     cur->wait.data = &ctx;
 
-    // 调度回来如果是正常唤醒不需要再去 clear
-    // 已经在 post/set 等发送语义中 clear 了
+    // 若请求唤醒清位（EVENT_FLAG_CLEAR），由发送端唤醒时统一完成清位
     int err = os_waitq_wait_locked(&e->wait_list, timeout, flags);
 
     flags = ek_os_kernel_spin_lock();
@@ -162,8 +168,7 @@ static int _event_update(ek_os_event_t *e, uint32_t events, uint32_t mask)
 
     uint32_t flags = ek_os_kernel_spin_lock();
 
-    // e->bits & ~mask => 选择允许修改的位
-    // events & mask   => 修改可以修改的位
+    // 仅更新 mask 指定位，保留其余位不变
     e->bits = (e->bits & ~mask) | (events & mask);
 
     if (!e->bits || ek_list_is_empty(&e->wait_list))
@@ -174,7 +179,7 @@ static int _event_update(ek_os_event_t *e, uint32_t events, uint32_t mask)
 
     os_timeout_defer_begin_locked();
 
-    // 查找是否有符合要求可以唤醒的节点
+    // 先快照并唤醒所有满足匹配条件的等待线程，最后统一清除请求清位的标志（支持广播同时唤醒）
     ek_list_node_t *p = NULL;
     ek_list_node_t *n = NULL;
     uint32_t clear_mask = 0;
@@ -186,8 +191,6 @@ static int _event_update(ek_os_event_t *e, uint32_t events, uint32_t mask)
 
         if (!_match_event(e, ctx)) continue;
 
-        // 将符合要求的线程的 got 设置，记录是否 clear
-        // 然后唤醒该线程
         ctx->got = e->bits & ctx->want;
         if (ctx->flags & EVENT_FLAG_CLEAR) clear_mask |= ctx->want;
 
@@ -195,12 +198,10 @@ static int _event_update(ek_os_event_t *e, uint32_t events, uint32_t mask)
         woke = true;
     }
 
-    // 后续统一清除 bits
     if (clear_mask) e->bits &= ~clear_mask;
     if (woke) os_sched_reschedule_locked();
     os_timeout_defer_end_locked();
 
-    // 没有符合要求的就设置对应标志位之后退出
     ek_os_kernel_spin_unlock(flags);
     return 0;
 }

@@ -26,8 +26,8 @@ static_assert(EK_OS_THREAD_TCB_SIZE >= sizeof(os_thread_t), "EK_OS_THREAD_TCB_SI
 
 typedef struct
 {
-    os_thread_t *thrd;
-    uint16_t gen;
+    os_thread_t *thrd; /**< 槽位绑定的线程控制块指针；NULL 表示空闲 */
+    uint16_t gen; /**< 槽位代数计数（非 0），防止槽位复用后旧 TID 误匹配 */
 } thread_slot_t;
 
 static thread_slot_t s_all_threads[EKCFG_OS_THREADS_MAX];
