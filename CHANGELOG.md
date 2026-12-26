@@ -6,6 +6,27 @@
 
 ## [Unreleased]
 
+## [7.8.0] - 2026-12-26
+
+### 新增
+
+- **RTOS 软件定时器模块（`ek/os/timer.h`）**（`include/ek/os/timer.h`、`src/os/core/timer.c`、`include/ek/mem/static_alloc.h`、`docs/groups.dox`、`CMakeLists.txt`、`README.md`、`README.en.md`）：
+  - 基于内核无滴答超时队列新增轻量级软件定时器对象 `ek_os_timer_t`（不透明句柄），支持内核堆动态创建 `ek_os_timer_create()` 与调用者缓冲区静态创建 `ek_os_timer_create_static()`（配套 `EK_OS_TIMER_STATIC_ALIGN`、`EK_OS_TIMER_STATIC_BUF_SIZE`、`EK_OS_TIMER_STATIC_BUF()` 及自动注册宏 `EK_DEFINE_OS_TIMER()` / `EK_STATIC_ALLOC_ORDER_OS_TIMER`（`60`）），失败统一返回 `ek_err_ptr(-EXXX)`，静态对象销毁后通过生命周期魔数拒绝后续访问。
+  - 提供线程、中断及定时器回调自身均可安全调用的运行期接口：`ek_os_timer_start()`（支持单次 `period == 0` 与周期 `period > 0` 模式，运行中重复调用自动原位重置倒计时）、`ek_os_timer_stop()`（幂等停止并清零周期步长）、`ek_os_timer_is_running()` 与 `ek_os_timer_remaining()`；周期到期时先续期下一周期再执行用户回调，支持回调内安全自停或改参重启。
+
+### 变更
+
+- 版本宏更新：`EK_VERSION_MINOR` 7 → 8、`EK_VERSION_PATCH` 1 → 0（`7.8.0`）；同步更新 `Doxyfile` 默认版本号为 `v7.8.0`。
+- **内核内部头文件与移植层注释标准化**（`src/os/os_priv.h`、`src/os/core/thread.c`、`src/os/sync/event.c`、`port/arch/cortexm/cm_priv.h`、`port/arch/cortexm/context.S`）：为 `os_priv.h` 全部内部控制块与分层原语补齐 Doxygen 契约注释（明确 `*_locked` 持锁前提），补全 `event.c` / `context.S` 文件头与 `cm_priv.h` 上下文帧字段注释并修正 PendSV 栈指针保存方向注释。
+
+### 破坏性变更
+
+- **RTOS 同步与 IPC 对象全面切换为不透明句柄**（`include/ek/os/{barrier,condvar,event,fifo,msgq,mutex,rwlock,sem,workq}.h`、`src/os/os_priv.h`、`src/os/{sync,ipc}/*.c`）：
+  - 将上述 9 类 RTOS 控制块结构体定义由公开头文件迁入对应 `.c` 源文件与 `os_priv.h`，公开头仅保留前向声明 `typedef struct ek_os_xxx ek_os_xxx_t;`，隐藏内核私有布局并解除公开头对 `ek/container/list.h` 的传递依赖。
+  - 新增各对象的静态对齐常量宏 `EK_OS_*_STATIC_ALIGN`，改用独立于完整结构体大小的 `EK_OS_*_STATIC_BUF_SIZE` 与 `EK_OS_*_STATIC_BUF()`（各 `.c` 内通过 `static_assert` 校验容量与对齐）；外部静态缓冲区若原通过 `alignof(ek_os_xxx_t)` 对齐，须迁移为 `EK_OS_*_STATIC_ALIGN` 或 `EK_OS_*_STATIC_BUF()`。
+- **无滴答硬件定时器扩展助手重命名：`timer_ext.h` → `tickless.h`**（`include/ek/os/tickless.h`、`docs/groups.dox`、`README.md`、`README.en.md`）：
+  - 将 `include/ek/os/timer_ext.h` 重命名为 `include/ek/os/tickless.h`，避免与软件定时器 `ek/os/timer.h` 命名混淆；类型、初始化宏及全部内联函数同步由 `ek_os_timer_ext_*` / `EK_OS_TIMER_EXT_INIT` 更名为 `ek_os_tickless_*` / `EK_OS_TICKLESS_INIT`，BSP 移植文件须同步更新头文件与符号名。
+
 ## [7.7.1] - 2026-12-25
 
 ### 变更
@@ -522,4 +543,5 @@
 [7.6.0]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.5.0...v7.6.0
 [7.7.0]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.6.0...v7.7.0
 [7.7.1]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.7.0...v7.7.1
-[Unreleased]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.7.1...HEAD
+[7.8.0]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.7.1...v7.8.0
+[Unreleased]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.8.0...HEAD

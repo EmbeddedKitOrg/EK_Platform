@@ -10,7 +10,7 @@ A lightweight embedded C foundation library (v7) for resource-constrained MCUs, 
 - **`mem`**: TLSF independent named heaps, fixed-block allocator (`slab`), linear arena allocator (`arena`), static object registration
 - **`container`**: Intrusive list, vector, string, string view, ring buffer, byte stream buffer (`streambuf`), stack, snapshot, bitstream, shared pointer
 - **`sched`**: Event-driven scheduler (`evoke`), cooperative microthreads (`picothread`)
-- **`os`**: Built-in tickless preemptive RTOS kernel (layered into `kernel` / `core` / `sync` / `ipc`: generic tickless timeout queue, priority scheduler & time-slicing, wait queues, threads, mutexes with priority inheritance, condvars with wait morphing, semaphores, rwlocks, barriers, event flags, message queues, FIFO, work queues)
+- **`os`**: Built-in tickless preemptive RTOS kernel (layered into `kernel` / `core` / `sync` / `ipc`: generic tickless timeout queue, priority scheduler & time-slicing, wait queues, threads, software timers, mutexes with priority inheritance, condvars with wait morphing, semaphores, rwlocks, barriers, event flags, message queues, FIFO, work queues)
 - **`dev`**: Device framework, serial, I2C / SPI bus
 - **`vfs`**: Virtual File System
 - **`shell`**: Command-line Shell
@@ -163,7 +163,7 @@ Attach a `POST_BUILD` step to a `SLOT0`-linked application target that invokes `
 | Macro | Default | Description |
 |---|---|---|
 | `EKCFG_MINIMAL` | `0` | Minimal preset: `1`=disable optional modules by default and enable via whitelist (also defaults `STATIC_ALLOC` / `EXPORT` / `ERR_NAME` / `ASSERT` / `LOG` / `HEAP_TLSF` / `ARCH_RAM_VECTOR` to `0`) |
-| `EKCFG_OS` | `0` | `0`=bare-metal, `1`=enable built-in tickless RTOS kernel (requires `EKCFG_ARCH=1`, `EKCFG_LIST=1`, and `EKCFG_ARCH_RAM_VECTOR=1` on Cortex-M; mutually exclusive with `EKCFG_EVOKE`; provides `thread`, `sem`, `mutex`, `rwlock`, `condvar`, `barrier`, `event`, `msgq`, `fifo`, `workq`) |
+| `EKCFG_OS` | `0` | `0`=bare-metal, `1`=enable built-in tickless RTOS kernel (requires `EKCFG_ARCH=1`, `EKCFG_LIST=1`, and `EKCFG_ARCH_RAM_VECTOR=1` on Cortex-M; mutually exclusive with `EKCFG_EVOKE`; provides `thread`, `timer`, `sem`, `mutex`, `rwlock`, `condvar`, `barrier`, `event`, `msgq`, `fifo`, `workq`) |
 | `EKCFG_PICOLIBC` | `1` | `1`=use picolibc adaptation layer (overridden by CMake `PICOLIBC`; forces `EKCFG_NEWLIB=0` and `EKCFG_IO_LWPRTF=0` when enabled) |
 | `EKCFG_NEWLIB` | `0` | `1`=enable bare-metal newlib/nanolibc syscall stubs (mutually exclusive with `EKCFG_PICOLIBC`) |
 | `EKCFG_IO_LWPRTF` | `0` | `1`=use built-in lwprintf (forced to `0` when `EKCFG_PICOLIBC=1`, delegating to standard `printf`) |

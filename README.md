@@ -10,7 +10,7 @@
 - **`mem`**：TLSF 独立命名内存堆、固定块分配器（`slab`）、线性区域分配器（`arena`）、静态对象注册
 - **`container`**：链表、动态数组、字符串、字符串视图、环形缓冲区、字节流缓冲区（`streambuf`）、栈、快照、比特流、共享指针
 - **`sched`**：事件驱动调度器（`evoke`）、协作式微线程（`picothread`）
-- **`os`**：内置无滴答抢占式 RTOS 内核（按 `kernel` / `core` / `sync` / `ipc` 四层划分：通用 Tickless 超时队列、优先级调度与时间片、等待队列、线程、互斥量/优先级继承、条件变量/Wait Morphing、信号量、读写锁、屏障、事件标志组、消息队列、FIFO、工作队列）
+- **`os`**：内置无滴答抢占式 RTOS 内核（按 `kernel` / `core` / `sync` / `ipc` 四层划分：通用 Tickless 超时队列、优先级调度与时间片、等待队列、线程、软件定时器、互斥量/优先级继承、条件变量/Wait Morphing、信号量、读写锁、屏障、事件标志组、消息队列、FIFO、工作队列）
 - **`dev`**：设备驱动框架、串口、I2C / SPI 总线
 - **`vfs`**：虚拟文件系统
 - **`shell`**：命令行解释器
@@ -163,7 +163,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 | 宏 | 默认值 | 说明 |
 |---|---|---|
 | `EKCFG_MINIMAL` | `0` | 极简预设：`1`=所有可选模块默认关闭，按白名单显式启用（联动关闭 `STATIC_ALLOC` / `EXPORT` / `ERR_NAME` / `ASSERT` / `LOG` / `HEAP_TLSF` / `ARCH_RAM_VECTOR`） |
-| `EKCFG_OS` | `0` | `0`=裸机，`1`=启用内置无滴答 RTOS 内核（依赖 `EKCFG_ARCH=1` 与 `EKCFG_LIST=1`，在 Cortex-M 另依赖 `EKCFG_ARCH_RAM_VECTOR=1`，与 `EKCFG_EVOKE` 互斥；提供 `thread`、`sem`、`mutex`、`rwlock`、`condvar`、`barrier`、`event`、`msgq`、`fifo`、`workq` 原语） |
+| `EKCFG_OS` | `0` | `0`=裸机，`1`=启用内置无滴答 RTOS 内核（依赖 `EKCFG_ARCH=1` 与 `EKCFG_LIST=1`，在 Cortex-M 另依赖 `EKCFG_ARCH_RAM_VECTOR=1`，与 `EKCFG_EVOKE` 互斥；提供 `thread`、`timer`、`sem`、`mutex`、`rwlock`、`condvar`、`barrier`、`event`、`msgq`、`fifo`、`workq` 原语） |
 | `EKCFG_PICOLIBC` | `1` | `1`=使用 picolibc 适配层（CMake `PICOLIBC` 选项优先级更高；开启时自动关闭 `EKCFG_NEWLIB` 与 `EKCFG_IO_LWPRTF`） |
 | `EKCFG_NEWLIB` | `0` | `1`=启用裸机 newlib/nanolibc 系统调用桩（与 `EKCFG_PICOLIBC` 互斥） |
 | `EKCFG_IO_LWPRTF` | `0` | `1`=使用内置 lwprintf（启用 `EKCFG_PICOLIBC=1` 时自动强制为 `0` 并由标准 `printf` 接管） |
