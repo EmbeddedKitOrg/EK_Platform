@@ -10,6 +10,7 @@
 
 - **修复消息队列阻塞超时计算的有符号 64 位溢出隐患并优化快路径**（`src/os/ipc/msgq.c`）：将 `ek_os_msgq_send()` 与 `ek_os_msgq_recv()` 中的绝对到期时刻 `deadline` 由 `int64_t` 改为 `uint64_t` 无符号饱和加法与先比较再相减，消除传入极大 `timeout` 时的有符号溢出未定义行为；同时将 `deadline` 改为首次实际阻塞时懒计算，快路径不再额外读取硬件定时器。
 - **修复延时工作项到期时刻计算与排序的有符号 64 位溢出隐患**（`include/ek/os/workq.h`、`src/os/ipc/workq.c`）：将 `ek_os_work_delay_t::deadline` 由 `int64_t` 统一为 `uint64_t`，改用无符号饱和加法与直接无符号大小比较，消除延时入队排序、到期搬运与睡眠余量计算中的有符号加减溢出 UB；同时在 `delay_list` 为空时跳过循环开头的硬件定时器读取。
+- **修复互斥量与条件变量创建失败误返回 `NULL` 且句柄校验未拦截错误指针的回归问题**（`src/os/sync/mutex.c`、`src/os/sync/condvar.c`）：将 `ek_os_{mutex,condvar}_create*()` 失败返回值统一修正为 `ek_err_ptr(-EPERM / -EINVAL / -ENOMEM)`，并将 `_mutex_valid()` / `_condvar_valid()` 升级为 `ek_is_err_or_null()`。
 
 ## [7.8.0] - 2026-12-26
 

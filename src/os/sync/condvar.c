@@ -34,10 +34,10 @@ static_assert(alignof(ek_os_condvar_t) <= EK_OS_CONDVAR_STATIC_ALIGN,
 
 ek_os_condvar_t *ek_os_condvar_create(void)
 {
-    if (ek_arch_in_isr()) return NULL;
+    if (ek_arch_in_isr()) return ek_err_ptr(-EPERM);
 
     ek_os_condvar_t *condvar = ek_malloc(sizeof(*condvar));
-    if (!condvar) return NULL;
+    if (!condvar) return ek_err_ptr(-ENOMEM);
 
     condvar->mem_owned = true;
     ek_list_init(&condvar->wait_list);
@@ -47,9 +47,9 @@ ek_os_condvar_t *ek_os_condvar_create(void)
 
 ek_os_condvar_t *ek_os_condvar_create_static(void *buf, size_t size)
 {
-    if (ek_arch_in_isr()) return NULL;
-    if (!buf || size < EK_OS_CONDVAR_STATIC_BUF_SIZE) return NULL;
-    if ((uintptr_t)buf % EK_OS_CONDVAR_STATIC_ALIGN) return NULL;
+    if (ek_arch_in_isr()) return ek_err_ptr(-EPERM);
+    if (!buf || size < EK_OS_CONDVAR_STATIC_BUF_SIZE) return ek_err_ptr(-EINVAL);
+    if ((uintptr_t)buf % EK_OS_CONDVAR_STATIC_ALIGN) return ek_err_ptr(-EINVAL);
 
     ek_os_condvar_t *condvar = CONDVAR_FROM_BUF(buf);
 
@@ -63,7 +63,7 @@ ek_os_condvar_t *ek_os_condvar_create_static(void *buf, size_t size)
 
 static inline bool _condvar_valid(const ek_os_condvar_t *condvar)
 {
-    if (!condvar) return false;
+    if (ek_is_err_or_null(condvar)) return false;
     if (condvar->mem_owned) return true;
     return CONDVAR_GET_MAGIC(condvar) == MAGIC;
 }
