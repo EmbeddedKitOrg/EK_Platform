@@ -127,6 +127,9 @@
 #    ifndef EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK
 #        define EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK (0U) /**< 0=关闭 1=边界指针检查 2=魔数染色 + 高水位线  */
 #    endif
+#    ifndef EKCFG_OS_KERNEL_STATS
+#        define EKCFG_OS_KERNEL_STATS (0) /**< 是否启用任务运行时间与 CPU 占用统计 (0=关闭 1=启用) */
+#    endif
 #    ifndef EKCFG_OS_KERNEL_TIMESLICE
 #        define EKCFG_OS_KERNEL_TIMESLICE (0) /**< 是否启用同优先级时间片轮转 (0=关闭 1=启用) */
 #    endif
@@ -185,6 +188,9 @@
 #    endif
 #    if EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK > 2U
 #        error "EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK must be 0, 1, or 2"
+#    endif
+#    if (EKCFG_OS_KERNEL_STATS != 0) && (EKCFG_OS_KERNEL_STATS != 1)
+#        error "EKCFG_OS_KERNEL_STATS must be 0 or 1"
 #    endif
 #endif
 

@@ -62,8 +62,26 @@ void kernel_stackoverflow_check(os_thread_t *thrd)
     }
 #        endif
 }
-
 #    endif /* EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK > 0 */
+
+#    if EKCFG_OS_KERNEL_STATS == 1
+uint64_t g_switch_time;
+uint64_t g_stats_start_time;
+
+void kernel_thread_time(os_thread_t *thrd)
+{
+    if (!thrd) return;
+
+    uint64_t now = os_timeout_now();
+
+    if (now > g_switch_time)
+    {
+        thrd->debug.run_time += now - g_switch_time;
+    }
+
+    g_switch_time = now;
+}
+#    endif
 
 __EK_WEAK void ek_os_kernel_idle_hook(void)
 {

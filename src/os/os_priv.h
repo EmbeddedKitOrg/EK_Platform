@@ -111,10 +111,16 @@ struct os_thread
         size_t size; /**< 可用栈字节数（不含 TCB） */
     } stack;
 
-#    if EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK == 2
+#    if (EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK == 2) || (EKCFG_OS_KERNEL_STATS == 1)
     struct
     {
+#        if EKCFG_OS_KERNEL_STATS == 1
+        uint64_t run_time; /**< 任务总共运行的时间 */
+#        endif
+
+#        if EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK == 2
         size_t high_water_mark; /**< 历史最大栈深（字节） */
+#        endif
     } debug;
 #    endif
 
@@ -241,6 +247,11 @@ void os_timeout_announce_isr(void);
 
 extern os_thread_t *g_next_thrd; /**< 汇编上下文切换目标线程指针 */
 extern os_thread_t *g_cur_thrd; /**< 汇编当前运行线程指针 */
+
+#    if EKCFG_OS_KERNEL_STATS == 1
+extern uint64_t g_switch_time; /**< 最近一次上下文切换时刻（内核时间基计数） */
+extern uint64_t g_stats_start_time; /**< 调度器启动统计基准时刻（内核时间基计数） */
+#    endif
 
 /**
  * @brief 初始化调度器内部结构与时间片定时器
@@ -554,6 +565,16 @@ void os_mutex_wait_morph_locked(os_thread_t *thrd, ek_os_mutex_t *mutex);
  * @warning 由 context.S 汇编在 MSP 主栈及关中断上下文直接调用，函数签名与符号名不可更改。
  */
 void kernel_stackoverflow_check(os_thread_t *thrd);
+#    endif
+
+#    if EKCFG_OS_KERNEL_STATS == 1
+/**
+ * @brief 结算刚切出线程的本次 CPU 运行时长并更新全局切换时刻
+ * @param thrd 刚完成上下文保存的被切出线程 TCB 指针
+ *
+ * @warning 由 context.S 汇编在 MSP 主栈及关中断上下文直接调用，函数签名与符号名不可更改。
+ */
+void kernel_thread_time(os_thread_t *thrd);
 #    endif
 
 #    if EKCFG_OS_ISR_WORKQ == 1

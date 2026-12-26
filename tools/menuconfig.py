@@ -253,6 +253,7 @@ def render_ek_conf_h(kconf, config_name: str) -> str:
     if _sym_bool(kconf, "EKCFG_OS"):
         _emit_int(lines, kconf, "EKCFG_OS_KERNEL_TIMEBASE_HZ")
         _emit_int(lines, kconf, "EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK")
+        _emit_bool(lines, kconf, "EKCFG_OS_KERNEL_STATS")
         _emit_bool(lines, kconf, "EKCFG_OS_KERNEL_TIMESLICE")
         if _sym_bool(kconf, "EKCFG_OS_KERNEL_TIMESLICE"):
             _emit_int(lines, kconf, "EKCFG_OS_KERNEL_TIMESLICE_MS")

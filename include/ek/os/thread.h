@@ -25,6 +25,9 @@ extern "C"
  */
 typedef void *(*ek_os_thread_fn_t)(void *arg);
 
+/** @brief 线程运行态快照信息前向声明 */
+typedef struct ek_os_thread_info ek_os_thread_info_t;
+
 /**
  * @brief 线程状态枚举
  */
@@ -36,6 +39,25 @@ enum ek_thread_state
     EK_OS_THREAD_SUSPEND,
     EK_OS_THREAD_RUNNING,
     EK_OS_THREAD_DEAD,
+};
+
+/**
+ * @brief 线程运行态快照信息
+ */
+struct ek_os_thread_info
+{
+    int tid; /**< 线程 ID */
+    char name[EKCFG_OS_THREAD_NAME_LEN]; /**< 线程名称（以 '\0' 结尾） */
+    uint8_t state; /**< 当前调度状态，取值见 enum ek_thread_state */
+    uint8_t prio; /**< 当前有效优先级（数值越小优先级越高） */
+    uint8_t base_prio; /**< 固有基础优先级（与 prio 不同时说明正处于优先级继承中） */
+    size_t stack_size; /**< 可用栈总字节数（不含 TCB） */
+#    if EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK == 2
+    size_t stack_used; /**< 历史最大已用栈字节数（高水位线） */
+#    endif
+#    if EKCFG_OS_KERNEL_STATS == 1
+    uint64_t run_time; /**< 累计占用 CPU 时间（内核时间基计数） */
+#    endif
 };
 
 /**
@@ -186,15 +208,41 @@ int ek_os_thread_stack_high_water_mark(int tid, size_t *used, size_t *total);
  */
 int ek_os_thread_sleep(int64_t timeout);
 
+/**
+ * @brief 采集当前系统全部线程的运行态快照
+ * @param out        输出快照数组（传 NULL 时仅统计并返回当前有效线程总数）
+ * @param max_cnt    out 数组最多可容纳的条目数（out 非 NULL 时须 > 0）
+ * @param total_time 可选输出：本次采样时刻的调度器统计总时长（内核时间基计数；未启用 EKCFG_OS_KERNEL_STATS 时写 0，可为 NULL）
+ * @return 非负整数：out 非 NULL 时为实际写入条目数，out 为 NULL 时为当前有效线程总数；失败返回负 errno
+ * @retval -EINVAL out 非 NULL 但 max_cnt == 0
+ *
+ * @note 线程列表与时间基在同一临界区内原子采样，确保各线程 run_time 与 total_time 对齐于同一时刻。
+ * @note 若开启 EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK == 2，会在解锁后逐个刷新各线程的精确魔数高水位，
+ *       避免长时间关中断扫描栈内存；因此不建议在中断上下文或硬实时路径中调用。
+ */
+int ek_os_thread_snapshot(ek_os_thread_info_t *out, size_t max_cnt, uint64_t *total_time);
+
 #    if EKCFG_OS_KERNEL_TIMESLICE == 1
 #        define _EK_OS_TCB_SLICE_SIZE sizeof(uint32_t)
 #    else
 #        define _EK_OS_TCB_SLICE_SIZE (0U)
 #    endif
 
+#    if (EKCFG_OS_KERNEL_STATS == 1) && (EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK == 2)
+#        define _EK_OS_TCB_DEBUG_SIZE (sizeof(uint64_t) + EK_ALIGN_UP(sizeof(size_t), 8))
+#    elif EKCFG_OS_KERNEL_STATS == 1
+#        define _EK_OS_TCB_DEBUG_SIZE sizeof(uint64_t)
+#    elif EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK == 2
+#        define _EK_OS_TCB_DEBUG_SIZE sizeof(size_t)
+#    else
+#        define _EK_OS_TCB_DEBUG_SIZE (0U)
+#    endif
+
 /** @brief 静态线程缓冲区中为内核 TCB 预留的字节数 */
-#    define EK_OS_THREAD_TCB_SIZE \
-        EK_ALIGN_UP(sizeof(void *) * 18U + 24U + _EK_OS_TCB_SLICE_SIZE + (EKCFG_OS_THREAD_NAME_LEN), 8)
+#    define EK_OS_THREAD_TCB_SIZE                                                                \
+        EK_ALIGN_UP(sizeof(void *) * 15U + 36U + _EK_OS_TCB_DEBUG_SIZE + _EK_OS_TCB_SLICE_SIZE + \
+                        (EKCFG_OS_THREAD_NAME_LEN),                                              \
+                    8)
 
 #    if EKCFG_STATIC_ALLOC == 1
 #        include "ek/mem/static_alloc.h"

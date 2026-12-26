@@ -108,19 +108,6 @@ static void _sleep_timeout_cb(os_timeout_t *t, uint64_t now)
     os_sched_reschedule_locked();
 }
 
-static void _thread_terminate_locked(os_thread_t *thrd, void *retval)
-{
-    if (thrd->sched.state == EK_OS_THREAD_DEAD || thrd->sched.state == EK_OS_THREAD_UNUSED) return;
-
-    os_timeout_defer_begin_locked();
-    os_mutex_on_thread_dead_locked(thrd);
-    ek_list_remove(&thrd->wait.node);
-    os_sched_dead_locked(thrd, retval);
-    os_waitq_wake_all_locked(&thrd->join_wait, 0);
-    os_sched_reschedule_locked();
-    os_timeout_defer_end_locked();
-}
-
 static int _thread_setup(os_thread_t *thrd,
                          const char *name,
                          ek_os_thread_fn_t fn,
@@ -391,6 +378,19 @@ int ek_os_thread_join(int tid, int64_t timeout, void **retval)
     return 0;
 }
 
+static void _thread_terminate_locked(os_thread_t *thrd, void *retval)
+{
+    if (thrd->sched.state == EK_OS_THREAD_DEAD || thrd->sched.state == EK_OS_THREAD_UNUSED) return;
+
+    os_timeout_defer_begin_locked();
+    os_mutex_on_thread_dead_locked(thrd);
+    ek_list_remove(&thrd->wait.node);
+    os_sched_dead_locked(thrd, retval);
+    os_waitq_wake_all_locked(&thrd->join_wait, 0);
+    os_sched_reschedule_locked();
+    os_timeout_defer_end_locked();
+}
+
 __EK_NO_RETURN void ek_os_thread_exit(void *retval)
 {
     uint32_t flags = ek_os_kernel_spin_lock();
@@ -554,7 +554,72 @@ int ek_os_thread_stack_high_water_mark(int tid, size_t *used, size_t *total)
     ek_os_kernel_spin_unlock(flags);
     return err;
 }
-
 #    endif
+
+int ek_os_thread_snapshot(ek_os_thread_info_t *out, size_t max_cnt, uint64_t *total_time)
+{
+    if (out && !max_cnt) return -EINVAL;
+
+    uint32_t flags = ek_os_kernel_spin_lock();
+
+#    if EKCFG_OS_KERNEL_STATS == 1
+    uint64_t now = os_timeout_now();
+    const os_thread_t *cur = os_sched_current_thread();
+    if (total_time)
+    {
+        *total_time = (now > g_stats_start_time) ? (now - g_stats_start_time) : 0ULL;
+    }
+#    else
+    if (total_time) *total_time = 0ULL;
+#    endif
+
+    size_t cnt = 0U;
+    for (size_t i = 0U; i < EKCFG_OS_THREADS_MAX; i++)
+    {
+        const os_thread_t *thrd = s_all_threads[i].thrd;
+        if (!thrd || thrd->sched.state == EK_OS_THREAD_UNUSED) continue;
+
+        if (out)
+        {
+            if (cnt >= max_cnt) break;
+
+            ek_os_thread_info_t *info = &out[cnt];
+            info->tid = thrd->tid;
+            memcpy(info->name, thrd->name, sizeof(info->name));
+            info->state = thrd->sched.state;
+            info->prio = thrd->sched.prio;
+            info->base_prio = thrd->sched.base_prio;
+            info->stack_size = thrd->stack.size;
+#    if EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK == 2
+            info->stack_used = thrd->debug.high_water_mark;
+#    endif
+#    if EKCFG_OS_KERNEL_STATS == 1
+            uint64_t rt = thrd->debug.run_time;
+            if (thrd == cur && now > g_switch_time) rt += now - g_switch_time;
+            info->run_time = rt;
+#    endif
+        }
+        cnt++;
+    }
+
+    ek_os_kernel_spin_unlock(flags);
+
+#    if EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK == 2
+    // 解锁后逐个刷新精确魔数高水位，避免在单次全局关中断里线性扫完全部线程的栈
+    if (out)
+    {
+        for (size_t i = 0U; i < cnt; i++)
+        {
+            size_t used = 0U;
+            if (!ek_os_thread_stack_high_water_mark(out[i].tid, &used, NULL))
+            {
+                out[i].stack_used = used;
+            }
+        }
+    }
+#    endif
+
+    return (int)cnt;
+}
 
 #endif /* EKCFG_OS == 1 */

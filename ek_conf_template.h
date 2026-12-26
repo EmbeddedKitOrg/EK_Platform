@@ -165,6 +165,7 @@
 #if EKCFG_OS == 1
 #    define EKCFG_OS_KERNEL_TIMEBASE_HZ         (1000000U) /**< OS 内核频率 */
 #    define EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK (0U) /**< 0=关闭 1=边界指针检查 2=魔数染色 + 高水位线  */
+#    define EKCFG_OS_KERNEL_STATS               (0) /**< 是否启用任务运行时间与 CPU 占用统计 (0=关闭 1=启用) */
 #    define EKCFG_OS_KERNEL_TIMESLICE           (0) /**< 是否启用同优先级时间片轮转 (0=关闭 1=启用) */
 #    if EKCFG_OS_KERNEL_TIMESLICE == 1
 #        define EKCFG_OS_KERNEL_TIMESLICE_MS   (1U) /**< 时间片长度（毫秒） */

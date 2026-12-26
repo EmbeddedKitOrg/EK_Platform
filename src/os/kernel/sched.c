@@ -153,6 +153,12 @@ void os_sched_start_first_locked(void)
     _sched_ensure_init();
     g_cur_thrd = _pick_next_thread_locked();
     g_next_thrd = g_cur_thrd;
+
+#    if EKCFG_OS_KERNEL_STATS == 1
+    g_switch_time = os_timeout_now();
+    g_stats_start_time = g_switch_time;
+#    endif
+
     _timeslice_sync_locked();
 }
 

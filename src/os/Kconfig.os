@@ -52,6 +52,10 @@ menu "Builtin RTOS Options"
         default 1 if EKCFG_KCONF_STACKOVERFLOW_BOUNDS
         default 2 if EKCFG_KCONF_STACKOVERFLOW_CANARY
 
+    config EKCFG_OS_KERNEL_STATS
+        bool "Enable per-thread runtime & CPU usage statistics"
+        default n
+
     config EKCFG_OS_KERNEL_TIMESLICE
         bool "Enable round-robin time-slicing"
         default n

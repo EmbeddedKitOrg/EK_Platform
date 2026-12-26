@@ -6,6 +6,13 @@
 
 ## [Unreleased]
 
+### 新增
+
+- **RTOS 线程运行时间统计与全线程状态快照接口（`EKCFG_OS_KERNEL_STATS`、`ek_os_thread_snapshot()`）**（`include/ek/os/thread.h`、`src/os/core/thread.c`、`src/os/kernel/{kernel,sched}.c`、`src/os/os_priv.h`、`port/arch/cortexm/context.S`、`include/ek/conf_internal.h`、`ek_conf_template.h`、`src/os/Kconfig.os`、`tools/menuconfig.py`、`Doxyfile`）：
+  - 新增可选配置项 `EKCFG_OS_KERNEL_STATS`（默认 `0`），接入 Kconfig、`menuconfig.py` 与 `Doxyfile`；开启后在 `os_thread_t::debug` 中累计每线程 CPU 运行时长 `run_time`，并在 Cortex-M PendSV 真实上下文切换点调用 `kernel_thread_time()` 结算切出线程耗时，同时于 `os_sched_start_first_locked()` 记录统计基准时刻 `g_stats_start_time`。
+  - 新增结构化线程信息类型 `ek_os_thread_info_t` 与线程快照遍历接口 `ek_os_thread_snapshot()`：在单次内核临界区内原子采集所有有效线程的 `tid`、`name`、`state`、`prio`、`base_prio`、`stack_size`、栈高水位（`EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK == 2` 时解锁后逐个刷新精确魔数峰值）及 `run_time`（自动补齐当前运行线程未切出段落）与同一时刻的统计总时长 `total_time`，支持 `out == NULL` 查询存活线程总数。
+  - 精确化 `EK_OS_THREAD_TCB_SIZE` 静态计算宏（新增 `_EK_OS_TCB_DEBUG_SIZE`），覆盖 32/64 位平台下 `EKCFG_OS_KERNEL_STATS`、`EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK` 与 `EKCFG_OS_KERNEL_TIMESLICE` 的全部配置组合。
+
 ### 修复
 
 - **修复消息队列阻塞超时计算的有符号 64 位溢出隐患并优化快路径**（`src/os/ipc/msgq.c`）：将 `ek_os_msgq_send()` 与 `ek_os_msgq_recv()` 中的绝对到期时刻 `deadline` 由 `int64_t` 改为 `uint64_t` 无符号饱和加法与先比较再相减，消除传入极大 `timeout` 时的有符号溢出未定义行为；同时将 `deadline` 改为首次实际阻塞时懒计算，快路径不再额外读取硬件定时器。
