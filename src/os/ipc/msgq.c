@@ -110,6 +110,12 @@ void ek_os_msgq_destroy(ek_os_msgq_t *msgq)
     if (owned) ek_free(msgq);
 }
 
+static inline uint64_t _calc_deadline(uint64_t now, int64_t timeout)
+{
+    uint64_t rel = (uint64_t)timeout;
+    return (rel > UINT64_MAX - now) ? UINT64_MAX : (now + rel);
+}
+
 int ek_os_msgq_send(ek_os_msgq_t *msgq, const void *item, int64_t timeout)
 {
     if (!_msgq_valid(msgq)) return -ENOENT;
@@ -122,7 +128,8 @@ int ek_os_msgq_send(ek_os_msgq_t *msgq, const void *item, int64_t timeout)
         if (!cur || os_thread_is_idle(cur)) return -EPERM;
     }
 
-    int64_t deadline = (timeout > 0) ? (int64_t)ek_os_kernel_time() + timeout : EK_OS_FOREVER;
+    bool has_deadline = false;
+    uint64_t deadline = 0ULL;
 
     for (;;)
     {
@@ -149,11 +156,21 @@ int ek_os_msgq_send(ek_os_msgq_t *msgq, const void *item, int64_t timeout)
         int64_t wait = timeout;
         if (timeout > 0)
         {
-            wait = deadline - (int64_t)ek_os_kernel_time();
-            if (wait <= 0)
+            uint64_t now = os_timeout_now();
+            if (!has_deadline)
+            {
+                deadline = _calc_deadline(now, timeout);
+                has_deadline = true;
+            }
+            else if (now >= deadline)
             {
                 ek_os_kernel_spin_unlock(flags);
                 return -ETIMEDOUT;
+            }
+            else
+            {
+                uint64_t rem = deadline - now;
+                wait = (rem > (uint64_t)INT64_MAX) ? INT64_MAX : (int64_t)rem;
             }
         }
 
@@ -171,7 +188,8 @@ int ek_os_msgq_recv(ek_os_msgq_t *msgq, void *item, int64_t timeout)
     os_thread_t *cur = os_sched_current_thread();
     if (!cur || os_thread_is_idle(cur)) return -EPERM;
 
-    int64_t deadline = (timeout > 0) ? (int64_t)ek_os_kernel_time() + timeout : EK_OS_FOREVER;
+    bool has_deadline = false;
+    uint64_t deadline = 0ULL;
 
     for (;;)
     {
@@ -198,11 +216,21 @@ int ek_os_msgq_recv(ek_os_msgq_t *msgq, void *item, int64_t timeout)
         int64_t wait = timeout;
         if (timeout > 0)
         {
-            wait = deadline - (int64_t)ek_os_kernel_time();
-            if (wait <= 0)
+            uint64_t now = os_timeout_now();
+            if (!has_deadline)
+            {
+                deadline = _calc_deadline(now, timeout);
+                has_deadline = true;
+            }
+            else if (now >= deadline)
             {
                 ek_os_kernel_spin_unlock(flags);
                 return -ETIMEDOUT;
+            }
+            else
+            {
+                uint64_t rem = deadline - now;
+                wait = (rem > (uint64_t)INT64_MAX) ? INT64_MAX : (int64_t)rem;
             }
         }
 

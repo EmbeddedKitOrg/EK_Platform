@@ -79,7 +79,7 @@ struct ek_os_work
 struct ek_os_work_delay
 {
     struct ek_os_work work; /**< 内嵌普通工作项（必须为首成员） */
-    int64_t deadline; /**< 绝对到期时刻（内核微秒时基） */
+    uint64_t deadline; /**< 绝对到期时刻（内核时间基计数） */
 };
 
 /** @brief 静态缓冲区头部生命周期标记字节数 */
@@ -185,7 +185,7 @@ int ek_os_work_delay_init(ek_os_work_delay_t *w, ek_os_work_fn_t fn);
 #    define EK_OS_WORK_DELAY_INIT(name, fn_cb)           \
         {                                                \
             .work = EK_OS_WORK_INIT((name).work, fn_cb), \
-            .deadline = 0,                               \
+            .deadline = 0ULL,                            \
         }
 
 /**

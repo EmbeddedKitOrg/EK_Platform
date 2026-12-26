@@ -47,11 +47,12 @@ static void *_workq_thread(void *arg)
     for (;;)
     {
         uint32_t flags = ek_os_kernel_spin_lock();
-        int64_t now = (int64_t)ek_os_kernel_time();
+        uint64_t now = 0ULL;
 
         // 将所有已到期的延时工作项按序搬运到就绪队列
         if (!ek_list_is_empty(&q->delay_list))
         {
+            now = os_timeout_now();
             ek_list_node_t *pnode = NULL;
             ek_list_node_t *temp_node = NULL;
 
@@ -60,7 +61,7 @@ static void *_workq_thread(void *arg)
                 ek_os_work_t *base = EK_CONTAINER_OF(pnode, ek_os_work_t, node);
                 ek_os_work_delay_t *dwork = EK_CONTAINER_OF(base, ek_os_work_delay_t, work);
 
-                if ((now - dwork->deadline) < 0) break;
+                if (dwork->deadline > now) break;
 
                 ek_list_remove(pnode);
                 base->flag = (uint8_t)((base->flag & ~EK_OS_WORK_DELAYED) | EK_OS_WORK_PENDING);
@@ -107,7 +108,8 @@ static void *_workq_thread(void *arg)
         {
             ek_os_work_t *base = EK_CONTAINER_OF(ek_list_get_first(&q->delay_list), ek_os_work_t, node);
             ek_os_work_delay_t *head = EK_CONTAINER_OF(base, ek_os_work_delay_t, work);
-            timeout = (head->deadline > now) ? (head->deadline - now) : 0;
+            uint64_t rem = (head->deadline > now) ? (head->deadline - now) : 0ULL;
+            timeout = (rem > (uint64_t)INT64_MAX) ? INT64_MAX : (int64_t)rem;
         }
 
         __EK_UNUSED(os_waitq_wait_locked(&q->worker_wait, timeout, flags));
@@ -262,7 +264,7 @@ int ek_os_work_delay_init(ek_os_work_delay_t *w, ek_os_work_fn_t fn)
     ek_list_init(&w->work.node);
     w->work.flag = 0;
     w->work.q = NULL;
-    w->deadline = 0;
+    w->deadline = 0ULL;
 
     return 0;
 }
@@ -311,7 +313,9 @@ static inline void _submit_locked(ek_os_workq_t *wq, ek_os_work_t *w)
 
 static inline void _delay_insert_locked(ek_os_workq_t *wq, ek_os_work_delay_t *w, int64_t delay)
 {
-    int64_t ddl = (int64_t)ek_os_kernel_time() + delay;
+    uint64_t now = os_timeout_now();
+    uint64_t rel = (uint64_t)delay;
+    uint64_t ddl = (rel > UINT64_MAX - now) ? UINT64_MAX : (now + rel);
 
     ek_list_node_t *pnode = NULL;
     ek_list_foreach(pnode, &wq->delay_list)
@@ -319,7 +323,7 @@ static inline void _delay_insert_locked(ek_os_workq_t *wq, ek_os_work_delay_t *w
         ek_os_work_t *base = EK_CONTAINER_OF(pnode, ek_os_work_t, node);
         ek_os_work_delay_t *dwork = EK_CONTAINER_OF(base, ek_os_work_delay_t, work);
 
-        if ((ddl - dwork->deadline) < 0) break;
+        if (ddl < dwork->deadline) break;
     }
 
     w->deadline = ddl;
