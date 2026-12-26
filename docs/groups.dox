@@ -152,6 +152,9 @@
  *   @defgroup ek_os_thread 线程管理 (thread.h)
  *   @brief 线程动态/静态创建、挂起恢复、优先级控制、join/exit、休眠与栈高水位查询。
  *
+ *   @defgroup ek_os_timer 软件定时器 (timer.h)
+ *   @brief 基于无滴答超时队列的轻量级单次与周期软件定时器。
+ *
  *   @defgroup ek_os_sem 信号量 (sem.h)
  *   @brief 计数信号量与二进制信号量（支持中断安全释放）。
  *
