@@ -12,6 +12,9 @@
   - 新增可选配置项 `EKCFG_OS_KERNEL_STATS`（默认 `0`），接入 Kconfig、`menuconfig.py` 与 `Doxyfile`；开启后在 `os_thread_t::debug` 中累计每线程 CPU 运行时长 `run_time`，并在 Cortex-M PendSV 真实上下文切换点调用 `kernel_thread_time()` 结算切出线程耗时，同时于 `os_sched_start_first_locked()` 记录统计基准时刻 `g_stats_start_time`。
   - 新增结构化线程信息类型 `ek_os_thread_info_t` 与线程快照遍历接口 `ek_os_thread_snapshot()`：在单次内核临界区内原子采集所有有效线程的 `tid`、`name`、`state`、`prio`、`base_prio`、`stack_size`、栈高水位（`EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK == 2` 时解锁后逐个刷新精确魔数峰值）及 `run_time`（自动补齐当前运行线程未切出段落）与同一时刻的统计总时长 `total_time`，支持 `out == NULL` 查询存活线程总数。
   - 精确化 `EK_OS_THREAD_TCB_SIZE` 静态计算宏（新增 `_EK_OS_TCB_DEBUG_SIZE`），覆盖 32/64 位平台下 `EKCFG_OS_KERNEL_STATS`、`EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK` 与 `EKCFG_OS_KERNEL_TIMESLICE` 的全部配置组合。
+- **Shell 内置 `ps` 命令与按命令细粒度裁剪开关（`EKCFG_SHELL_BUILTIN_*`）**（`src/shell/shell.c`、`include/ek/conf_internal.h`、`ek_conf_template.h`、`src/shell/Kconfig.shell`、`tools/menuconfig.py`、`Doxyfile`、`README.md`、`README.en.md`）：
+  - 在 `EKCFG_OS == 1` 下新增内置 `ps` 命令（基于 `ek_os_thread_snapshot()`），按表格式输出全部存活线程的 `TID`、`NAME`、`STATE`、`PRIO`（含优先级继承标注 `curr(base)`）与 `STACK`（`EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK == 2` 时展示 `used/size` 高水位）；开启 `EKCFG_OS_KERNEL_STATS == 1` 时额外展示 `CPU%` 与 `TIME(ms)`。
+  - 保留 `EKCFG_SHELL_BUILTIN_CMDS` 作为总开关，在其下为 7 个内置命令分别新增条件编译开关 `EKCFG_SHELL_BUILTIN_{HELLO,ECHO,TREE,CLEAR,VERSION,HELP,PS}`（未定义时默认 `1` 保持向后兼容，其中 `EKCFG_SHELL_BUILTIN_PS` 依赖 `EKCFG_OS == 1`），并同步接入 `conf_internal.h` 约束校验、`ek_conf_template.h`、Kconfig、`menuconfig.py`、`Doxyfile` 与中英文 README。
 
 ### 修复
 

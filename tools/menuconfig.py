@@ -305,6 +305,18 @@ def render_ek_conf_h(kconf, config_name: str) -> str:
         _emit_int(lines, kconf, "EKCFG_SHELL_CMD_MAX_ARGS")
         _emit_bool(lines, kconf, "EKCFG_SHELL_UTF8")
         _emit_bool(lines, kconf, "EKCFG_SHELL_BUILTIN_CMDS")
+        if _sym_bool(kconf, "EKCFG_SHELL_BUILTIN_CMDS"):
+            for builtin_cmd in (
+                "EKCFG_SHELL_BUILTIN_HELLO",
+                "EKCFG_SHELL_BUILTIN_ECHO",
+                "EKCFG_SHELL_BUILTIN_TREE",
+                "EKCFG_SHELL_BUILTIN_CLEAR",
+                "EKCFG_SHELL_BUILTIN_VERSION",
+                "EKCFG_SHELL_BUILTIN_HELP",
+            ):
+                _emit_bool(lines, kconf, builtin_cmd)
+            if _sym_bool(kconf, "EKCFG_OS"):
+                _emit_bool(lines, kconf, "EKCFG_SHELL_BUILTIN_PS")
         if _sym_bool(kconf, "EKCFG_OS"):
             _emit_bool(lines, kconf, "EKCFG_SHELL_CMD_THREAD")
             if _sym_bool(kconf, "EKCFG_SHELL_CMD_THREAD"):

@@ -403,7 +403,62 @@
 #        define EKCFG_SHELL_UTF8 (0) /**< Shell 支持 UTF-8 处理 */
 #    endif
 #    ifndef EKCFG_SHELL_BUILTIN_CMDS
-#        define EKCFG_SHELL_BUILTIN_CMDS (0) /**< 是否启用内置默认 Shell 命令 (1=启用, 0=禁用) */
+#        define EKCFG_SHELL_BUILTIN_CMDS (0) /**< 是否启用内置默认 Shell 命令总开关 (1=启用, 0=禁用) */
+#    endif
+#    if (EKCFG_SHELL_BUILTIN_CMDS != 0) && (EKCFG_SHELL_BUILTIN_CMDS != 1)
+#        error "EKCFG_SHELL_BUILTIN_CMDS must be 0 or 1"
+#    endif
+#    if EKCFG_SHELL_BUILTIN_CMDS == 1
+#        ifndef EKCFG_SHELL_BUILTIN_HELLO
+#            define EKCFG_SHELL_BUILTIN_HELLO (1) /**< 内置命令 hello (1=启用, 0=禁用) */
+#        endif
+#        ifndef EKCFG_SHELL_BUILTIN_ECHO
+#            define EKCFG_SHELL_BUILTIN_ECHO (1) /**< 内置命令 echo (1=启用, 0=禁用) */
+#        endif
+#        ifndef EKCFG_SHELL_BUILTIN_TREE
+#            define EKCFG_SHELL_BUILTIN_TREE (1) /**< 内置命令 tree (1=启用, 0=禁用) */
+#        endif
+#        ifndef EKCFG_SHELL_BUILTIN_CLEAR
+#            define EKCFG_SHELL_BUILTIN_CLEAR (1) /**< 内置命令 clear (1=启用, 0=禁用) */
+#        endif
+#        ifndef EKCFG_SHELL_BUILTIN_VERSION
+#            define EKCFG_SHELL_BUILTIN_VERSION (1) /**< 内置命令 version (1=启用, 0=禁用) */
+#        endif
+#        ifndef EKCFG_SHELL_BUILTIN_HELP
+#            define EKCFG_SHELL_BUILTIN_HELP (1) /**< 内置命令 help (1=启用, 0=禁用) */
+#        endif
+#        if EKCFG_OS == 1
+#            ifndef EKCFG_SHELL_BUILTIN_PS
+#                define EKCFG_SHELL_BUILTIN_PS (1) /**< 内置命令 ps（查看 RTOS 线程状态，依赖 EKCFG_OS=1） */
+#            endif
+#        else
+#            ifndef EKCFG_SHELL_BUILTIN_PS
+#                define EKCFG_SHELL_BUILTIN_PS (0)
+#            elif EKCFG_SHELL_BUILTIN_PS == 1
+#                error "EKCFG_SHELL_BUILTIN_PS requires EKCFG_OS == 1"
+#            endif
+#        endif
+#        if (EKCFG_SHELL_BUILTIN_HELLO != 0) && (EKCFG_SHELL_BUILTIN_HELLO != 1)
+#            error "EKCFG_SHELL_BUILTIN_HELLO must be 0 or 1"
+#        endif
+#        if (EKCFG_SHELL_BUILTIN_ECHO != 0) && (EKCFG_SHELL_BUILTIN_ECHO != 1)
+#            error "EKCFG_SHELL_BUILTIN_ECHO must be 0 or 1"
+#        endif
+#        if (EKCFG_SHELL_BUILTIN_TREE != 0) && (EKCFG_SHELL_BUILTIN_TREE != 1)
+#            error "EKCFG_SHELL_BUILTIN_TREE must be 0 or 1"
+#        endif
+#        if (EKCFG_SHELL_BUILTIN_CLEAR != 0) && (EKCFG_SHELL_BUILTIN_CLEAR != 1)
+#            error "EKCFG_SHELL_BUILTIN_CLEAR must be 0 or 1"
+#        endif
+#        if (EKCFG_SHELL_BUILTIN_VERSION != 0) && (EKCFG_SHELL_BUILTIN_VERSION != 1)
+#            error "EKCFG_SHELL_BUILTIN_VERSION must be 0 or 1"
+#        endif
+#        if (EKCFG_SHELL_BUILTIN_HELP != 0) && (EKCFG_SHELL_BUILTIN_HELP != 1)
+#            error "EKCFG_SHELL_BUILTIN_HELP must be 0 or 1"
+#        endif
+#        if (EKCFG_SHELL_BUILTIN_PS != 0) && (EKCFG_SHELL_BUILTIN_PS != 1)
+#            error "EKCFG_SHELL_BUILTIN_PS must be 0 or 1"
+#        endif
 #    endif
 #    if EKCFG_OS == 1
 #        ifndef EKCFG_SHELL_CMD_THREAD

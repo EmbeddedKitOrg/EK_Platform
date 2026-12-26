@@ -898,6 +898,7 @@ bool ek_shell_is_cancelled(const void *sh)
 // 内置命令
 #    if EKCFG_SHELL_BUILTIN_CMDS == 1
 
+#        if EKCFG_SHELL_BUILTIN_HELLO == 1
 static int _builtin_cmd_hello(int argc, char *argv[], void *sh)
 {
     __EK_UNUSED(argc);
@@ -908,9 +909,13 @@ static int _builtin_cmd_hello(int argc, char *argv[], void *sh)
     return 0;
 }
 EK_DEFINE_SHELL_CMD(hello, _builtin_cmd_hello);
+#        endif // EKCFG_SHELL_BUILTIN_HELLO == 1
 
+#        if EKCFG_SHELL_BUILTIN_ECHO == 1
 static int _builtin_cmd_echo(int argc, char *argv[], void *sh)
 {
+    __EK_UNUSED(sh);
+
     for (int i = 1; i < argc; i++)
     {
         ek_printf("%s%s", argv[i], (i + 1 < argc) ? " " : "");
@@ -920,7 +925,9 @@ static int _builtin_cmd_echo(int argc, char *argv[], void *sh)
     return 0;
 }
 EK_DEFINE_SHELL_CMD(echo, _builtin_cmd_echo);
+#        endif // EKCFG_SHELL_BUILTIN_ECHO == 1
 
+#        if EKCFG_SHELL_BUILTIN_TREE == 1
 static int _builtin_cmd_tree(int argc, char *argv[], void *sh)
 {
     __EK_UNUSED(argc);
@@ -935,7 +942,9 @@ static int _builtin_cmd_tree(int argc, char *argv[], void *sh)
     return 0;
 }
 EK_DEFINE_SHELL_CMD(tree, _builtin_cmd_tree);
+#        endif // EKCFG_SHELL_BUILTIN_TREE == 1
 
+#        if EKCFG_SHELL_BUILTIN_CLEAR == 1
 static int _builtin_cmd_clear(int argc, char *argv[], void *sh)
 {
     __EK_UNUSED(argc);
@@ -945,7 +954,9 @@ static int _builtin_cmd_clear(int argc, char *argv[], void *sh)
     return 0;
 }
 EK_DEFINE_SHELL_CMD(clear, _builtin_cmd_clear);
+#        endif // EKCFG_SHELL_BUILTIN_CLEAR == 1
 
+#        if EKCFG_SHELL_BUILTIN_VERSION == 1
 static int _builtin_cmd_version(int argc, char *argv[], void *sh)
 {
     __EK_UNUSED(argc);
@@ -956,7 +967,9 @@ static int _builtin_cmd_version(int argc, char *argv[], void *sh)
     return len > 0 ? 0 : 1;
 }
 EK_DEFINE_SHELL_CMD(version, _builtin_cmd_version);
+#        endif // EKCFG_SHELL_BUILTIN_VERSION == 1
 
+#        if EKCFG_SHELL_BUILTIN_HELP == 1
 // 列出所有已注册的静态与动态命令
 static int _builtin_cmd_help(int argc, char *argv[], void *sh)
 {
@@ -980,6 +993,74 @@ static int _builtin_cmd_help(int argc, char *argv[], void *sh)
     return 0;
 }
 EK_DEFINE_SHELL_CMD(help, _builtin_cmd_help);
+#        endif // EKCFG_SHELL_BUILTIN_HELP == 1
+
+#        if EKCFG_SHELL_BUILTIN_PS == 1
+#            include "ek/os/kernel.h"
+#            include "ek/os/thread.h"
+
+static const char *_ps_state_str(uint8_t state)
+{
+    switch (state)
+    {
+        case EK_OS_THREAD_READY:
+            return "READY";
+        case EK_OS_THREAD_BLOCK:
+            return "BLOCK";
+        case EK_OS_THREAD_SUSPEND:
+            return "SUSP";
+        case EK_OS_THREAD_RUNNING:
+            return "RUN";
+        case EK_OS_THREAD_DEAD:
+            return "DEAD";
+        default:
+            return "UNUSED";
+    }
+}
+
+static int _builtin_cmd_ps(int argc, char *argv[], void *sh)
+{
+    __EK_UNUSED(argc);
+    __EK_UNUSED(argv);
+    __EK_UNUSED(sh);
+
+    static ek_os_thread_info_t infos[EKCFG_OS_THREADS_MAX];
+    uint64_t total_time = 0ULL;
+    int n = ek_os_thread_snapshot(infos, EK_ARRAY_LEN(infos), &total_time);
+    if (n < 0) return n;
+
+    ek_printf("%-5s %-16s %-6s %-7s %-11s", "TID", "NAME", "STATE", "PRIO", "STACK");
+#            if EKCFG_OS_KERNEL_STATS == 1
+    ek_printf(" %4s %10s", "CPU%", "TIME(ms)");
+#            endif
+    ek_printf(CRLF);
+
+    for (int i = 0; i < n; i++)
+    {
+        const ek_os_thread_info_t *it = &infos[i];
+
+        ek_printf("%-5d %-16s %-6s ", it->tid, it->name, _ps_state_str(it->state));
+        if (it->prio != it->base_prio) ek_printf("%2u(%-2u)  ", it->prio, it->base_prio);
+        else ek_printf("%-7u ", it->prio);
+
+#            if EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK == 2
+        ek_printf("%4u/%-6u", (unsigned)it->stack_used, (unsigned)it->stack_size);
+#            else
+        ek_printf("%-11u", (unsigned)it->stack_size);
+#            endif
+
+#            if EKCFG_OS_KERNEL_STATS == 1
+        unsigned cpu_pct = total_time ? ((it->run_time * 100ULL) / total_time) : 0U;
+        unsigned long run_ms = (unsigned long)EK_OS_TO_MSEC(it->run_time);
+        ek_printf(" %3u%% %10lu", cpu_pct, run_ms);
+#            endif
+        ek_printf(CRLF);
+    }
+
+    return 0;
+}
+EK_DEFINE_SHELL_CMD(ps, _builtin_cmd_ps);
+#        endif // EKCFG_SHELL_BUILTIN_PS == 1
 
 #    endif // EKCFG_SHELL_BUILTIN_CMDS == 1
 

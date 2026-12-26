@@ -113,6 +113,13 @@ PREDEFINED             = __DOXYGEN__=1 \
                          EKCFG_SHELL=1 \
                          EKCFG_SHELL_UTF8=1 \
                          EKCFG_SHELL_BUILTIN_CMDS=1 \
+                         EKCFG_SHELL_BUILTIN_HELLO=1 \
+                         EKCFG_SHELL_BUILTIN_ECHO=1 \
+                         EKCFG_SHELL_BUILTIN_TREE=1 \
+                         EKCFG_SHELL_BUILTIN_CLEAR=1 \
+                         EKCFG_SHELL_BUILTIN_VERSION=1 \
+                         EKCFG_SHELL_BUILTIN_HELP=1 \
+                         EKCFG_SHELL_BUILTIN_PS=1 \
                          EKCFG_SHELL_CMD_THREAD=1 \
                          EKCFG_SHELL_CMD_THREAD_DYNAMIC=0 \
                          EKCFG_SHELL_CMD_THREAD_STACK=2048 \

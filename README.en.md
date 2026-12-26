@@ -222,7 +222,7 @@ Attach a `POST_BUILD` step to a `SLOT0`-linked application target that invokes `
 | `EKCFG_SHELL_PROMPT` | `"ek>"` | Shell interactive prompt string |
 | `EKCFG_SHELL_CMD_MAX_ARGS` | `(8)` | Maximum argument count (`argc` limit) per Shell command |
 | `EKCFG_SHELL_UTF8` | `0` | Enable UTF-8 multibyte width and editing support in Shell |
-| `EKCFG_SHELL_BUILTIN_CMDS` | `0` | Enable built-in Shell commands (`hello` / `echo` / `tree` / `clear` / `version` / `help`) |
+| `EKCFG_SHELL_BUILTIN_CMDS` | `0` | Master switch for built-in Shell commands; when enabled, each command can be toggled via `EKCFG_SHELL_BUILTIN_{HELLO,ECHO,TREE,CLEAR,VERSION,HELP,PS}` (all default to `1`; `PS` requires `EKCFG_OS=1`) |
 | `EKCFG_SHELL_CMD_THREAD` | `EKCFG_OS` | Run Shell commands in a dedicated thread with `Ctrl+C` cancellation and zero-polling wakeup for blocking input fds (requires `EKCFG_OS=1`; commands needing exclusive serial I/O can use `EK_DEFINE_SHELL_CMD_SYNC`) |
 | `EKCFG_SHELL_CMD_THREAD_DYNAMIC` | `0` | Command thread stack allocation (`0`=static buffer, `1`=dynamic heap) |
 | `EKCFG_SHELL_CMD_THREAD_STACK` | `(2048)` | Shell command thread stack size in bytes (must be `>= EKCFG_OS_THREAD_MIN_STACK`) |

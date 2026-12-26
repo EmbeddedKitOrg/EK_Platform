@@ -26,8 +26,41 @@ menu "Shell"
             default n
 
         config EKCFG_SHELL_BUILTIN_CMDS
-            bool "Built-in commands (hello/echo/tree/clear/version/help)"
+            bool "Enable built-in commands"
             default n
+
+        if EKCFG_SHELL_BUILTIN_CMDS
+
+            config EKCFG_SHELL_BUILTIN_HELLO
+                bool "hello - print greeting message"
+                default y
+
+            config EKCFG_SHELL_BUILTIN_ECHO
+                bool "echo - print arguments"
+                default y
+
+            config EKCFG_SHELL_BUILTIN_TREE
+                bool "tree - dump VFS directory tree"
+                default y
+
+            config EKCFG_SHELL_BUILTIN_CLEAR
+                bool "clear - clear terminal screen"
+                default y
+
+            config EKCFG_SHELL_BUILTIN_VERSION
+                bool "version - print ek_platform version"
+                default y
+
+            config EKCFG_SHELL_BUILTIN_HELP
+                bool "help - list registered commands"
+                default y
+
+            config EKCFG_SHELL_BUILTIN_PS
+                bool "ps - list RTOS threads & stats"
+                depends on EKCFG_KCONF_SCHED_RTOS
+                default y
+
+        endif # EKCFG_SHELL_BUILTIN_CMDS
 
         if EKCFG_KCONF_SCHED_RTOS
 

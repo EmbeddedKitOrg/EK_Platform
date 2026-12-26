@@ -147,7 +147,18 @@
 #    define EKCFG_SHELL_PROMPT       "ek>" /**< Shell 提示符 */
 #    define EKCFG_SHELL_CMD_MAX_ARGS (8) /**< Shell 命令中最大参数数量 */
 #    define EKCFG_SHELL_UTF8         (0) /**< Shell 支持 UTF-8 处理 */
-#    define EKCFG_SHELL_BUILTIN_CMDS (0) /**< 启动几个默认的 Shell 命令 */
+#    define EKCFG_SHELL_BUILTIN_CMDS (0) /**< 是否启用内置 Shell 命令总开关 (1=启用, 0=禁用) */
+#    if EKCFG_SHELL_BUILTIN_CMDS == 1
+#        define EKCFG_SHELL_BUILTIN_HELLO   (1) /**< 内置命令 hello */
+#        define EKCFG_SHELL_BUILTIN_ECHO    (1) /**< 内置命令 echo */
+#        define EKCFG_SHELL_BUILTIN_TREE    (1) /**< 内置命令 tree */
+#        define EKCFG_SHELL_BUILTIN_CLEAR   (1) /**< 内置命令 clear */
+#        define EKCFG_SHELL_BUILTIN_VERSION (1) /**< 内置命令 version */
+#        define EKCFG_SHELL_BUILTIN_HELP    (1) /**< 内置命令 help */
+#        if EKCFG_OS == 1
+#            define EKCFG_SHELL_BUILTIN_PS (1) /**< 内置命令 ps（查看 RTOS 线程状态，依赖 EKCFG_OS=1） */
+#        endif
+#    endif
 #    if EKCFG_OS == 1
 #        define EKCFG_SHELL_CMD_THREAD (1) /**< 是否在独立线程中运行 Shell 命令（支持 Ctrl+C 打断） */
 #        if EKCFG_SHELL_CMD_THREAD == 1
