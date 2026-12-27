@@ -41,18 +41,20 @@ typedef void (*ek_arch_isr_t)(void);
 void ek_arch_redirect_vtor(void);
 
 /**
- * @brief 把异常处理函数安装到当前向量表
+ * @brief 把异常处理函数安装到当前中断向量/分发表
  *
- * @param irq     外部 IRQ 编号，或负的核心异常编号（-14..-1）
+ * @param irq     外部 IRQ 编号（0..EKCFG_ARCH_IRQ_COUNT-1），或负的核心异常编号（-14..-1）
  * @param handler 异常处理函数，不能为 NULL
  * @return 0 成功；负数 errno 失败
  * @retval -EINVAL 参数非法
- * @retval -EAGAIN VTOR 尚未指向 SRAM 向量表
- * @retval -ENOSYS 未启用 SRAM 向量表重定向（EKCFG_ARCH_RAM_VECTOR == 0）或当前架构不支持（RISC-V / host）
+ * @retval -EAGAIN EKCFG_ARCH_RAM_VECTOR == 1 且 VTOR 尚未指向 SRAM 向量表
+ * @retval -ENOSYS 当前架构不支持（RISC-V / host），或 EKCFG_ARCH_RAM_VECTOR == 0 时尝试动态安装核心系统异常（irq < 0）
  *
- * @note 仅修改向量表，不设置优先级、不使能中断。
- * @note EKCFG_EXPORT == 1 时启动阶段会自动重定向 VTOR；
- *       未启用 EKCFG_EXPORT 时需先手动调用 ek_arch_redirect_vtor()。
+ * @note 仅修改向量/分发表，不设置优先级、不使能中断。
+ * @note EKCFG_ARCH_RAM_VECTOR == 1 时写入 SRAM 向量表（支持核心异常与外部 IRQ，0 额外进中断开销）；
+ *       EKCFG_EXPORT == 1 时启动阶段会自动重定向 VTOR，未启用 EKCFG_EXPORT 时需先手动调用 ek_arch_redirect_vtor()。
+ * @note EKCFG_ARCH_RAM_VECTOR == 0 时写入软件外部中断分发表（由 startup.S 的 ek_irq_dispatch 通过 IPSR 尾调用分发，
+ *       无 VTOR 依赖，直接支持全部外部 IRQ；核心系统异常通过 startup.S 的弱符号在链接期静态覆写）。
  */
 int ek_arch_irq_install(int32_t irq, ek_arch_isr_t handler);
 
@@ -141,8 +143,7 @@ __EK_NO_RETURN void ek_arch_reboot(void);
  */
 void ek_arch_coredump_hook(void);
 
-#    if (defined(__arm__) || defined(__thumb__)) && (EKCFG_ARCH_RAM_VECTOR == 1) && \
-        (EKCFG_EXPORT == 1 || EKCFG_STATIC_ALLOC == 1)
+#    if (defined(__arm__) || defined(__thumb__)) && (EKCFG_EXPORT == 1 || EKCFG_STATIC_ALLOC == 1)
 
 #        if defined(__COUNTER__)
 #            define _EK_ARCH_UNIQUE_ID __COUNTER__
@@ -152,10 +153,11 @@ void ek_arch_coredump_hook(void);
 /**
  * @brief 静态声明并自动安装一个中断处理函数
  *
- * @param irqn    外部 IRQ 编号，或负的核心异常编号
+ * @param irqn    外部 IRQ 编号（EKCFG_ARCH_RAM_VECTOR == 1 时亦支持负的核心异常编号）
  * @param handler 中断处理函数
  *
- * @note 仅在 EKCFG_ARCH_RAM_VECTOR == 1 时提供。
+ * @note EKCFG_ARCH_RAM_VECTOR == 1 时写入 SRAM 向量表；EKCFG_ARCH_RAM_VECTOR == 0 时写入 IPSR 软件分发表，
+ *       上层调用代码完全一致。
  * @note EKCFG_EXPORT == 1 时通过 EK_EXPORT_BOOT 在 BOOT 阶段调用
  *       ek_arch_irq_install()，顺序位于 ek_arch_redirect_vtor() 之后、
  *       BOARD 阶段初始化之前。
@@ -185,7 +187,7 @@ void ek_arch_coredump_hook(void);
                 EK_STATIC_ALLOC_REGISTER(                                   \
                     arch_irq_##id, EK_STATIC_ALLOC_ORDER_ARCH_IRQ, _static_alloc_init_arch_irq_##id)
 #        endif
-#    endif /* ARM && EKCFG_ARCH_RAM_VECTOR && (EKCFG_EXPORT || EKCFG_STATIC_ALLOC) */
+#    endif /* ARM && (EKCFG_EXPORT || EKCFG_STATIC_ALLOC) */
 
 #    if EKCFG_OS == 1
 /**

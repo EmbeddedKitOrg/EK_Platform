@@ -10,12 +10,15 @@
 
 #    include "ek/os/thread.h"
 
-extern void ek_arch_start_first_thread(void);
-extern void ek_arch_switch_thread(void);
 extern void thread_entry_wrapper(ek_os_thread_fn_t entry, void *arg);
 
+#    if (EKCFG_ARCH_RAM_VECTOR == 1) && (EKCFG_EXPORT == 1 || EKCFG_STATIC_ALLOC == 1)
+extern void ek_arch_start_first_thread(void);
+extern void ek_arch_switch_thread(void);
+/* 开启 RAM 向量表时仍安装一次 */
 EK_DEFINE_ARCH_IRQ(SVCall_IRQn, ek_arch_start_first_thread);
 EK_DEFINE_ARCH_IRQ(PendSV_IRQn, ek_arch_switch_thread);
+#    endif
 
 __EK_NO_RETURN void ek_arch_sched_start(void)
 {

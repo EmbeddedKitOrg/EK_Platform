@@ -568,11 +568,6 @@
 #if !DEPEND_ON(EKCFG_OS, EKCFG_ARCH)
 #    error "EKCFG_OS requires EKCFG_ARCH=1"
 #endif
-#if (defined(__arm__) || defined(__thumb__)) && (EKCFG_ARCH == 1)
-#    if !DEPEND_ON(EKCFG_OS, EKCFG_ARCH_RAM_VECTOR)
-#        error "EKCFG_OS requires EKCFG_ARCH_RAM_VECTOR=1 on Cortex-M"
-#    endif
-#endif
 #if !DEPEND_ON(EKCFG_OS, EKCFG_LIST)
 #    error "EKCFG_OS requires EKCFG_LIST=1"
 #endif

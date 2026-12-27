@@ -163,7 +163,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 | 宏 | 默认值 | 说明 |
 |---|---|---|
 | `EKCFG_MINIMAL` | `0` | 极简预设：`1`=所有可选模块默认关闭，按白名单显式启用（联动关闭 `STATIC_ALLOC` / `EXPORT` / `ERR_NAME` / `ASSERT` / `LOG` / `HEAP_TLSF` / `ARCH_RAM_VECTOR`） |
-| `EKCFG_OS` | `0` | `0`=裸机，`1`=启用内置无滴答 RTOS 内核（依赖 `EKCFG_ARCH=1` 与 `EKCFG_LIST=1`，在 Cortex-M 另依赖 `EKCFG_ARCH_RAM_VECTOR=1`，与 `EKCFG_EVOKE` 互斥；提供 `thread`、`timer`、`sem`、`mutex`、`rwlock`、`condvar`、`barrier`、`event`、`msgq`、`fifo`、`workq` 原语） |
+| `EKCFG_OS` | `0` | `0`=裸机，`1`=启用内置无滴答 RTOS 内核（依赖 `EKCFG_ARCH=1` 与 `EKCFG_LIST=1`，与 `EKCFG_EVOKE` 互斥；提供 `thread`、`timer`、`sem`、`mutex`、`rwlock`、`condvar`、`barrier`、`event`、`msgq`、`fifo`、`workq` 原语） |
 | `EKCFG_PICOLIBC` | `1` | `1`=使用 picolibc 适配层（CMake `PICOLIBC` 选项优先级更高；开启时自动关闭 `EKCFG_NEWLIB` 与 `EKCFG_IO_LWPRTF`） |
 | `EKCFG_NEWLIB` | `0` | `1`=启用裸机 newlib/nanolibc 系统调用桩（与 `EKCFG_PICOLIBC` 互斥） |
 | `EKCFG_IO_LWPRTF` | `0` | `1`=使用内置 lwprintf（启用 `EKCFG_PICOLIBC=1` 时自动强制为 `0` 并由标准 `printf` 接管） |
@@ -174,7 +174,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 | `EKCFG_ASSERT` | `EKCFG_MINIMAL ? 0 : EKCFG_DEBUG` | 启用断言模块（未显式配置时跟随 Debug 模式，极简模式默认关闭；为 `0` 时 `ek_assert()` 直接回退至标准库 `assert()`） |
 | `EKCFG_LOG` | `!EKCFG_MINIMAL` | 启用分级日志模块（为 `0` 时 `EK_LOG_*` 为空实现） |
 | `EKCFG_ARCH` | `1` | 启用硬件架构抽象层（中断管理、临界区、VTOR 重定向、跳转与重启等） |
-| `EKCFG_ARCH_RAM_VECTOR` | `!EKCFG_MINIMAL` | Cortex-M 是否将中断向量表重定位到 SRAM（开启 `EKCFG_OS=1` 时须为 `1`） |
+| `EKCFG_ARCH_RAM_VECTOR` | `!EKCFG_MINIMAL` | Cortex-M 向量表模式：`1`=通过 `VTOR` 重定位至 SRAM（0 额外开销），`0`=保留在 Flash 并自动启用基于 `IPSR` 的软件查表分发（无 `VTOR` 依赖，上层 `EK_DEFINE_ARCH_IRQ` / `ek_arch_irq_install` 接口不变） |
 
 #### 模块开关（`1`=启用，`0`=关闭）
 

@@ -31,7 +31,8 @@
 
 #define EKCFG_ARCH (1) /**< 硬件架构抽象层 */
 #if EKCFG_ARCH == 1
-#    define EKCFG_ARCH_RAM_VECTOR (1) /**< Cortex-M 是否将中断向量表重定向至 SRAM (1=启用 0=保留在 Flash) */
+#    define EKCFG_ARCH_RAM_VECTOR \
+        (1) /**< Cortex-M 向量表模式 (1=VTOR 重定向至 SRAM 0=保留在 Flash 并用 IPSR 查表分发) */
 /* ARM 目标必须配置外部 IRQ 数量（IRQ0..N-1）。
  * 通用启动文件按此生成向量表，该宏会由汇编器直接求值，
  * 必须写成 (91) 这类纯整数表达式，不要加 U 后缀。 */

@@ -21,6 +21,9 @@
 - **重构 `menuconfig.py` 为基于 Kconfig 树的自动数据驱动渲染**（`tools/menuconfig.py`、`src/core/Kconfig.core`）：
   - 移除 `render_ek_conf_h()` 中约 200 行硬编码宏清单，改为直接遍历 `kconf.node_iter()` 自动按顶层菜单分组、依赖有效性及符号类型（`bool`/`int`/`hex`/`string`）输出 `ek_conf.h`，按命名约定自动过滤含 `_KCONF_` 的内部辅助选项，后续新增 Kconfig 配置项不再需要修改生成脚本。
   - 将 `src/core/Kconfig.core` 中 4 个三态开关（`EKCFG_ASSERT`、`EKCFG_ASSERT_TINY`、`EKCFG_ASSERT_LOG`、`EKCFG_LOG_DEBUG`）改为 Kconfig 原生无 prompt 派生 `int` 符号（选 `AUTO` 时值为空自动省略 `#define`），与现有 `ek.config` / `boot.config` 完全兼容。
+- **解除 Cortex-M RTOS 对 RAM 向量表重定向的强依赖，并支持无 VTOR 的 IPSR 软件中断分发**（`port/arch/cortexm/{context.S,arch_rtos.c,arch.c}`、`port/startup/cortexm/startup.S`、`include/ek/core/arch.h`、`include/ek/conf_internal.h`、`Kconfig`、`port/Kconfig.port`、`ek_conf_template.h`、`README.md`、`README.en.md`）：
+  - 在 `context.S` 中将 `ek_svc_handler` / `ek_pendsv_handler` 设为 `ek_arch_start_first_thread` / `ek_arch_switch_thread` 的强 `.thumb_set` 别名（仅 `EKCFG_OS == 1` 编译），移除 `conf_internal.h` 与 `Kconfig` 中 `EKCFG_OS` 对 `EKCFG_ARCH_RAM_VECTOR == 1` 的强制依赖；`EKCFG_ARCH_RAM_VECTOR == 1` 时仍在 `arch_rtos.c` 保留 RAM 向量表安装。
+  - 在 `EKCFG_ARCH_RAM_VECTOR == 0` 下默认启用基于 `IPSR` 的纯 Thumb-1 尾调用软件分发跳板 `ek_irq_dispatch` 与 `.bss` 外部中断分发表 `g_ek_arch_irq_table`（无 `SCB->VTOR` 依赖，兼容 Cortex-M0/M0+/M3/M4/M7），同时解除 `EK_DEFINE_ARCH_IRQ()` 的 `RAM_VECTOR` 限制，使所有上层中断注册 API（`EK_DEFINE_ARCH_IRQ`、`ek_arch_irq_install`、`EK_DEFINE_OS_WORKQ_ISR`）在两种模式下完全一致。
 
 ### 修复
 

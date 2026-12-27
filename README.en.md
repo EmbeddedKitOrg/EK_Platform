@@ -163,7 +163,7 @@ Attach a `POST_BUILD` step to a `SLOT0`-linked application target that invokes `
 | Macro | Default | Description |
 |---|---|---|
 | `EKCFG_MINIMAL` | `0` | Minimal preset: `1`=disable optional modules by default and enable via whitelist (also defaults `STATIC_ALLOC` / `EXPORT` / `ERR_NAME` / `ASSERT` / `LOG` / `HEAP_TLSF` / `ARCH_RAM_VECTOR` to `0`) |
-| `EKCFG_OS` | `0` | `0`=bare-metal, `1`=enable built-in tickless RTOS kernel (requires `EKCFG_ARCH=1`, `EKCFG_LIST=1`, and `EKCFG_ARCH_RAM_VECTOR=1` on Cortex-M; mutually exclusive with `EKCFG_EVOKE`; provides `thread`, `timer`, `sem`, `mutex`, `rwlock`, `condvar`, `barrier`, `event`, `msgq`, `fifo`, `workq`) |
+| `EKCFG_OS` | `0` | `0`=bare-metal, `1`=enable built-in tickless RTOS kernel (requires `EKCFG_ARCH=1` and `EKCFG_LIST=1`; mutually exclusive with `EKCFG_EVOKE`; provides `thread`, `timer`, `sem`, `mutex`, `rwlock`, `condvar`, `barrier`, `event`, `msgq`, `fifo`, `workq`) |
 | `EKCFG_PICOLIBC` | `1` | `1`=use picolibc adaptation layer (overridden by CMake `PICOLIBC`; forces `EKCFG_NEWLIB=0` and `EKCFG_IO_LWPRTF=0` when enabled) |
 | `EKCFG_NEWLIB` | `0` | `1`=enable bare-metal newlib/nanolibc syscall stubs (mutually exclusive with `EKCFG_PICOLIBC`) |
 | `EKCFG_IO_LWPRTF` | `0` | `1`=use built-in lwprintf (forced to `0` when `EKCFG_PICOLIBC=1`, delegating to standard `printf`) |
@@ -174,7 +174,7 @@ Attach a `POST_BUILD` step to a `SLOT0`-linked application target that invokes `
 | `EKCFG_ASSERT` | `EKCFG_MINIMAL ? 0 : EKCFG_DEBUG` | Enable assertion module (follows `EKCFG_DEBUG` by default, disabled under minimal preset; when `0`, `ek_assert()` falls back to standard `assert()`) |
 | `EKCFG_LOG` | `!EKCFG_MINIMAL` | Enable leveled logging module (when `0`, `EK_LOG_*` compile to no-ops) |
 | `EKCFG_ARCH` | `1` | Enable hardware architecture abstraction layer (IRQ management, critical sections, VTOR redirection, jump, and reboot) |
-| `EKCFG_ARCH_RAM_VECTOR` | `!EKCFG_MINIMAL` | Relocate vector table to SRAM on Cortex-M (must be `1` when `EKCFG_OS=1`) |
+| `EKCFG_ARCH_RAM_VECTOR` | `!EKCFG_MINIMAL` | Cortex-M vector mode: `1`=relocate vector table to SRAM via `VTOR` (zero overhead), `0`=keep vector table in Flash and dispatch external IRQs via an `IPSR` software table (no `VTOR` required; same `EK_DEFINE_ARCH_IRQ` / `ek_arch_irq_install` APIs) |
 
 #### Module Switches (`1`=enable, `0`=disable)
 

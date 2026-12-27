@@ -99,6 +99,24 @@ int ek_arch_irq_install(int32_t irq, ek_arch_isr_t handler)
 
     return 0;
 }
+#    else
+/* 未启用 RAM 向量表重定向时的软件外部中断分发表（由 startup.S 的 ek_irq_dispatch 查表跳转） */
+ek_arch_isr_t g_ek_arch_irq_table[EKCFG_ARCH_IRQ_COUNT];
+
+int ek_arch_irq_install(int32_t irq, ek_arch_isr_t handler)
+{
+    if (!handler) return -EINVAL;
+    if (irq < -14 || irq >= EKCFG_ARCH_IRQ_COUNT) return -EINVAL;
+    if (irq < 0) return -ENOSYS;
+
+    uint32_t flags = ek_arch_irq_lock();
+    g_ek_arch_irq_table[irq] = handler;
+    ek_arch_dsb();
+    ek_arch_isb();
+    ek_arch_irq_unlock(flags);
+
+    return 0;
+}
 #    endif /* EKCFG_ARCH_RAM_VECTOR == 1 */
 
 #endif /* EKCFG_ARCH == 1 */

@@ -7,9 +7,12 @@
  * Cortex-M 目标由 ek_platform 默认编译，编译时必须能通过 include
  * 搜索路径找到 ek_conf.h；EK_CONF_PATH 仅用于配置校验。
  *
- * 外部 IRQ 的向量统一指向 ek_default_irq_handler，通过以下方式绑定：
- *   1. EK_DEFINE_ARCH_IRQ(n, handler)（需要 EKCFG_STATIC_ALLOC=1）
- *   2. 运行时调用 ek_arch_irq_install(n, handler)（需要 VTOR 已重定向）
+ * 外部 IRQ 的向量绑定方式：
+ *   - EKCFG_ARCH_RAM_VECTOR=1：启动期通过 VTOR 重定向至 SRAM 向量表，零开销硬件跳转
+ *   - EKCFG_ARCH_RAM_VECTOR=0：默认指向 IPSR 软件分发跳板 ek_irq_dispatch，无 VTOR 依赖
+ *   两种模式均统一通过以下上层 API 注册：
+ *   1. EK_DEFINE_ARCH_IRQ(n, handler)（需 EKCFG_EXPORT=1 或 EKCFG_STATIC_ALLOC=1）
+ *   2. 运行时调用 ek_arch_irq_install(n, handler)
  *
  * @note EKCFG_ARCH_IRQ_COUNT 必须能被汇编器求值，写成 (91) 这类纯整数
  *       表达式，不要使用 U 后缀。
@@ -19,28 +22,7 @@
 .syntax unified
 .thumb
 
-#ifndef EK_CONF_PATH
-#    error "EK_CONF_PATH is not set: add ek_conf.h to the project and pass its path via CMake CONF"
-#endif
-
-#include "ek_conf.h"
-
-#ifdef EK_PLATFORM_BOOT_ROLE
-#    undef EKCFG_BOOT_ROLE
-#    define EKCFG_BOOT_ROLE EK_PLATFORM_BOOT_ROLE
-#endif
-
-#if !defined(EKCFG_ARCH_IRQ_COUNT)
-#    error "EKCFG_ARCH_IRQ_COUNT must be defined in ek_conf.h"
-#endif
-
-#if (EKCFG_ARCH_IRQ_COUNT < 1)
-#    error "EKCFG_ARCH_IRQ_COUNT must be >= 1"
-#endif
-
-#if (EKCFG_ARCH_IRQ_COUNT > 240)
-#    error "EKCFG_ARCH_IRQ_COUNT must be <= 240"
-#endif
+#include "ek/conf_internal.h"
 
 .weak _sitcmram
 .weak _stcmram
@@ -69,9 +51,15 @@ __ek_vectors:
     .word ek_pendsv_handler
     .word ek_systick_handler
 
+#if (EKCFG_ARCH == 1) && (EKCFG_ARCH_RAM_VECTOR == 0)
+.rept EKCFG_ARCH_IRQ_COUNT
+    .word ek_irq_dispatch
+.endr
+#else
 .rept EKCFG_ARCH_IRQ_COUNT
     .word ek_default_irq_handler
 .endr
+#endif
 .size __ek_vectors, . - __ek_vectors
 
 .section .text.ek_default_irq_handler, "ax", %progbits
@@ -81,6 +69,27 @@ __ek_vectors:
 ek_default_irq_handler:
     b ek_default_irq_handler
 .size ek_default_irq_handler, . - ek_default_irq_handler
+
+#if (EKCFG_ARCH == 1) && (EKCFG_ARCH_RAM_VECTOR == 0)
+.extern g_ek_arch_irq_table
+
+.section .text.ek_irq_dispatch, "ax", %progbits
+.weak ek_irq_dispatch
+.type ek_irq_dispatch, %function
+.thumb_func
+ek_irq_dispatch:
+    mrs  r0, ipsr                    /* 读取当前异常号 (16 + irqn) */
+    subs r0, r0, #16                 /* 计算外部中断编号 irqn (0 .. N-1) */
+    ldr  r1, =g_ek_arch_irq_table    /* 加载软件中断分发表基址 */
+    lsls r0, r0, #2                  /* irqn * 4 字节偏移 */
+    ldr  r1, [r1, r0]                /* 取出已注册的 ISR 入口 */
+    cmp  r1, #0                      /* 未注册 (NULL) 时回落到默认处理桩 */
+    bne  .Lek_irq_dispatch_jump
+    ldr  r1, =ek_default_irq_handler
+.Lek_irq_dispatch_jump:
+    bx   r1                          /* 尾调用跳转至 ISR，返回仍走硬件 EXC_RETURN */
+.size ek_irq_dispatch, . - ek_irq_dispatch
+#endif
 
 .weak ek_arch_coredump
 .thumb_set ek_arch_coredump, ek_default_irq_handler

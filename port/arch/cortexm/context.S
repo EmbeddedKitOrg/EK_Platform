@@ -51,6 +51,10 @@ ek_arch_start_first_thread:
     
 .size ek_arch_start_first_thread, . - ek_arch_start_first_thread
 
+/* 强别名覆写 startup.S 中的弱向量 ek_svc_handler，使 RTOS 不再强依赖 RAM 向量表 */
+.global ek_svc_handler
+.thumb_set ek_svc_handler, ek_arch_start_first_thread
+
 .section .text.ek_arch_switch_thread, "ax", %progbits
 .global ek_arch_switch_thread
 .type ek_arch_switch_thread, %function
@@ -122,5 +126,9 @@ ek_arch_switch_thread:
     bx    lr
 
 .size ek_arch_switch_thread, . - ek_arch_switch_thread
+
+/* 强别名覆写 startup.S 中的弱向量 ek_pendsv_handler，使 RTOS 不再强依赖 RAM 向量表 */
+.global ek_pendsv_handler
+.thumb_set ek_pendsv_handler, ek_arch_switch_thread
 
 #endif /* (EKCFG_ARCH == 1) && (EKCFG_OS == 1) */

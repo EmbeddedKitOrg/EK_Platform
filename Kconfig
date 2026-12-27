@@ -33,7 +33,6 @@ mainmenu "EmbeddedKit (ek_platform) Configuration"
                 bool "Builtin RTOS (Tickless preemptive)"
                 depends on EKCFG_ARCH
                 select EKCFG_LIST
-                select EKCFG_ARCH_RAM_VECTOR
 
         endchoice
 

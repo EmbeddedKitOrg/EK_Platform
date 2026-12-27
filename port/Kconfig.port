@@ -13,8 +13,10 @@ menu "Architecture"
             bool "Relocate Cortex-M vector table to SRAM"
             default y if !EKCFG_MINIMAL
             help
-                Copy vector table to SRAM at boot so ek_arch_irq_install() can
-                register handlers dynamically. Required by Builtin RTOS on Cortex-M.
+                Copy vector table to SRAM via SCB->VTOR for zero-overhead hardware
+                IRQ dispatch. When disabled, external IRQs automatically fall back
+                to an IPSR software dispatch table (no VTOR required, compatible
+                with Cortex-M0) with identical EK_DEFINE_ARCH_IRQ / ek_arch_irq_install APIs.
 
         config EKCFG_ARCH_IRQ_COUNT
             int "External IRQ count (0 = omit)"
