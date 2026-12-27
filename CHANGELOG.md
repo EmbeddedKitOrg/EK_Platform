@@ -6,9 +6,11 @@
 
 ## [Unreleased]
 
+## [7.9.0] - 2026-12-27
+
 ### 新增
 
-- **RTOS 线程运行时间统计与全线程状态快照接口（`EKCFG_OS_KERNEL_STATS`、`ek_os_thread_snapshot()`）**（`include/ek/os/thread.h`、`src/os/core/thread.c`、`src/os/kernel/{kernel,sched}.c`、`src/os/os_priv.h`、`port/arch/cortexm/context.S`、`include/ek/conf_internal.h`、`ek_conf_template.h`、`src/os/Kconfig.os`、`tools/menuconfig.py`、`Doxyfile`）：
+- **RTOS 线程运行时间统计与全线程状态快照接口（`EKCFG_OS_KERNEL_STATS`、`ek_os_thread_snapshot()`）**（`include/ek/os/thread.h`、`src/os/core/thread.c`、`src/os/kernel/{kernel,sched}.c`、`src/os/os_priv.h`、`port/arch/cortexm/context.S`、`include/ek/conf_internal.h`、`ek_conf_template.h`、`src/os/Kconfig.os`、`tools/menuconfig.py`、`Doxyfile`、`README.md`、`README.en.md`）：
   - 新增可选配置项 `EKCFG_OS_KERNEL_STATS`（默认 `0`），接入 Kconfig、`menuconfig.py` 与 `Doxyfile`；开启后在 `os_thread_t::debug` 中累计每线程 CPU 运行时长 `run_time`，并在 Cortex-M PendSV 真实上下文切换点调用 `kernel_thread_time()` 结算切出线程耗时，同时于 `os_sched_start_first_locked()` 记录统计基准时刻 `g_stats_start_time`。
   - 新增结构化线程信息类型 `ek_os_thread_info_t` 与线程快照遍历接口 `ek_os_thread_snapshot()`：在单次内核临界区内原子采集所有有效线程的 `tid`、`name`、`state`、`prio`、`base_prio`、`stack_size`、栈高水位（`EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK == 2` 时解锁后逐个刷新精确魔数峰值）及 `run_time`（自动补齐当前运行线程未切出段落）与同一时刻的统计总时长 `total_time`，支持 `out == NULL` 查询存活线程总数。
   - 精确化 `EK_OS_THREAD_TCB_SIZE` 静态计算宏（新增 `_EK_OS_TCB_DEBUG_SIZE`），覆盖 32/64 位平台下 `EKCFG_OS_KERNEL_STATS`、`EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK` 与 `EKCFG_OS_KERNEL_TIMESLICE` 的全部配置组合。
@@ -18,12 +20,13 @@
 
 ### 变更
 
+- 版本宏更新：`EK_VERSION_MINOR` 8 → 9、`EK_VERSION_PATCH` 0（`7.9.0`）；同步更新 `Doxyfile` 默认版本号为 `v7.9.0`。
 - **重构 `menuconfig.py` 为基于 Kconfig 树的自动数据驱动渲染**（`tools/menuconfig.py`、`src/core/Kconfig.core`）：
   - 移除 `render_ek_conf_h()` 中约 200 行硬编码宏清单，改为直接遍历 `kconf.node_iter()` 自动按顶层菜单分组、依赖有效性及符号类型（`bool`/`int`/`hex`/`string`）输出 `ek_conf.h`，按命名约定自动过滤含 `_KCONF_` 的内部辅助选项，后续新增 Kconfig 配置项不再需要修改生成脚本。
   - 将 `src/core/Kconfig.core` 中 4 个三态开关（`EKCFG_ASSERT`、`EKCFG_ASSERT_TINY`、`EKCFG_ASSERT_LOG`、`EKCFG_LOG_DEBUG`）改为 Kconfig 原生无 prompt 派生 `int` 符号（选 `AUTO` 时值为空自动省略 `#define`），与现有 `ek.config` / `boot.config` 完全兼容。
 - **解除 Cortex-M RTOS 对 RAM 向量表重定向的强依赖，并支持无 VTOR 的 IPSR 软件中断分发**（`port/arch/cortexm/{context.S,arch_rtos.c,arch.c}`、`port/startup/cortexm/startup.S`、`include/ek/core/arch.h`、`include/ek/conf_internal.h`、`Kconfig`、`port/Kconfig.port`、`ek_conf_template.h`、`README.md`、`README.en.md`）：
   - 在 `context.S` 中将 `ek_svc_handler` / `ek_pendsv_handler` 设为 `ek_arch_start_first_thread` / `ek_arch_switch_thread` 的强 `.thumb_set` 别名（仅 `EKCFG_OS == 1` 编译），移除 `conf_internal.h` 与 `Kconfig` 中 `EKCFG_OS` 对 `EKCFG_ARCH_RAM_VECTOR == 1` 的强制依赖；`EKCFG_ARCH_RAM_VECTOR == 1` 时仍在 `arch_rtos.c` 保留 RAM 向量表安装。
-  - 在 `EKCFG_ARCH_RAM_VECTOR == 0` 下默认启用基于 `IPSR` 的纯 Thumb-1 尾调用软件分发跳板 `ek_irq_dispatch` 与 `.bss` 外部中断分发表 `g_ek_arch_irq_table`（无 `SCB->VTOR` 依赖，兼容 Cortex-M0/M0+/M3/M4/M7），同时解除 `EK_DEFINE_ARCH_IRQ()` 的 `RAM_VECTOR` 限制，使所有上层中断注册 API（`EK_DEFINE_ARCH_IRQ`、`ek_arch_irq_install`、`EK_DEFINE_OS_WORKQ_ISR`）在两种模式下完全一致。
+  - 在 `EKCFG_ARCH_RAM_VECTOR == 0` 下默认启用基于 `IPSR` 的纯 Thumb-1 尾调用软件分发跳板 `ek_irq_dispatch` 与 `.bss` 外部中断分发表 `g_arch_irq_table`（无 `SCB->VTOR` 依赖，兼容 Cortex-M0/M0+/M3/M4/M7），同时解除 `EK_DEFINE_ARCH_IRQ()` 的 `RAM_VECTOR` 限制，使所有上层中断注册 API（`EK_DEFINE_ARCH_IRQ`、`ek_arch_irq_install`、`EK_DEFINE_OS_WORKQ_ISR`）在两种模式下完全一致。
 
 ### 修复
 
@@ -569,4 +572,5 @@
 [7.7.0]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.6.0...v7.7.0
 [7.7.1]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.7.0...v7.7.1
 [7.8.0]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.7.1...v7.8.0
-[Unreleased]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.8.0...HEAD
+[7.9.0]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.8.0...v7.9.0
+[Unreleased]: https://github.com/EmbeddedKitOrg/EK_Platform/compare/v7.9.0...HEAD

@@ -228,6 +228,7 @@ Attach a `POST_BUILD` step to a `SLOT0`-linked application target that invokes `
 | `EKCFG_SHELL_CMD_THREAD_STACK` | `(2048)` | Shell command thread stack size in bytes (must be `>= EKCFG_OS_THREAD_MIN_STACK`) |
 | `EKCFG_OS_KERNEL_TIMEBASE_HZ` | `(1000000U)` | RTOS kernel timebase frequency in Hz |
 | `EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK` | `(0U)` | Stack overflow check level: `0`=off, `1`=SP bounds/alignment check, `2`=magic canary paint + high-water-mark tracking |
+| `EKCFG_OS_KERNEL_STATS` | `(0)` | Enable per-thread runtime and CPU usage statistics (`0`=off, `1`=accumulate per-thread runtime on context switches, used with `ek_os_thread_snapshot()` and Shell `ps`) |
 | `EKCFG_OS_KERNEL_TIMESLICE` | `0` | Enable equal-priority round-robin time-slicing (`0`=off, `1`=on; shares the tickless one-shot alarm with zero extra interrupts when uncontended) |
 | `EKCFG_OS_KERNEL_TIMESLICE_MS` | `(1U)` | Time-slice duration in milliseconds (`>= 1`, active when `EKCFG_OS_KERNEL_TIMESLICE=1`) |
 | `EKCFG_OS_KERNEL_TIMESLICE_PRIO` | `(0U)` | Highest priority eligible for time-slicing (threads with priority `>=` this threshold participate; `0`=all priorities, higher values protect real-time threads) |

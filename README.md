@@ -228,6 +228,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 | `EKCFG_SHELL_CMD_THREAD_STACK` | `(2048)` | Shell 命令线程栈大小（字节，须 `>= EKCFG_OS_THREAD_MIN_STACK`） |
 | `EKCFG_OS_KERNEL_TIMEBASE_HZ` | `(1000000U)` | RTOS 内核时基频率（Hz） |
 | `EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK` | `(0U)` | 栈溢出检测级别：`0`=关闭，`1`=SP 越界/对齐检查，`2`=魔数染色哨兵 + 高水位线统计 |
+| `EKCFG_OS_KERNEL_STATS` | `(0)` | 是否启用线程运行时间与 CPU 占用统计（`0`=关闭，`1`=在上下文切换点累计每线程运行耗时，配合 `ek_os_thread_snapshot()` 与 Shell `ps` 命令使用） |
 | `EKCFG_OS_KERNEL_TIMESLICE` | `0` | 是否启用同优先级时间片轮转（`0`=关闭，`1`=启用；复用无滴答单次闹钟，无同级竞争者时零额外中断） |
 | `EKCFG_OS_KERNEL_TIMESLICE_MS` | `(1U)` | 时间片长度（毫秒，`>= 1`，`EKCFG_OS_KERNEL_TIMESLICE=1` 时生效） |
 | `EKCFG_OS_KERNEL_TIMESLICE_PRIO` | `(0U)` | 允许参与轮转的最高优先级阈值（数值 `>=` 此值的线程参与轮转，`0`=全优先级参与；设为更大值可保护高优先级实时线程不被时间片打断） |
