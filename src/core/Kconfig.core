@@ -48,6 +48,11 @@ menu "Core Services"
 
         endchoice
 
+        config EKCFG_ASSERT
+            int
+            default 1 if EKCFG_KCONF_ASSERT_ON
+            default 0 if EKCFG_KCONF_ASSERT_OFF
+
         if !EKCFG_KCONF_ASSERT_OFF
 
             choice EKCFG_KCONF_ASSERT_TINY
@@ -65,6 +70,11 @@ menu "Core Services"
 
             endchoice
 
+            config EKCFG_ASSERT_TINY
+                int
+                default 1 if EKCFG_KCONF_ASSERT_TINY_ON
+                default 0 if EKCFG_KCONF_ASSERT_TINY_OFF
+
             choice EKCFG_KCONF_ASSERT_LOG
                 prompt "Log on assertion failure"
                 default EKCFG_KCONF_ASSERT_LOG_AUTO
@@ -79,6 +89,11 @@ menu "Core Services"
                     bool "Always disable"
 
             endchoice
+
+            config EKCFG_ASSERT_LOG
+                int
+                default 1 if EKCFG_KCONF_ASSERT_LOG_ON
+                default 0 if EKCFG_KCONF_ASSERT_LOG_OFF
 
         endif # !EKCFG_KCONF_ASSERT_OFF
 
@@ -106,6 +121,11 @@ menu "Core Services"
                     bool "Always disable"
 
             endchoice
+
+            config EKCFG_LOG_DEBUG
+                int
+                default 1 if EKCFG_KCONF_LOG_DEBUG_ON
+                default 0 if EKCFG_KCONF_LOG_DEBUG_OFF
 
             config EKCFG_LOG_COLOR
                 bool "ANSI color codes"

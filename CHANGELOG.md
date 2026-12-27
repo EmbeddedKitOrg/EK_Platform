@@ -16,6 +16,12 @@
   - 在 `EKCFG_OS == 1` 下新增内置 `ps` 命令（基于 `ek_os_thread_snapshot()`），按表格式输出全部存活线程的 `TID`、`NAME`、`STATE`、`PRIO`（含优先级继承标注 `curr(base)`）与 `STACK`（`EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK == 2` 时展示 `used/size` 高水位）；开启 `EKCFG_OS_KERNEL_STATS == 1` 时额外展示 `CPU%` 与 `TIME(ms)`。
   - 保留 `EKCFG_SHELL_BUILTIN_CMDS` 作为总开关，在其下为 7 个内置命令分别新增条件编译开关 `EKCFG_SHELL_BUILTIN_{HELLO,ECHO,TREE,CLEAR,VERSION,HELP,PS}`（未定义时默认 `1` 保持向后兼容，其中 `EKCFG_SHELL_BUILTIN_PS` 依赖 `EKCFG_OS == 1`），并同步接入 `conf_internal.h` 约束校验、`ek_conf_template.h`、Kconfig、`menuconfig.py`、`Doxyfile` 与中英文 README。
 
+### 变更
+
+- **重构 `menuconfig.py` 为基于 Kconfig 树的自动数据驱动渲染**（`tools/menuconfig.py`、`src/core/Kconfig.core`）：
+  - 移除 `render_ek_conf_h()` 中约 200 行硬编码宏清单，改为直接遍历 `kconf.node_iter()` 自动按顶层菜单分组、依赖有效性及符号类型（`bool`/`int`/`hex`/`string`）输出 `ek_conf.h`，按命名约定自动过滤含 `_KCONF_` 的内部辅助选项，后续新增 Kconfig 配置项不再需要修改生成脚本。
+  - 将 `src/core/Kconfig.core` 中 4 个三态开关（`EKCFG_ASSERT`、`EKCFG_ASSERT_TINY`、`EKCFG_ASSERT_LOG`、`EKCFG_LOG_DEBUG`）改为 Kconfig 原生无 prompt 派生 `int` 符号（选 `AUTO` 时值为空自动省略 `#define`），与现有 `ek.config` / `boot.config` 完全兼容。
+
 ### 修复
 
 - **修复消息队列阻塞超时计算的有符号 64 位溢出隐患并优化快路径**（`src/os/ipc/msgq.c`）：将 `ek_os_msgq_send()` 与 `ek_os_msgq_recv()` 中的绝对到期时刻 `deadline` 由 `int64_t` 改为 `uint64_t` 无符号饱和加法与先比较再相减，消除传入极大 `timeout` 时的有符号溢出未定义行为；同时将 `deadline` 改为首次实际阻塞时懒计算，快路径不再额外读取硬件定时器。

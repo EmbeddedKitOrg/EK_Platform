@@ -4,7 +4,13 @@ EmbeddedKit (ek_platform) Kconfig menuconfig 启动器与 ek_conf.h 生成器
 
 基于 esp-idf-kconfig（ESP-IDF 新版 Textual esp_menuconfig）：
   1. 以 KCONFIG_CONFIG 指定目标 .config 路径并启动 esp_menuconfig 交互界面
-  2. 退出后校验约束关系，并按 ek_platform 既有格式渲染输出 ek_conf.h
+  2. 退出后校验跨字段约束，并自动遍历 Kconfig 树按 ek_platform 格式渲染 ek_conf.h
+
+渲染约定（新增 Kconfig 选项时无需修改本脚本）：
+  - 仅导出以 EKCFG_ 开头且不含 _KCONF_ 的符号（含 _KCONF_ 的均为菜单内部选择项）
+  - 依赖条件（if / depends on）未满足的符号自动省略
+  - bool 输出 (1)/(0)；int/hex 非空输出 (<val>)，空值自动省略；string 非空输出 "<val>"
+  - 如需某整数项在值为 0 时省略宏定义，将其加入 OMIT_IF_ZERO 即可
 """
 
 from __future__ import annotations
@@ -15,18 +21,21 @@ from pathlib import Path
 import subprocess
 import sys
 
+# 值为 0 时不输出 #define 的极少数整数配置项
+OMIT_IF_ZERO: frozenset[str] = frozenset({"EKCFG_ARCH_IRQ_COUNT"})
 
-def _import_kconfig_cls():
-    """加载 esp-idf-kconfig 提供的 Kconfig 解析器类。"""
+
+def _import_kconfig_mod():
+    """加载 esp-idf-kconfig（或标准 kconfiglib）核心模块。"""
     try:
-        from esp_kconfiglib.core import Kconfig
+        from esp_kconfiglib import core as kmod
 
-        return Kconfig
+        return kmod
     except ImportError:
         try:
-            import kconfiglib
+            import kconfiglib as kmod
 
-            return kconfiglib.Kconfig
+            return kmod
         except ImportError as exc:
             sys.stderr.write(
                 "错误：未找到 esp-idf-kconfig。\n"
@@ -48,11 +57,6 @@ def _sym_int(kconf, name: str, default: int = 0) -> int:
     if sym is None or not sym.str_value:
         return default
     return int(sym.str_value, 0)
-
-
-def _sym_str(kconf, name: str) -> str:
-    sym = kconf.syms.get(name)
-    return "" if sym is None else sym.str_value
 
 
 def _c_escape(val: str) -> str:
@@ -113,27 +117,33 @@ def validate_config(kconf) -> list[str]:
     return errors
 
 
-def _emit_tristate_macro(lines: list[str], kconf, macro: str, prefix: str) -> None:
-    if _sym_bool(kconf, f"{prefix}_ON"):
-        lines.append(f"#define {macro} (1)")
-    elif _sym_bool(kconf, f"{prefix}_OFF"):
-        lines.append(f"#define {macro} (0)")
+def _format_symbol(kmod, sym) -> str | None:
+    """将单个 Kconfig 符号格式化为 #define 行；需省略时返回 None。"""
+    name = sym.name
+    if not name.startswith("EKCFG_") or "_KCONF_" in name:
+        return None
+
+    val = sym.str_value
+    if sym.type == kmod.BOOL:
+        return f"#define {name} ({1 if val == 'y' else 0})"
+
+    if sym.type in (kmod.INT, kmod.HEX):
+        if not val:
+            return None
+        if name in OMIT_IF_ZERO and int(val, 0) == 0:
+            return None
+        return f"#define {name} ({val})"
+
+    if sym.type == kmod.STRING:
+        if not val:
+            return None
+        return f'#define {name} "{_c_escape(val)}"'
+
+    return None
 
 
-def _emit_bool(lines: list[str], kconf, name: str) -> None:
-    lines.append(f"#define {name} ({1 if _sym_bool(kconf, name) else 0})")
-
-
-def _emit_int(lines: list[str], kconf, name: str) -> None:
-    lines.append(f"#define {name} ({_sym_int(kconf, name)})")
-
-
-def _emit_str(lines: list[str], kconf, name: str) -> None:
-    lines.append(f'#define {name} "{_c_escape(_sym_str(kconf, name))}"')
-
-
-def render_ek_conf_h(kconf, config_name: str) -> str:
-    """将已加载的 Kconfig 状态渲染为标准 ek_conf.h 文本。"""
+def render_ek_conf_h(kmod, kconf, config_name: str) -> str:
+    """自动遍历 Kconfig 树，渲染为标准 ek_conf.h 文本。"""
     lines: list[str] = [
         "// clang-format off",
         "/**",
@@ -145,196 +155,46 @@ def render_ek_conf_h(kconf, config_name: str) -> str:
         "#ifndef EK_CONF_H",
         "#define EK_CONF_H",
         "",
-        "/* ========================================================================",
-        " * 平台 / 运行环境",
-        " * ======================================================================== */",
-        "",
     ]
 
-    _emit_bool(lines, kconf, "EKCFG_MINIMAL")
-    _emit_bool(lines, kconf, "EKCFG_NEWLIB")
-    _emit_bool(lines, kconf, "EKCFG_IO_LWPRTF")
-    _emit_bool(lines, kconf, "EKCFG_STATIC_ALLOC")
-    if _sym_bool(kconf, "EKCFG_VFS"):
-        console_path = _sym_str(kconf, "EKCFG_IO_CONSOLE_PATH")
-        if console_path:
-            _emit_str(lines, kconf, "EKCFG_IO_CONSOLE_PATH")
+    seen: set[str] = set()
+    pending_section: str | None = None
+    has_emitted_any = False
 
-    lines.extend([
-        "",
-        "/* ========================================================================",
-        " * Arch 架构模块",
-        " * ======================================================================== */",
-        "",
-    ])
-    _emit_bool(lines, kconf, "EKCFG_ARCH")
-    if _sym_bool(kconf, "EKCFG_ARCH"):
-        _emit_bool(lines, kconf, "EKCFG_ARCH_RAM_VECTOR")
-        irq_count = _sym_int(kconf, "EKCFG_ARCH_IRQ_COUNT")
-        if irq_count > 0:
-            _emit_int(lines, kconf, "EKCFG_ARCH_IRQ_COUNT")
+    for node in kconf.node_iter():
+        item = node.item
 
-    lines.extend([
-        "",
-        "/* ========================================================================",
-        " * Export / Assert / Log 核心服务",
-        " * ======================================================================== */",
-        "",
-    ])
-    _emit_bool(lines, kconf, "EKCFG_EXPORT")
-    _emit_bool(lines, kconf, "EKCFG_ERR_NAME")
-    _emit_tristate_macro(lines, kconf, "EKCFG_ASSERT", "EKCFG_KCONF_ASSERT")
-    if not _sym_bool(kconf, "EKCFG_KCONF_ASSERT_OFF"):
-        _emit_tristate_macro(lines, kconf, "EKCFG_ASSERT_TINY", "EKCFG_KCONF_ASSERT_TINY")
-        _emit_tristate_macro(lines, kconf, "EKCFG_ASSERT_LOG", "EKCFG_KCONF_ASSERT_LOG")
+        # 顶层 menu 作为章节注释，延迟到真正有宏输出时再写入（避免空章节）
+        if item == kmod.MENU:
+            if node.parent is kconf.top_node and node.prompt:
+                pending_section = node.prompt[0]
+            continue
 
-    _emit_bool(lines, kconf, "EKCFG_LOG")
-    if _sym_bool(kconf, "EKCFG_LOG"):
-        _emit_tristate_macro(lines, kconf, "EKCFG_LOG_DEBUG", "EKCFG_KCONF_LOG_DEBUG")
-        _emit_bool(lines, kconf, "EKCFG_LOG_COLOR")
-        _emit_int(lines, kconf, "EKCFG_LOG_BUF_SIZE")
+        if not isinstance(item, kmod.Symbol):
+            continue
 
-    lines.extend([
-        "",
-        "/* ========================================================================",
-        " * Heap 内存堆模块",
-        " * ======================================================================== */",
-        "",
-    ])
-    _emit_bool(lines, kconf, "EKCFG_HEAP_TLSF")
-    if _sym_bool(kconf, "EKCFG_HEAP_TLSF"):
-        heap_section = _sym_str(kconf, "EKCFG_HEAP_SECTION")
-        if heap_section:
-            _emit_str(lines, kconf, "EKCFG_HEAP_SECTION")
-        _emit_int(lines, kconf, "EKCFG_HEAP_SIZE")
-    _emit_bool(lines, kconf, "EKCFG_SLAB")
-    _emit_bool(lines, kconf, "EKCFG_ARENA")
+        if item.name in seen or kmod.expr_value(node.dep) == 0:
+            continue
 
-    lines.extend([
-        "",
-        "/* ========================================================================",
-        " * 容器与工具模块",
-        " * ======================================================================== */",
-        "",
-    ])
-    for container in (
-        "EKCFG_STR",
-        "EKCFG_STR_VIEW",
-        "EKCFG_LIST",
-        "EKCFG_VEC",
-        "EKCFG_RINGBUF",
-        "EKCFG_RINGBUF_SPSC",
-        "EKCFG_STREAMBUF",
-        "EKCFG_STACK",
-        "EKCFG_BITSTREAM",
-        "EKCFG_SNAPSHOT",
-        "EKCFG_SHARED_PTR",
-    ):
-        _emit_bool(lines, kconf, container)
+        line = _format_symbol(kmod, item)
+        if line is None:
+            continue
 
-    lines.extend([
-        "",
-        "/* ========================================================================",
-        " * 调度器与微线程",
-        " * ======================================================================== */",
-        "",
-    ])
-    _emit_bool(lines, kconf, "EKCFG_EVOKE")
-    if _sym_bool(kconf, "EKCFG_EVOKE"):
-        _emit_int(lines, kconf, "EKCFG_EVOKE_MIN_DEEPSLEEP_TICK")
+        seen.add(item.name)
 
-    _emit_bool(lines, kconf, "EKCFG_PICOTHREAD")
-    if _sym_bool(kconf, "EKCFG_PICOTHREAD"):
-        _emit_bool(lines, kconf, "EKCFG_PICOTHREAD_SEM")
-        _emit_bool(lines, kconf, "EKCFG_PICOTHREAD_MSG")
-        _emit_int(lines, kconf, "EKCFG_PT_PRIO_LOWEST")
+        if pending_section is not None:
+            if has_emitted_any:
+                lines.append("")
+            lines.extend([
+                "/* ========================================================================",
+                f" * {pending_section}",
+                " * ======================================================================== */",
+                "",
+            ])
+            pending_section = None
 
-    _emit_bool(lines, kconf, "EKCFG_OS")
-    if _sym_bool(kconf, "EKCFG_OS"):
-        _emit_int(lines, kconf, "EKCFG_OS_KERNEL_TIMEBASE_HZ")
-        _emit_int(lines, kconf, "EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK")
-        _emit_bool(lines, kconf, "EKCFG_OS_KERNEL_STATS")
-        _emit_bool(lines, kconf, "EKCFG_OS_KERNEL_TIMESLICE")
-        if _sym_bool(kconf, "EKCFG_OS_KERNEL_TIMESLICE"):
-            _emit_int(lines, kconf, "EKCFG_OS_KERNEL_TIMESLICE_MS")
-            _emit_int(lines, kconf, "EKCFG_OS_KERNEL_TIMESLICE_PRIO")
-        _emit_int(lines, kconf, "EKCFG_OS_THREAD_NAME_LEN")
-        _emit_int(lines, kconf, "EKCFG_OS_THREADS_MAX")
-        _emit_int(lines, kconf, "EKCFG_OS_THREAD_MIN_STACK")
-        _emit_int(lines, kconf, "EKCFG_OS_THREAD_MIN_PRIO")
-        _emit_int(lines, kconf, "EKCFG_OS_IDLE_THREAD_STACK")
-        _emit_bool(lines, kconf, "EKCFG_OS_ISR_WORKQ")
-        if _sym_bool(kconf, "EKCFG_OS_ISR_WORKQ"):
-            _emit_int(lines, kconf, "EKCFG_OS_ISR_WORKQ_PRIO")
-            _emit_int(lines, kconf, "EKCFG_OS_ISR_WORKQ_STACK")
-
-    lines.extend([
-        "",
-        "/* ========================================================================",
-        " * 设备与总线框架 (dev)",
-        " * ======================================================================== */",
-        "",
-    ])
-    _emit_bool(lines, kconf, "EKCFG_DEV")
-
-    lines.extend([
-        "",
-        "/* ========================================================================",
-        " * VFS 虚拟文件系统",
-        " * ======================================================================== */",
-        "",
-    ])
-    _emit_bool(lines, kconf, "EKCFG_VFS")
-    if _sym_bool(kconf, "EKCFG_VFS"):
-        _emit_int(lines, kconf, "EKCFG_VFS_MAX_FDS")
-        _emit_int(lines, kconf, "EKCFG_VFS_MAX_NODES")
-        _emit_int(lines, kconf, "EKCFG_VFS_NAME_LEN")
-        _emit_bool(lines, kconf, "EKCFG_VFS_TREE_DUMP_UTF8")
-
-    lines.extend([
-        "",
-        "/* ========================================================================",
-        " * Shell 模块",
-        " * ======================================================================== */",
-        "",
-    ])
-    _emit_bool(lines, kconf, "EKCFG_SHELL")
-    if _sym_bool(kconf, "EKCFG_SHELL"):
-        _emit_int(lines, kconf, "EKCFG_SHELL_BUF_SIZE")
-        _emit_str(lines, kconf, "EKCFG_SHELL_PROMPT")
-        _emit_int(lines, kconf, "EKCFG_SHELL_CMD_MAX_ARGS")
-        _emit_bool(lines, kconf, "EKCFG_SHELL_UTF8")
-        _emit_bool(lines, kconf, "EKCFG_SHELL_BUILTIN_CMDS")
-        if _sym_bool(kconf, "EKCFG_SHELL_BUILTIN_CMDS"):
-            for builtin_cmd in (
-                "EKCFG_SHELL_BUILTIN_HELLO",
-                "EKCFG_SHELL_BUILTIN_ECHO",
-                "EKCFG_SHELL_BUILTIN_TREE",
-                "EKCFG_SHELL_BUILTIN_CLEAR",
-                "EKCFG_SHELL_BUILTIN_VERSION",
-                "EKCFG_SHELL_BUILTIN_HELP",
-            ):
-                _emit_bool(lines, kconf, builtin_cmd)
-            if _sym_bool(kconf, "EKCFG_OS"):
-                _emit_bool(lines, kconf, "EKCFG_SHELL_BUILTIN_PS")
-        if _sym_bool(kconf, "EKCFG_OS"):
-            _emit_bool(lines, kconf, "EKCFG_SHELL_CMD_THREAD")
-            if _sym_bool(kconf, "EKCFG_SHELL_CMD_THREAD"):
-                _emit_bool(lines, kconf, "EKCFG_SHELL_CMD_THREAD_DYNAMIC")
-                _emit_int(lines, kconf, "EKCFG_SHELL_CMD_THREAD_STACK")
-
-    lines.extend([
-        "",
-        "/* ========================================================================",
-        " * Bootloader",
-        " * ======================================================================== */",
-        "",
-    ])
-    _emit_bool(lines, kconf, "EKCFG_BOOT")
-    if _sym_bool(kconf, "EKCFG_BOOT"):
-        _emit_int(lines, kconf, "EKCFG_BOOT_ROLE")
-        _emit_int(lines, kconf, "EKCFG_BOOT_PROG_ALIGN")
-        _emit_int(lines, kconf, "EKCFG_BOOT_XFER_BUF_SIZE")
+        lines.append(line)
+        has_emitted_any = True
 
     lines.extend(["", "#endif /* EK_CONF_H */", "// clang-format on", ""])
     return "\n".join(lines)
@@ -376,7 +236,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    kconfig_cls = _import_kconfig_cls()
+    kmod = _import_kconfig_mod()
 
     kconfig_path = args.kconfig.resolve()
     config_path = args.config.resolve()
@@ -400,7 +260,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"未保存配置文件（{config_path} 不存在），跳过生成 {out_path}")
             return 0
 
-    kconf = kconfig_cls(str(kconfig_path), warn=True, warn_to_stderr=True)
+    kconf = kmod.Kconfig(str(kconfig_path), warn=True, warn_to_stderr=True)
     if config_path.exists():
         kconf.load_config(str(config_path))
 
@@ -410,7 +270,7 @@ def main(argv: list[str] | None = None) -> int:
             sys.stderr.write(f"[ek_menuconfig] 配置校验失败: {err}\n")
         return 1
 
-    rendered = render_ek_conf_h(kconf, args.config.name)
+    rendered = render_ek_conf_h(kmod, kconf, args.config.name)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     if out_path.exists() and out_path.read_text(encoding="utf-8") == rendered:
         print(f"[ek_menuconfig] {out_path} 无变化")
