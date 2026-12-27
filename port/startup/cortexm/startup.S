@@ -71,7 +71,7 @@ ek_default_irq_handler:
 .size ek_default_irq_handler, . - ek_default_irq_handler
 
 #if (EKCFG_ARCH == 1) && (EKCFG_ARCH_RAM_VECTOR == 0)
-.extern g_ek_arch_irq_table
+.extern g_arch_irq_table
 
 .section .text.ek_irq_dispatch, "ax", %progbits
 .weak ek_irq_dispatch
@@ -80,7 +80,7 @@ ek_default_irq_handler:
 ek_irq_dispatch:
     mrs  r0, ipsr                    /* 读取当前异常号 (16 + irqn) */
     subs r0, r0, #16                 /* 计算外部中断编号 irqn (0 .. N-1) */
-    ldr  r1, =g_ek_arch_irq_table    /* 加载软件中断分发表基址 */
+    ldr  r1, =g_arch_irq_table       /* 加载软件中断分发表基址 */
     lsls r0, r0, #2                  /* irqn * 4 字节偏移 */
     ldr  r1, [r1, r0]                /* 取出已注册的 ISR 入口 */
     cmp  r1, #0                      /* 未注册 (NULL) 时回落到默认处理桩 */

@@ -101,7 +101,7 @@ int ek_arch_irq_install(int32_t irq, ek_arch_isr_t handler)
 }
 #    else
 /* 未启用 RAM 向量表重定向时的软件外部中断分发表（由 startup.S 的 ek_irq_dispatch 查表跳转） */
-ek_arch_isr_t g_ek_arch_irq_table[EKCFG_ARCH_IRQ_COUNT];
+ek_arch_isr_t g_arch_irq_table[EKCFG_ARCH_IRQ_COUNT];
 
 int ek_arch_irq_install(int32_t irq, ek_arch_isr_t handler)
 {
@@ -110,7 +110,7 @@ int ek_arch_irq_install(int32_t irq, ek_arch_isr_t handler)
     if (irq < 0) return -ENOSYS;
 
     uint32_t flags = ek_arch_irq_lock();
-    g_ek_arch_irq_table[irq] = handler;
+    g_arch_irq_table[irq] = handler;
     ek_arch_dsb();
     ek_arch_isb();
     ek_arch_irq_unlock(flags);
