@@ -580,6 +580,58 @@
 #    if (EKCFG_POSIX_FS != 0) && (EKCFG_POSIX_FS != 1)
 #        error "EKCFG_POSIX_FS must be 0 or 1"
 #    endif
+#    ifndef EKCFG_POSIX_MQUEUE
+#        define EKCFG_POSIX_MQUEUE (1) /**< 是否启用 POSIX 命名消息队列 (<mqueue.h>) */
+#    endif
+#    if (EKCFG_POSIX_MQUEUE != 0) && (EKCFG_POSIX_MQUEUE != 1)
+#        error "EKCFG_POSIX_MQUEUE must be 0 or 1"
+#    endif
+#    if EKCFG_POSIX_MQUEUE == 1
+#        ifndef EKCFG_POSIX_MQUEUE_MAX
+#            define EKCFG_POSIX_MQUEUE_MAX (8U) /**< 最大并发命名消息队列数 */
+#        endif
+#        if ((EKCFG_POSIX_MQUEUE_MAX) < 1U) || ((EKCFG_POSIX_MQUEUE_MAX) > 32U)
+#            error "EKCFG_POSIX_MQUEUE_MAX must be in [1, 32]"
+#        endif
+#        ifndef EKCFG_POSIX_MQUEUE_MAX_DESCS
+#            define EKCFG_POSIX_MQUEUE_MAX_DESCS (16U) /**< 最大同时打开的消息队列描述符数 */
+#        endif
+#        if ((EKCFG_POSIX_MQUEUE_MAX_DESCS) < 1U) || ((EKCFG_POSIX_MQUEUE_MAX_DESCS) > 64U)
+#            error "EKCFG_POSIX_MQUEUE_MAX_DESCS must be in [1, 64]"
+#        endif
+#        ifndef EKCFG_POSIX_MQUEUE_DEFAULT_MAXMSG
+#            define EKCFG_POSIX_MQUEUE_DEFAULT_MAXMSG (8U) /**< mq_open 未指定 attr 时的默认队列深度 */
+#        endif
+#        if (EKCFG_POSIX_MQUEUE_DEFAULT_MAXMSG) < 1U
+#            error "EKCFG_POSIX_MQUEUE_DEFAULT_MAXMSG must be >= 1"
+#        endif
+#        ifndef EKCFG_POSIX_MQUEUE_DEFAULT_MSGSIZE
+#            define EKCFG_POSIX_MQUEUE_DEFAULT_MSGSIZE (64U) /**< mq_open 未指定 attr 时的默认单条消息字节数 */
+#        endif
+#        if (EKCFG_POSIX_MQUEUE_DEFAULT_MSGSIZE) < 1U
+#            error "EKCFG_POSIX_MQUEUE_DEFAULT_MSGSIZE must be >= 1"
+#        endif
+#    endif
+#    ifndef EKCFG_POSIX_TIMER
+#        define EKCFG_POSIX_TIMER (1) /**< 是否启用 POSIX 定时器 (timer_create/settime/gettime/delete) */
+#    endif
+#    if (EKCFG_POSIX_TIMER != 0) && (EKCFG_POSIX_TIMER != 1)
+#        error "EKCFG_POSIX_TIMER must be 0 or 1"
+#    endif
+#    if EKCFG_POSIX_TIMER == 1
+#        ifndef EKCFG_POSIX_TIMERS_MAX
+#            define EKCFG_POSIX_TIMERS_MAX (16U) /**< 最大并发 POSIX 定时器数量 (<= 64) */
+#        endif
+#        if ((EKCFG_POSIX_TIMERS_MAX) < 1U) || ((EKCFG_POSIX_TIMERS_MAX) > 64U)
+#            error "EKCFG_POSIX_TIMERS_MAX must be in [1, 64]"
+#        endif
+#        ifndef EKCFG_POSIX_TIMER_WORKQ_STACK
+#            define EKCFG_POSIX_TIMER_WORKQ_STACK (1024U) /**< POSIX 定时器 SIGEV_THREAD 回调工作线程栈大小（字节） */
+#        endif
+#        if (EKCFG_POSIX_TIMER_WORKQ_STACK) < (EKCFG_OS_THREAD_MIN_STACK)
+#            error "EKCFG_POSIX_TIMER_WORKQ_STACK must be >= EKCFG_OS_THREAD_MIN_STACK"
+#        endif
+#    endif
 #endif
 
 /* ========================================================================

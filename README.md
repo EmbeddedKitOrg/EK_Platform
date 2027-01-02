@@ -252,6 +252,14 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 | `EKCFG_POSIX_SEM` | `1` | `EKCFG_POSIX=1` 时启用 POSIX 无名信号量（`<semaphore.h>`） |
 | `EKCFG_POSIX_CLOCK` | `1` | `EKCFG_POSIX=1` 时启用 POSIX 时钟与休眠（`clock_*` / `nanosleep` / `sleep` / `usleep`） |
 | `EKCFG_POSIX_FS` | `EKCFG_VFS` | `EKCFG_POSIX=1` 且 `EKCFG_VFS=1` 时启用 POSIX 文件 I/O 与多路轮询（`open`/`read`/`write`/`close`/`lseek`/`pread`/`pwrite`/`ioctl`/`fcntl`/`stat`/`fstat`/`access`/`isatty`/`mkdir`/`rmdir`/`poll`） |
+| `EKCFG_POSIX_MQUEUE` | `1` | `EKCFG_POSIX=1` 时启用 POSIX 命名消息队列（`<mqueue.h>`：`mq_open`/`close`/`unlink`/`send`/`timedsend`/`receive`/`timedreceive`/`getattr`/`setattr`） |
+| `EKCFG_POSIX_MQUEUE_MAX` | `(8U)` | 最大并发命名消息队列数量（`1..32`） |
+| `EKCFG_POSIX_MQUEUE_MAX_DESCS` | `(16U)` | 最大同时打开的消息队列描述符数量（`1..64`） |
+| `EKCFG_POSIX_MQUEUE_DEFAULT_MAXMSG` | `(8U)` | `mq_open` 未传入 `attr` 时的默认队列深度 |
+| `EKCFG_POSIX_MQUEUE_DEFAULT_MSGSIZE` | `(64U)` | `mq_open` 未传入 `attr` 时的默认单条消息字节数 |
+| `EKCFG_POSIX_TIMER` | `1` | `EKCFG_POSIX=1` 时启用 POSIX 定时器（`timer_create`/`settime`/`gettime`/`getoverrun`/`delete`，经懒创建 `ek_os_workq` 线程派发 `SIGEV_THREAD`） |
+| `EKCFG_POSIX_TIMERS_MAX` | `(16U)` | 最大并发 POSIX 定时器数量（`1..64`） |
+| `EKCFG_POSIX_TIMER_WORKQ_STACK` | `(1024U)` | POSIX 定时器 `SIGEV_THREAD` 回调工作线程栈大小（字节） |
 
 ### 3. 板级内存布局 (`ek_board.h`)
 

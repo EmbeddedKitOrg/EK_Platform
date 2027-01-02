@@ -219,9 +219,21 @@
 #        define EKCFG_POSIX_PTHREAD_DEFAULT_STACK (2048U) /**< pthread_create() 默认栈大小（字节） */
 #        define EKCFG_POSIX_PTHREAD_KEYS_MAX      (16U) /**< pthread_key_t 最大键数量 (<= 64) */
 #    endif
-#    define EKCFG_POSIX_SEM   (1) /**< 是否启用 POSIX 信号量 (<semaphore.h>) */
-#    define EKCFG_POSIX_CLOCK (1) /**< 是否启用 POSIX 时钟与休眠 (<time.h> / <unistd.h>) */
-#    define EKCFG_POSIX_FS    (1) /**< 是否启用 POSIX 文件 I/O 与 poll（依赖 EKCFG_VFS=1） */
+#    define EKCFG_POSIX_SEM    (1) /**< 是否启用 POSIX 信号量 (<semaphore.h>) */
+#    define EKCFG_POSIX_CLOCK  (1) /**< 是否启用 POSIX 时钟与休眠 (<time.h> / <unistd.h>) */
+#    define EKCFG_POSIX_FS     (1) /**< 是否启用 POSIX 文件 I/O 与 poll（依赖 EKCFG_VFS=1） */
+#    define EKCFG_POSIX_MQUEUE (1) /**< 是否启用 POSIX 命名消息队列 (<mqueue.h>) */
+#    if EKCFG_POSIX_MQUEUE == 1
+#        define EKCFG_POSIX_MQUEUE_MAX             (8U) /**< 最大并发命名消息队列数 */
+#        define EKCFG_POSIX_MQUEUE_MAX_DESCS       (16U) /**< 最大同时打开的消息队列描述符数 */
+#        define EKCFG_POSIX_MQUEUE_DEFAULT_MAXMSG  (8U) /**< 默认队列深度 */
+#        define EKCFG_POSIX_MQUEUE_DEFAULT_MSGSIZE (64U) /**< 默认单条消息字节数 */
+#    endif
+#    define EKCFG_POSIX_TIMER (1) /**< 是否启用 POSIX 定时器 (timer_*) */
+#    if EKCFG_POSIX_TIMER == 1
+#        define EKCFG_POSIX_TIMERS_MAX        (16U) /**< 最大并发 POSIX 定时器数量 */
+#        define EKCFG_POSIX_TIMER_WORKQ_STACK (1024U) /**< POSIX 定时器回调工作线程栈大小（字节） */
+#    endif
 #endif
 
 #endif /* EK_CONF_H */

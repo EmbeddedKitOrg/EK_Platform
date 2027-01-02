@@ -65,6 +65,59 @@ menu "POSIX Compatibility Layer"
                 fcntl, stat, lstat, fstat, access, isatty, fsync, mkdir, rmdir,
                 and poll backed by ek_platform VFS.
 
+        config EKCFG_POSIX_MQUEUE
+            bool "Enable POSIX Message Queues (<mqueue.h>)"
+            default y
+            help
+                Provide named priority-ordered POSIX message queues (mq_open,
+                mq_close, mq_unlink, mq_send, mq_timedsend, mq_receive,
+                mq_timedreceive, mq_getattr, mq_setattr).
+
+        if EKCFG_POSIX_MQUEUE
+
+            config EKCFG_POSIX_MQUEUE_MAX
+                int "Maximum concurrent named message queues"
+                range 1 32
+                default 8
+
+            config EKCFG_POSIX_MQUEUE_MAX_DESCS
+                int "Maximum open message queue descriptors"
+                range 1 64
+                default 16
+
+            config EKCFG_POSIX_MQUEUE_DEFAULT_MAXMSG
+                int "Default mq_maxmsg when attr is NULL"
+                range 1 256
+                default 8
+
+            config EKCFG_POSIX_MQUEUE_DEFAULT_MSGSIZE
+                int "Default mq_msgsize (bytes) when attr is NULL"
+                range 1 4096
+                default 64
+
+        endif # EKCFG_POSIX_MQUEUE
+
+        config EKCFG_POSIX_TIMER
+            bool "Enable POSIX Timers (timer_create/settime/gettime/delete)"
+            default y
+            help
+                Provide POSIX interval timers backed by ek_os_timer with a
+                lazily-created ek_os_workq dispatching SIGEV_THREAD callbacks.
+
+        if EKCFG_POSIX_TIMER
+
+            config EKCFG_POSIX_TIMERS_MAX
+                int "Maximum concurrent POSIX timers"
+                range 1 64
+                default 16
+
+            config EKCFG_POSIX_TIMER_WORKQ_STACK
+                int "POSIX timer workq thread stack size (bytes)"
+                range 256 16384
+                default 1024
+
+        endif # EKCFG_POSIX_TIMER
+
     endif # EKCFG_POSIX
 
 endmenu

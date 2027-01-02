@@ -97,6 +97,8 @@ set(EK_POSIX_SRCS
     ${CMAKE_CURRENT_SOURCE_DIR}/src/posix/posix_key.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/posix/posix_sem.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/posix/posix_fs.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/posix/posix_mqueue.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/posix/posix_timer.c
 )
 
 set(PORT_SRCS)
@@ -289,6 +291,8 @@ function(_ek_platform_create_lib target)
             _POSIX_CLOCK_SELECTION=200112L
             _POSIX_TIMERS=1
             _POSIX_TIMEOUTS=1
+            _POSIX_REALTIME_SIGNALS=1
+            _POSIX_MESSAGE_PASSING=1
             _POSIX_SEMAPHORES=1
             _POSIX_BARRIERS=200112L
             _POSIX_READER_WRITER_LOCKS=200112L

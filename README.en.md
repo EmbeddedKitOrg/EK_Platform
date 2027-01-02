@@ -252,6 +252,14 @@ Attach a `POST_BUILD` step to a `SLOT0`-linked application target that invokes `
 | `EKCFG_POSIX_SEM` | `1` | Enable unnamed POSIX semaphores (`<semaphore.h>`) when `EKCFG_POSIX=1` |
 | `EKCFG_POSIX_CLOCK` | `1` | Enable POSIX clocks and sleep (`clock_*` / `nanosleep` / `sleep` / `usleep`) when `EKCFG_POSIX=1` |
 | `EKCFG_POSIX_FS` | `EKCFG_VFS` | Enable POSIX file I/O & poll (`open`/`read`/`write`/`close`/`lseek`/`pread`/`pwrite`/`ioctl`/`fcntl`/`stat`/`fstat`/`access`/`isatty`/`mkdir`/`rmdir`/`poll`) backed by VFS when `EKCFG_POSIX=1` and `EKCFG_VFS=1` |
+| `EKCFG_POSIX_MQUEUE` | `1` | Enable named priority-ordered POSIX message queues (`<mqueue.h>`) when `EKCFG_POSIX=1` |
+| `EKCFG_POSIX_MQUEUE_MAX` | `(8U)` | Maximum concurrent named message queues (`1..32`) |
+| `EKCFG_POSIX_MQUEUE_MAX_DESCS` | `(16U)` | Maximum open message queue descriptors (`1..64`) |
+| `EKCFG_POSIX_MQUEUE_DEFAULT_MAXMSG` | `(8U)` | Default `mq_maxmsg` when `attr` is NULL in `mq_open` |
+| `EKCFG_POSIX_MQUEUE_DEFAULT_MSGSIZE` | `(64U)` | Default `mq_msgsize` in bytes when `attr` is NULL in `mq_open` |
+| `EKCFG_POSIX_TIMER` | `1` | Enable POSIX interval timers (`timer_create`/`settime`/`gettime`/`getoverrun`/`delete`, dispatching `SIGEV_THREAD` via a lazily-created `ek_os_workq`) |
+| `EKCFG_POSIX_TIMERS_MAX` | `(16U)` | Maximum concurrent POSIX timers (`1..64`) |
+| `EKCFG_POSIX_TIMER_WORKQ_STACK` | `(1024U)` | Stack size in bytes for the POSIX timer `SIGEV_THREAD` workq thread |
 
 ### 3. Board Memory Layout (`ek_board.h`)
 
