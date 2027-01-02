@@ -193,6 +193,10 @@
 #        define EKCFG_OS_ISR_WORKQ_PRIO  (0U) /**< 内核内置 ISR 工作队列线程优先级 */
 #        define EKCFG_OS_ISR_WORKQ_STACK (1024U) /**< 内核内置 ISR 工作队列线程栈大小（字节） */
 #    endif
+#    define EKCFG_OS_TLS (0) /**< 是否启用线程局部存储 TLS（_Thread_local 与每线程独立 errno） */
+#    if EKCFG_OS_TLS == 1
+#        define EKCFG_OS_TLS_STATIC_SIZE (32U) /**< 静态线程缓冲区中为原生 TLS 数据块预留的字节数 */
+#    endif
 #endif
 
 /* ========================================================================

@@ -151,6 +151,20 @@
 #    ifndef EKCFG_OS_ISR_WORKQ
 #        define EKCFG_OS_ISR_WORKQ (0) /**< 是否启用内核内置 ISR 工作队列 (0=关闭 1=启用) */
 #    endif
+#    ifndef EKCFG_OS_TLS
+#        define EKCFG_OS_TLS (0) /**< 是否启用线程局部存储 TLS（_Thread_local 与每线程独立 errno） */
+#    endif
+#    if (EKCFG_OS_TLS != 0) && (EKCFG_OS_TLS != 1)
+#        error "EKCFG_OS_TLS must be 0 or 1"
+#    endif
+#    if EKCFG_OS_TLS == 1
+#        ifndef EKCFG_OS_TLS_STATIC_SIZE
+#            define EKCFG_OS_TLS_STATIC_SIZE (32U) /**< 静态线程缓冲区中为原生 TLS 数据块预留的字节数 */
+#        endif
+#        if (EKCFG_OS_TLS_STATIC_SIZE) > (64U * 1024U)
+#            error "EKCFG_OS_TLS_STATIC_SIZE must be <= 65536"
+#        endif
+#    endif
 #    if EKCFG_OS_KERNEL_TIMESLICE == 1
 #        ifndef EKCFG_OS_KERNEL_TIMESLICE_MS
 #            define EKCFG_OS_KERNEL_TIMESLICE_MS (1U) /**< 时间片长度（毫秒） */

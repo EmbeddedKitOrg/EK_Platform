@@ -19,10 +19,8 @@
 #    define TID_SLOT(tid)       ((uint32_t)(tid) & TID_SLOT_MASK)
 
 static_assert(EKCFG_OS_THREADS_MAX <= (1U << TID_SLOT_BITS), "EKCFG_OS_THREADS_MAX exceeds TID_SLOT_BITS capacity");
-
-#    if EKCFG_STATIC_ALLOC == 1
+static_assert(_EK_OS_TCB_CTRL_SIZE >= sizeof(os_thread_t), "_EK_OS_TCB_CTRL_SIZE is smaller than os_thread_t");
 static_assert(EK_OS_THREAD_TCB_SIZE >= sizeof(os_thread_t), "EK_OS_THREAD_TCB_SIZE is smaller than os_thread_t");
-#    endif
 
 typedef struct
 {
@@ -116,6 +114,7 @@ static int _thread_setup(os_thread_t *thrd,
                          void *stack_base,
                          size_t stack_size,
                          void *stack_top,
+                         void *tls_block,
                          bool stack_owned)
 {
     memset(thrd, 0, sizeof(*thrd));
@@ -148,6 +147,14 @@ static int _thread_setup(os_thread_t *thrd,
     thrd->debug.high_water_mark = 0U;
 #    endif
 
+#    if EKCFG_OS_TLS == 1
+    thrd->arch.tls = tls_block;
+    thrd->emutls = NULL;
+    if (tls_block) os_tls_init_block(tls_block);
+#    else
+    __EK_UNUSED(tls_block);
+#    endif
+
     thrd->arch.sp = (uintptr_t)ek_arch_stack_init(stack_top, fn, arg, os_thread_exit_trampoline);
     thrd->lock.waiting_lock = NULL;
 
@@ -177,18 +184,43 @@ int ek_os_thread_create(const char *name, ek_os_thread_fn_t fn, void *arg, uint8
     if (!name || !fn || size < EKCFG_OS_THREAD_MIN_STACK) return -EINVAL;
 
     size_t tcb_align = alignof(os_thread_t);
-    size_t overhead = sizeof(os_thread_t) + tcb_align - 1U + 7U;
-    if (size > SIZE_MAX - overhead) return -EINVAL;
+    size_t tls_extra = 0U;
+#    if EKCFG_OS_TLS == 1
+    size_t tls_size = os_tls_block_size();
+    size_t tls_align = os_tls_block_align();
+    if (tls_size)
+    {
+        if (tls_size > (SIZE_MAX - (tls_align - 1U))) return -EINVAL;
+        tls_extra = tls_size + tls_align - 1U;
+    }
+#    endif
+
+    size_t base_overhead = sizeof(os_thread_t) + tcb_align - 1U + 7U;
+    if ((tls_extra > (SIZE_MAX - base_overhead)) || (size > (SIZE_MAX - base_overhead - tls_extra)))
+    {
+        return -EINVAL;
+    }
 
     size_t stack_size = EK_ALIGN_UP(size, 8);
-    uint8_t *buf = ek_malloc(sizeof(os_thread_t) + stack_size + tcb_align - 1U);
+    size_t alloc_size = stack_size + 7U + tls_extra + sizeof(os_thread_t) + tcb_align - 1U;
+    uint8_t *buf = ek_malloc(alloc_size);
     if (!buf) return -ENOMEM;
 
-    uintptr_t tcb_addr = EK_ALIGN_UP((uintptr_t)buf + stack_size, tcb_align);
-    uintptr_t stack_top = EK_ALIGN_DOWN(tcb_addr, 8);
+    uintptr_t mem_end = (uintptr_t)buf + alloc_size;
+    uintptr_t tcb_addr = EK_ALIGN_DOWN(mem_end - sizeof(os_thread_t), tcb_align);
+    uintptr_t tls_addr = tcb_addr;
+    void *tls_block = NULL;
+#    if EKCFG_OS_TLS == 1
+    if (tls_size)
+    {
+        tls_addr = EK_ALIGN_DOWN(tcb_addr - tls_size, tls_align);
+        tls_block = (void *)tls_addr;
+    }
+#    endif
+    uintptr_t stack_top = EK_ALIGN_DOWN(tls_addr, 8);
     os_thread_t *thrd = (os_thread_t *)tcb_addr;
-    int tid =
-        _thread_setup(thrd, name, fn, arg, prio, buf, (size_t)(stack_top - (uintptr_t)buf), (void *)stack_top, true);
+    int tid = _thread_setup(
+        thrd, name, fn, arg, prio, buf, (size_t)(stack_top - (uintptr_t)buf), (void *)stack_top, tls_block, true);
     if (tid <= 0)
     {
         ek_free(buf);
@@ -215,7 +247,20 @@ int ek_os_thread_create_static(
 
     uintptr_t mem_end = stack_ptr + size;
     uintptr_t tcb_addr = EK_ALIGN_DOWN(mem_end - sizeof(os_thread_t), alignof(os_thread_t));
-    uintptr_t stack_top = EK_ALIGN_DOWN(tcb_addr, 8);
+    uintptr_t tls_addr = tcb_addr;
+    void *tls_block = NULL;
+#    if EKCFG_OS_TLS == 1
+    size_t tls_size = os_tls_block_size();
+    if (tls_size)
+    {
+        size_t tls_align = os_tls_block_align();
+        if ((tcb_addr - stack_ptr) < tls_size) return -EINVAL;
+        tls_addr = EK_ALIGN_DOWN(tcb_addr - tls_size, tls_align);
+        if (tls_addr < stack_ptr) return -EINVAL;
+        tls_block = (void *)tls_addr;
+    }
+#    endif
+    uintptr_t stack_top = EK_ALIGN_DOWN(tls_addr, 8);
     uintptr_t stack_base = EK_ALIGN_UP(stack, 8);
 
     if (stack_top <= stack_base || (stack_top - stack_base) < EKCFG_OS_THREAD_MIN_STACK)
@@ -224,8 +269,16 @@ int ek_os_thread_create_static(
     }
 
     os_thread_t *thrd = (os_thread_t *)tcb_addr;
-    return _thread_setup(
-        thrd, name, fn, arg, prio, (void *)stack_base, (size_t)(stack_top - stack_base), (void *)stack_top, false);
+    return _thread_setup(thrd,
+                         name,
+                         fn,
+                         arg,
+                         prio,
+                         (void *)stack_base,
+                         (size_t)(stack_top - stack_base),
+                         (void *)stack_top,
+                         tls_block,
+                         false);
 }
 
 static int _thread_get_locked(int tid, bool allow_idle, os_thread_t **out_thrd)
@@ -316,11 +369,19 @@ static inline void _reap_locked(os_thread_t *thrd, uint32_t flags, void **retval
     void *ret = thrd->retval;
     bool owned = thrd->sched.stack_owned != 0U;
     void *buf = thrd->stack.base;
+#    if EKCFG_OS_TLS == 1
+    void *emutls = thrd->emutls;
+    thrd->emutls = NULL;
+    thrd->arch.tls = NULL;
+#    endif
 
     os_thread_free_locked(thrd->tid);
     thrd->sched.state = EK_OS_THREAD_UNUSED;
     ek_os_kernel_spin_unlock(flags);
 
+#    if EKCFG_OS_TLS == 1
+    os_tls_cleanup(emutls);
+#    endif
     if (owned) ek_free(buf);
     if (retval) *retval = ret;
 }

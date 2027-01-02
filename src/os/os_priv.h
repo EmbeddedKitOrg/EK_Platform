@@ -84,7 +84,10 @@ struct os_thread
 {
     struct
     {
-        uintptr_t sp; /**< 保存的栈指针，线程切换时由 PendSV 汇编读写 */
+        uintptr_t sp; /**< 保存的栈指针，线程切换时由 PendSV 汇编读写（偏移 0） */
+#    if EKCFG_OS_TLS == 1
+        void *tls; /**< 原生 ELF TLS 数据块基址（偏移 sizeof(uintptr_t)，供上下文切换交给 os_tls_switch） */
+#    endif
     } arch;
 
     union
@@ -108,8 +111,12 @@ struct os_thread
     struct
     {
         void *base; /**< 栈内存起始地址；动态栈为 ek_malloc 返回值，供回收释放 */
-        size_t size; /**< 可用栈字节数（不含 TCB） */
+        size_t size; /**< 可用栈字节数（不含 TCB 与 TLS 块） */
     } stack;
+
+#    if EKCFG_OS_TLS == 1
+    void *emutls; /**< GCC emutls 线程私有指针表（原生 ELF TLS 工具链下恒为 NULL） */
+#    endif
 
 #    if (EKCFG_OS_KERNEL_STACKOVERFLOW_CHECK == 2) || (EKCFG_OS_KERNEL_STATS == 1)
     struct
@@ -483,6 +490,40 @@ void os_thread_set_idle(os_thread_t *idle);
  * @return true 是空闲线程；false 不是空闲线程或指针为 NULL
  */
 bool os_thread_is_idle(const os_thread_t *thrd);
+
+#    if EKCFG_OS_TLS == 1
+/**
+ * @brief 查询单线程原生 ELF TLS 数据块所需的字节数
+ * @return TLS 块大小（字节）；无 .tdata/.tbss 段时返回 0
+ */
+size_t os_tls_block_size(void);
+
+/**
+ * @brief 查询原生 ELF TLS 数据块所需的对齐字节数
+ * @return 对齐字节数（2 的幂，至少为 8）
+ */
+size_t os_tls_block_align(void);
+
+/**
+ * @brief 初始化单个线程的原生 ELF TLS 数据块（拷贝 .tdata 初值并清零 .tbss）
+ * @param tls_block 目标线程 TLS 块基址（为 NULL 时无操作）
+ */
+void os_tls_init_block(void *tls_block);
+
+/**
+ * @brief 切换当前活跃线程的原生 TLS 基址指针
+ * @param tls_block 目标线程 TLS 块基址
+ *
+ * @note 由架构上下文切换汇编在切入新线程时直接调用，函数签名与符号名不可更改。
+ */
+void os_tls_switch(void *tls_block);
+
+/**
+ * @brief 释放线程运行期按需分配的 GCC emutls 私有数据块（若有）
+ * @param emutls_ptr 线程 TCB 中摘出的 emutls 表指针（必须在释放内核自旋锁后调用）
+ */
+void os_tls_cleanup(void *emutls_ptr);
+#    endif
 
 /* ========================================================================
  * 5. 互斥量与优先级继承原语（sync/mutex.c）

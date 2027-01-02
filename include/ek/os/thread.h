@@ -238,11 +238,22 @@ int ek_os_thread_snapshot(ek_os_thread_info_t *out, size_t max_cnt, uint64_t *to
 #        define _EK_OS_TCB_DEBUG_SIZE (0U)
 #    endif
 
-/** @brief 静态线程缓冲区中为内核 TCB 预留的字节数 */
-#    define EK_OS_THREAD_TCB_SIZE                                                                \
+#    if EKCFG_OS_TLS == 1
+#        define _EK_OS_TCB_TLS_FIELDS_SIZE (sizeof(void *) * 2U)
+#        define _EK_OS_TCB_TLS_BLOCK_SIZE  EK_ALIGN_UP(EKCFG_OS_TLS_STATIC_SIZE, 8)
+#    else
+#        define _EK_OS_TCB_TLS_FIELDS_SIZE (0U)
+#        define _EK_OS_TCB_TLS_BLOCK_SIZE  (0U)
+#    endif
+
+/** @brief 静态线程缓冲区中内核 TCB 结构体本身占用的预留字节数 */
+#    define _EK_OS_TCB_CTRL_SIZE                                                                 \
         EK_ALIGN_UP(sizeof(void *) * 15U + 36U + _EK_OS_TCB_DEBUG_SIZE + _EK_OS_TCB_SLICE_SIZE + \
-                        (EKCFG_OS_THREAD_NAME_LEN),                                              \
+                        _EK_OS_TCB_TLS_FIELDS_SIZE + (EKCFG_OS_THREAD_NAME_LEN),                 \
                     8)
+
+/** @brief 静态线程缓冲区中为内核 TCB（及开启 EKCFG_OS_TLS 时的静态 TLS 块）预留的总字节数 */
+#    define EK_OS_THREAD_TCB_SIZE (_EK_OS_TCB_CTRL_SIZE + _EK_OS_TCB_TLS_BLOCK_SIZE)
 
 #    if EKCFG_STATIC_ALLOC == 1
 #        include "ek/mem/static_alloc.h"

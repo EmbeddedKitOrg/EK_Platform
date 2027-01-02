@@ -99,7 +99,7 @@ static void *_idle_thread(void *arg)
     __builtin_unreachable();
 }
 
-static uint8_t s_idle_stack[EKCFG_OS_IDLE_THREAD_STACK + sizeof(os_thread_t)] __EK_ALIGNED(8);
+static uint8_t s_idle_stack[EK_ALIGN_UP(EKCFG_OS_IDLE_THREAD_STACK, 8) + EK_OS_THREAD_TCB_SIZE] __EK_ALIGNED(8);
 
 __EK_NO_RETURN void ek_os_kernel_start(const ek_os_timer_ops_t *ops)
 {

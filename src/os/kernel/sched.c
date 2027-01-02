@@ -13,6 +13,9 @@
 
 static_assert(EKCFG_OS_THREAD_MIN_PRIO < 32, "EKCFG_OS_THREAD_MIN_PRIO must be < 32");
 static_assert(offsetof(os_thread_t, arch.sp) == 0, "arch.sp must be at offset 0");
+#    if EKCFG_OS_TLS == 1
+static_assert(offsetof(os_thread_t, arch.tls) == sizeof(uintptr_t), "arch.tls must follow arch.sp");
+#    endif
 
 static ek_list_node_t s_ready_thrds[EKCFG_OS_THREAD_MIN_PRIO + 1];
 static uint32_t s_ready_bitmap;

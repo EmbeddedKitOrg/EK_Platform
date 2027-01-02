@@ -92,4 +92,17 @@ menu "Builtin RTOS Options"
 
     endif # EKCFG_OS_ISR_WORKQ
 
+    config EKCFG_OS_TLS
+        bool "Enable per-thread TLS (_Thread_local & errno isolation)"
+        default n
+
+    if EKCFG_OS_TLS
+
+        config EKCFG_OS_TLS_STATIC_SIZE
+            int "Reserved TLS block size in static thread buffers (bytes)"
+            range 0 65536
+            default 32
+
+    endif # EKCFG_OS_TLS
+
 endmenu

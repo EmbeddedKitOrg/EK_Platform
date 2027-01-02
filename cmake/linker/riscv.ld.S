@@ -134,6 +134,38 @@ SECTIONS
         _edata = .;
     } >RAM AT> _EKLD_FLASH_REGION
 
+    .tdata :
+    {
+        PROVIDE(__tdata_start = .);
+        *(.tdata .tdata.* .gnu.linkonce.td.*)
+        PROVIDE(__tdata_end = .);
+    } >RAM AT> _EKLD_FLASH_REGION
+
+    .tbss (NOLOAD) :
+    {
+        PROVIDE(__tbss_start = .);
+        *(.tbss .tbss.* .gnu.linkonce.tb.*)
+        *(.tcommon)
+        PROVIDE(__tbss_end = .);
+    } >RAM
+
+    .tbss_space (NOLOAD) :
+    {
+        . = ADDR(.tbss);
+        . = . + SIZEOF(.tbss);
+    } >RAM
+
+    PROVIDE(__tls_start = SIZEOF(.tdata) ? ADDR(.tdata) : ADDR(.tbss));
+    PROVIDE(__tls_end = SIZEOF(.tbss) ? (ADDR(.tbss) + SIZEOF(.tbss)) : (ADDR(.tdata) + SIZEOF(.tdata)));
+    PROVIDE(__tls_align = MAX(ALIGNOF(.tdata), ALIGNOF(.tbss)));
+    PROVIDE(__tdata_source = LOADADDR(.tdata));
+    PROVIDE(__tdata_size = SIZEOF(.tdata));
+    PROVIDE(__tbss_offset = ADDR(.tbss) - __tls_start);
+    PROVIDE(__tbss_size = SIZEOF(.tbss));
+    PROVIDE(__tls_raw_size = __tls_end - __tls_start);
+    PROVIDE(__tls_size = ALIGN(__tls_raw_size, __tls_align));
+    PROVIDE(__tls_base = __tls_start);
+
     .bss :
     {
         . = ALIGN(8);

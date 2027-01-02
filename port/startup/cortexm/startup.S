@@ -28,6 +28,7 @@
 .weak _stcmram
 .weak _etcmram
 
+.weak _ek_clib_tls_boot_init
 .weak __libc_init_array
 
 .section .ek_vectors, "a", %progbits
@@ -186,6 +187,12 @@ ek_reset_handler:
 #endif
 
     bl SystemInit
+
+    ldr r3, =_ek_clib_tls_boot_init
+    cmp r3, #0
+    beq .Lek_no_tls_init
+    blx r3
+.Lek_no_tls_init:
 
     ldr r3, =__libc_init_array
     cmp r3, #0

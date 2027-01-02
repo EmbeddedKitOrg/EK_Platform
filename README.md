@@ -240,6 +240,8 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 | `EKCFG_OS_ISR_WORKQ` | `0` | 是否启用内核内置 ISR 工作队列（`1`=在 `ek_os_kernel_start()` 自动创建 `"isr workq"` 线程，配合 `EK_DEFINE_OS_WORKQ_ISR` 使用） |
 | `EKCFG_OS_ISR_WORKQ_PRIO` | `(0U)` | 内核内置 ISR 工作队列线程优先级 |
 | `EKCFG_OS_ISR_WORKQ_STACK` | `(1024U)` | 内核内置 ISR 工作队列线程栈大小（字节） |
+| `EKCFG_OS_TLS` | `0` | 是否启用每线程 TLS（`0`=关闭，`1`=启用；支持 C11 `_Thread_local` 与每线程独立 `errno`，自动兼容原生 ELF TLS 与 `--disable-tls` 工具链的 `emutls`） |
+| `EKCFG_OS_TLS_STATIC_SIZE` | `(32U)` | `EKCFG_OS_TLS=1` 时静态线程缓冲区（`EK_OS_THREAD_TCB_SIZE`）为原生 TLS 数据块额外预留的字节数 |
 | `EKCFG_BOOT_ROLE` | `(0)` | 当前镜像链接与运行角色（CMake 下由 `EK_PLATFORM_BOOT_ROLE` 自动注入：`0`=Bootloader，启用 `ek_boot_run()` / `ek_boot_main()`；`1`=App/`SLOT0`） |
 | `EKCFG_BOOT_PROG_ALIGN` | `(4)` | Flash 最小编程对齐字节数（`1..32` 的 2 的幂） |
 | `EKCFG_BOOT_XFER_BUF_SIZE` | `(128)` | `ek_boot_run()` 校验/搬运临时缓冲区大小（字节，须 `>= EKCFG_BOOT_PROG_ALIGN` 且同时为 `EKCFG_BOOT_PROG_ALIGN` 与 `4` 的倍数） |

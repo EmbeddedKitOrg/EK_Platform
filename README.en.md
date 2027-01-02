@@ -240,6 +240,8 @@ Attach a `POST_BUILD` step to a `SLOT0`-linked application target that invokes `
 | `EKCFG_OS_ISR_WORKQ` | `0` | Enable built-in kernel ISR work queue (`1`=auto-creates `"isr workq"` thread on `ek_os_kernel_start()`, used with `EK_DEFINE_OS_WORKQ_ISR`) |
 | `EKCFG_OS_ISR_WORKQ_PRIO` | `(0U)` | Built-in kernel ISR work queue thread priority |
 | `EKCFG_OS_ISR_WORKQ_STACK` | `(1024U)` | Built-in kernel ISR work queue thread stack size in bytes |
+| `EKCFG_OS_TLS` | `0` | Enable per-thread TLS (`0`=off, `1`=on; supports C11 `_Thread_local` and per-thread `errno`, compatible with both native ELF TLS and `--disable-tls` `emutls` toolchains) |
+| `EKCFG_OS_TLS_STATIC_SIZE` | `(32U)` | Extra bytes reserved in static thread buffers (`EK_OS_THREAD_TCB_SIZE`) for native TLS data when `EKCFG_OS_TLS=1` |
 | `EKCFG_BOOT_ROLE` | `(0)` | Image link/runtime role (auto-injected from `EK_PLATFORM_BOOT_ROLE` in CMake: `0`=Bootloader, enables `ek_boot_run()` / `ek_boot_main()`; `1`=App/`SLOT0`) |
 | `EKCFG_BOOT_PROG_ALIGN` | `(4)` | Minimum Flash programming alignment in bytes (power of two in `1..32`) |
 | `EKCFG_BOOT_XFER_BUF_SIZE` | `(128)` | Scratch buffer size in bytes for `ek_boot_run()` verification/copy (must be `>= EKCFG_BOOT_PROG_ALIGN` and a multiple of both `EKCFG_BOOT_PROG_ALIGN` and `4`) |

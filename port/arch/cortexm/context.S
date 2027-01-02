@@ -14,6 +14,9 @@
 .extern g_cur_thrd
 .extern g_next_thrd
 .extern _sp
+#if EKCFG_OS_TLS == 1
+.extern os_tls_switch
+#endif
 
 .section .text.ek_arch_start_first_thread, "ax", %progbits
 .global ek_arch_start_first_thread
@@ -25,8 +28,17 @@ ek_arch_start_first_thread:
     ldr r0, =_sp
     msr msp, r0
 
-    ldr r1, =g_cur_thrd /* r1 = g_cur_thrd */
-    ldr r1, [r1]        /* r1 = *g_cur_thrd */
+    ldr r1, =g_cur_thrd /* r1 = &g_cur_thrd */
+    ldr r1, [r1]        /* r1 = g_cur_thrd */
+#if EKCFG_OS_TLS == 1
+    ldr  r0, [r1, #4]   /* r0 = g_cur_thrd->arch.tls */
+    cmp  r0, #0
+    beq  .Lfirst_skip_tls
+    push {r1, r2}       /* 保持 MSP 8 字节对齐并保存 r1 */
+    bl   os_tls_switch
+    pop  {r1, r2}
+.Lfirst_skip_tls:
+#endif
     ldr r0, [r1]        /* r0 = g_cur_thrd->arch.sp */
 
     /* 从伪造栈帧弹出 sf_save */
@@ -105,6 +117,16 @@ ek_arch_switch_thread:
     ldr r1, =g_next_thrd /* r1 = &g_next_thrd */
     ldr r1, [r1]         /* r1 = g_next_thrd */
     str r1, [r2]         /* g_cur_thrd = g_next_thrd */
+
+#if EKCFG_OS_TLS == 1
+    ldr  r0, [r1, #4]    /* r0 = g_next_thrd->arch.tls */
+    cmp  r0, #0
+    beq  .Lswitch_skip_tls
+    push {r1-r3, lr}     /* 8 字节对齐，运行于 MSP 主栈 */
+    bl   os_tls_switch
+    pop  {r1-r3, lr}
+.Lswitch_skip_tls:
+#endif
 
     /* 恢复目标线程上下文 */
     ldr r0, [r1]         /* r0 = g_next_thrd->arch.sp */
