@@ -73,6 +73,18 @@ typedef unsigned int mode_t;
 #    endif
 
 typedef struct ek_vfs_ops ek_vfs_ops_t;
+typedef struct ek_vfs_stat ek_vfs_stat_t;
+
+/**
+ * @brief VFS 节点/文件状态信息
+ */
+struct ek_vfs_stat
+{
+    uint8_t type; /**< 节点类型：EK_VFS_DIR / EK_VFS_DEV / EK_VFS_MOUNT */
+    uint8_t seekable; /**< 1 表示支持随机定位 (lseek)；0 表示流式设备或目录 */
+    uint8_t refs; /**< 当前打开引用计数 */
+    ek_off_t size; /**< 文件或可寻址设备总大小（字节）；无法获知时为 0 */
+};
 
 /**
  * @brief VFS 节点类型

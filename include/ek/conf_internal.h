@@ -574,6 +574,12 @@
 #    if (EKCFG_POSIX_CLOCK != 0) && (EKCFG_POSIX_CLOCK != 1)
 #        error "EKCFG_POSIX_CLOCK must be 0 or 1"
 #    endif
+#    ifndef EKCFG_POSIX_FS
+#        define EKCFG_POSIX_FS (EKCFG_VFS) /**< 是否启用 POSIX 文件 I/O 与 poll（依赖 EKCFG_VFS=1） */
+#    endif
+#    if (EKCFG_POSIX_FS != 0) && (EKCFG_POSIX_FS != 1)
+#        error "EKCFG_POSIX_FS must be 0 or 1"
+#    endif
 #endif
 
 /* ========================================================================
@@ -642,6 +648,11 @@
 #endif
 #if !DEPEND_ON(EKCFG_POSIX, EKCFG_PICOLIBC)
 #    error "EKCFG_POSIX currently requires EKCFG_PICOLIBC=1"
+#endif
+#if EKCFG_POSIX == 1
+#    if !DEPEND_ON(EKCFG_POSIX_FS, EKCFG_VFS)
+#        error "EKCFG_POSIX_FS requires EKCFG_VFS=1"
+#    endif
 #endif
 
 #undef DEPEND_ON

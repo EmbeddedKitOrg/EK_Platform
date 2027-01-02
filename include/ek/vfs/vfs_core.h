@@ -154,6 +154,57 @@ int ek_vfs_poll(int fd, uint32_t events);
 int ek_vfs_close(int fd);
 
 /**
+ * @brief 在指定偏移处读取数据（不修改 fd 当前读写偏移）
+ * @param fd     文件描述符
+ * @param buf    接收缓冲区
+ * @param size   期望读取的字节数
+ * @param offset 绝对起始偏移（须 >= 0）
+ * @return 读取的字节数；0 表示 EOF；负数 errno 失败（-EBADF/-EINVAL/-EISDIR/-ESPIPE/-ENOTSUP）
+ */
+ssize_t ek_vfs_pread(int fd, void *buf, size_t size, ek_off_t offset);
+
+/**
+ * @brief 在指定偏移处写入数据（不修改 fd 当前读写偏移）
+ * @param fd     文件描述符
+ * @param buf    待写入缓冲区
+ * @param size   期望写入的字节数
+ * @param offset 绝对起始偏移（须 >= 0）
+ * @return 写入的字节数；负数 errno 失败（-EBADF/-EINVAL/-EISDIR/-ESPIPE/-ENOTSUP）
+ */
+ssize_t ek_vfs_pwrite(int fd, const void *buf, size_t size, ek_off_t offset);
+
+/**
+ * @brief 查询 fd 当前的打开状态标志（O_*）
+ * @param fd 文件描述符
+ * @return 非负标志位掩码；-EBADF fd 无效
+ */
+int ek_vfs_get_flags(int fd);
+
+/**
+ * @brief 更新 fd 的可变状态标志（O_NONBLOCK / O_APPEND / O_SYNC，保留访问模式 O_ACCMODE）
+ * @param fd    文件描述符
+ * @param flags 新的状态标志位
+ * @return 0 成功；-EBADF fd 无效
+ */
+int ek_vfs_set_flags(int fd, int flags);
+
+/**
+ * @brief 按绝对路径查询 VFS 节点状态
+ * @param path 绝对路径
+ * @param st   输出状态结构体指针
+ * @return 0 成功；负数 errno 失败（-EINVAL/-ENOENT）
+ */
+int ek_vfs_stat(const char *path, ek_vfs_stat_t *st);
+
+/**
+ * @brief 按已打开的 fd 查询状态信息（对可寻址设备自动探测总大小）
+ * @param fd 文件描述符
+ * @param st 输出状态结构体指针
+ * @return 0 成功；负数 errno 失败（-EINVAL/-EBADF）
+ */
+int ek_vfs_fstat(int fd, ek_vfs_stat_t *st);
+
+/**
  * @brief 将指定路径的设备绑定到目标文件描述符槽位
  * @param target_fd 目标标准文件描述符，仅支持 0=EK_VFS_STDIN、1=EK_VFS_STDOUT、2=EK_VFS_STDERR
  * @param path 设备绝对路径，必须以 '/' 开头且不可为 NULL

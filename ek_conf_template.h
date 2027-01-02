@@ -221,6 +221,7 @@
 #    endif
 #    define EKCFG_POSIX_SEM   (1) /**< 是否启用 POSIX 信号量 (<semaphore.h>) */
 #    define EKCFG_POSIX_CLOCK (1) /**< 是否启用 POSIX 时钟与休眠 (<time.h> / <unistd.h>) */
+#    define EKCFG_POSIX_FS    (1) /**< 是否启用 POSIX 文件 I/O 与 poll（依赖 EKCFG_VFS=1） */
 #endif
 
 #endif /* EK_CONF_H */

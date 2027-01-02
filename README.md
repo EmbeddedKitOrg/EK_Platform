@@ -251,6 +251,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 | `EKCFG_POSIX_PTHREAD_KEYS_MAX` | `(16U)` | `pthread_key_t` 最大线程特有数据键数量（`<= 64`） |
 | `EKCFG_POSIX_SEM` | `1` | `EKCFG_POSIX=1` 时启用 POSIX 无名信号量（`<semaphore.h>`） |
 | `EKCFG_POSIX_CLOCK` | `1` | `EKCFG_POSIX=1` 时启用 POSIX 时钟与休眠（`clock_*` / `nanosleep` / `sleep` / `usleep`） |
+| `EKCFG_POSIX_FS` | `EKCFG_VFS` | `EKCFG_POSIX=1` 且 `EKCFG_VFS=1` 时启用 POSIX 文件 I/O 与多路轮询（`open`/`read`/`write`/`close`/`lseek`/`pread`/`pwrite`/`ioctl`/`fcntl`/`stat`/`fstat`/`access`/`isatty`/`mkdir`/`rmdir`/`poll`） |
 
 ### 3. 板级内存布局 (`ek_board.h`)
 

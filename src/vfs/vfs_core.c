@@ -243,6 +243,9 @@ int ek_vfs_open(const char *path, int flags, ...)
     }
 
     if (vfs_type_is_dir(node->type) && acc != O_RDONLY) return -EISDIR;
+#    ifdef O_DIRECTORY
+    if ((flags & O_DIRECTORY) && !vfs_type_is_dir(node->type)) return -ENOTDIR;
+#    endif
     if ((flags & O_CREAT) && (flags & O_EXCL)) return -EEXIST;
     if ((flags & O_TRUNC) && acc == O_RDONLY) return -EACCES;
 
@@ -301,7 +304,97 @@ ssize_t ek_vfs_write(int fd, const void *buf, size_t size)
     if (file->node && vfs_type_is_dir(file->node->type)) return -EISDIR;
     if (!file->ops || !file->ops->write) return -ENOTSUP;
 
+    if ((file->flags & O_APPEND) && file->ops->lseek)
+    {
+        ek_off_t end = file->ops->lseek(file->file_priv, 0, SEEK_END, &file->offset);
+        if (end >= 0) file->offset = end;
+    }
+
     return file->ops->write(file->file_priv, buf, size, &file->offset);
+}
+
+ssize_t ek_vfs_pread(int fd, void *buf, size_t size, ek_off_t offset)
+{
+    if (offset < 0) return -EINVAL;
+
+    vfs_file_t *file = fd_to_file(fd);
+    if (!file) return -EBADF;
+    if ((file->flags & O_ACCMODE) == O_WRONLY) return -EBADF;
+    if (file->node && vfs_type_is_dir(file->node->type)) return -EISDIR;
+    if (!file->ops || !file->ops->lseek) return -ESPIPE;
+    if (!file->ops->read) return -ENOTSUP;
+
+    ek_off_t pos = offset;
+    return file->ops->read(file->file_priv, buf, size, &pos);
+}
+
+ssize_t ek_vfs_pwrite(int fd, const void *buf, size_t size, ek_off_t offset)
+{
+    if (offset < 0) return -EINVAL;
+
+    vfs_file_t *file = fd_to_file(fd);
+    if (!file) return -EBADF;
+    if ((file->flags & O_ACCMODE) == O_RDONLY) return -EBADF;
+    if (file->node && vfs_type_is_dir(file->node->type)) return -EISDIR;
+    if (!file->ops || !file->ops->lseek) return -ESPIPE;
+    if (!file->ops->write) return -ENOTSUP;
+
+    ek_off_t pos = offset;
+    return file->ops->write(file->file_priv, buf, size, &pos);
+}
+
+int ek_vfs_get_flags(int fd)
+{
+    vfs_file_t *file = fd_to_file(fd);
+    if (!file) return -EBADF;
+    return file->flags;
+}
+
+int ek_vfs_set_flags(int fd, int flags)
+{
+    vfs_file_t *file = fd_to_file(fd);
+    if (!file) return -EBADF;
+
+    const int mutable_mask = O_NONBLOCK | O_APPEND | O_SYNC;
+    file->flags = (file->flags & ~mutable_mask) | (flags & mutable_mask);
+    return 0;
+}
+
+int ek_vfs_stat(const char *path, ek_vfs_stat_t *st)
+{
+    if (!get_root() || !path || (path[0] != '/') || !st) return -EINVAL;
+
+    const char *remain_path = NULL;
+    vfs_node_t *node = look_up(path, &remain_path);
+    if (!node || (remain_path && *remain_path != '\0')) return -ENOENT;
+
+    st->type = node->type;
+    st->seekable = (node->ops && node->ops->lseek) ? 1U : 0U;
+    st->refs = node->ref_count;
+    st->size = 0;
+    return 0;
+}
+
+int ek_vfs_fstat(int fd, ek_vfs_stat_t *st)
+{
+    if (!st) return -EINVAL;
+
+    vfs_file_t *file = fd_to_file(fd);
+    if (!file) return -EBADF;
+
+    st->type = file->node ? file->node->type : (uint8_t)EK_VFS_DEV;
+    st->seekable = (file->ops && file->ops->lseek) ? 1U : 0U;
+    st->refs = file->node ? file->node->ref_count : 1U;
+    st->size = 0;
+
+    if (st->seekable)
+    {
+        ek_off_t tmp = file->offset;
+        ek_off_t end = file->ops->lseek(file->file_priv, 0, SEEK_END, &tmp);
+        if (end >= 0) st->size = end;
+    }
+
+    return 0;
 }
 
 ek_off_t ek_vfs_lseek(int fd, ek_off_t offset, int whence)

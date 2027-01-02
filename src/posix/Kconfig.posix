@@ -56,6 +56,15 @@ menu "POSIX Compatibility Layer"
                 clock_nanosleep, nanosleep, sleep, and usleep backed by
                 ek_os_kernel_time() and ek_os_thread_sleep().
 
+        config EKCFG_POSIX_FS
+            bool "Enable POSIX File I/O & Poll (VFS bridge)"
+            depends on EKCFG_VFS
+            default y
+            help
+                Provide open, read, write, close, lseek, pread, pwrite, ioctl,
+                fcntl, stat, lstat, fstat, access, isatty, fsync, mkdir, rmdir,
+                and poll backed by ek_platform VFS.
+
     endif # EKCFG_POSIX
 
 endmenu

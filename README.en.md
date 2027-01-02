@@ -251,6 +251,7 @@ Attach a `POST_BUILD` step to a `SLOT0`-linked application target that invokes `
 | `EKCFG_POSIX_PTHREAD_KEYS_MAX` | `(16U)` | Maximum number of `pthread_key_t` TSD keys (`<= 64`) |
 | `EKCFG_POSIX_SEM` | `1` | Enable unnamed POSIX semaphores (`<semaphore.h>`) when `EKCFG_POSIX=1` |
 | `EKCFG_POSIX_CLOCK` | `1` | Enable POSIX clocks and sleep (`clock_*` / `nanosleep` / `sleep` / `usleep`) when `EKCFG_POSIX=1` |
+| `EKCFG_POSIX_FS` | `EKCFG_VFS` | Enable POSIX file I/O & poll (`open`/`read`/`write`/`close`/`lseek`/`pread`/`pwrite`/`ioctl`/`fcntl`/`stat`/`fstat`/`access`/`isatty`/`mkdir`/`rmdir`/`poll`) backed by VFS when `EKCFG_POSIX=1` and `EKCFG_VFS=1` |
 
 ### 3. Board Memory Layout (`ek_board.h`)
 

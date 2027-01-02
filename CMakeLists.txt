@@ -96,6 +96,7 @@ set(EK_POSIX_SRCS
     ${CMAKE_CURRENT_SOURCE_DIR}/src/posix/posix_barrier.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/posix/posix_key.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/posix/posix_sem.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/posix/posix_fs.c
 )
 
 set(PORT_SRCS)
