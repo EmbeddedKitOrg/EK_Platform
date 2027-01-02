@@ -209,4 +209,18 @@
 #    define EKCFG_BOOT_XFER_BUF_SIZE (128) /**< Bootloader 校验/搬运临时缓冲区大小（字节，须为写对齐与 4 的倍数） */
 #endif
 
+/* ========================================================================
+ * POSIX 兼容层 (posix)
+ * ======================================================================== */
+#define EKCFG_POSIX (0) /**< 是否启用 POSIX 兼容层 (0=禁用 1=启用，依赖 EKCFG_OS=1 与 picolibc) */
+#if EKCFG_POSIX == 1
+#    define EKCFG_POSIX_PTHREAD (1) /**< 是否启用 POSIX 线程与同步原语 (<pthread.h> / <sched.h>) */
+#    if EKCFG_POSIX_PTHREAD == 1
+#        define EKCFG_POSIX_PTHREAD_DEFAULT_STACK (2048U) /**< pthread_create() 默认栈大小（字节） */
+#        define EKCFG_POSIX_PTHREAD_KEYS_MAX      (16U) /**< pthread_key_t 最大键数量 (<= 64) */
+#    endif
+#    define EKCFG_POSIX_SEM   (1) /**< 是否启用 POSIX 信号量 (<semaphore.h>) */
+#    define EKCFG_POSIX_CLOCK (1) /**< 是否启用 POSIX 时钟与休眠 (<time.h> / <unistd.h>) */
+#endif
+
 #endif /* EK_CONF_H */

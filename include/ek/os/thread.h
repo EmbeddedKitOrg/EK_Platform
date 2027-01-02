@@ -123,9 +123,34 @@ int ek_os_thread_get_prio(int tid, uint8_t *prio);
  * @param tid     目标线程 ID
  * @param timeout 相对超时时长（单位为内核时间基计数，推荐通过 EK_OS_MSEC()/EK_OS_SEC() 构造；传 EK_OS_FOREVER 或 < 0 表示永久等待，0 表示立即试探）
  * @param retval  用于接收子线程返回值的出参指针，不关心可传 NULL
- * @return 0 成功，负数错误码失败（-EDEADLK/-ESRCH/-EAGAIN/-ETIMEDOUT/-EINTR/-EBUSY/-EPERM）
+ * @return 0 成功，负数错误码失败（-EDEADLK/-ESRCH/-EINVAL/-EAGAIN/-ETIMEDOUT/-EINTR/-EBUSY/-EPERM）
  */
 int ek_os_thread_join(int tid, int64_t timeout, void **retval);
+
+/**
+ * @brief 将指定线程标记为分离态（退出后由内核自动回收栈与 TCB，不可再 join）
+ * @param tid 目标线程 ID（可为当前线程自身）
+ * @return 0 成功，负数错误码失败（-ESRCH/-EINVAL/-EPERM）
+ * @note 若目标线程已处于 EK_OS_THREAD_DEAD 态且非当前线程，将立即回收其资源。
+ */
+int ek_os_thread_detach(int tid);
+
+/**
+ * @brief 修改指定线程的名称（超长时按 EKCFG_OS_THREAD_NAME_LEN - 1 截断）
+ * @param tid  目标线程 ID
+ * @param name 新名称字符串（不可为 NULL）
+ * @return 0 成功，负数错误码失败（-EINVAL/-ESRCH）
+ */
+int ek_os_thread_set_name(int tid, const char *name);
+
+/**
+ * @brief 复制指定线程的名称到调用者缓冲区
+ * @param tid  目标线程 ID
+ * @param buf  输出缓冲区（不可为 NULL）
+ * @param size 缓冲区大小（字节，须 > 0）
+ * @return 0 成功，负数错误码失败（-EINVAL/-ESRCH/-ERANGE）
+ */
+int ek_os_thread_get_name(int tid, char *buf, size_t size);
 
 /**
  * @brief 主动结束当前线程并唤醒正在 join 它的线程

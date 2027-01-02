@@ -92,6 +92,7 @@ static void *_idle_thread(void *arg)
     __EK_UNUSED(arg);
     for (;;)
     {
+        os_thread_reap_detached();
         ek_os_kernel_idle_hook();
         ek_arch_idle();
     }

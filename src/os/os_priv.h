@@ -146,6 +146,7 @@ struct os_thread
 #    endif
         uint8_t state:4; /**< 当前状态，取值见 enum ek_thread_state */
         uint8_t stack_owned:1; /**< 1 表示栈由内核堆分配，回收时需 ek_free；0 表示外部静态栈 */
+        uint8_t detached:1; /**< 1 表示已分离，退出后自动由内核回收，无需 join */
         uint8_t prio; /**< 当前有效调度优先级，数值越小优先级越高 */
         uint8_t base_prio; /**< 线程固有基础优先级 */
         uint8_t sched_lock; /**< 调度器锁嵌套层数；> 0 时禁止被更高优先级线程抢占 */
@@ -490,6 +491,16 @@ void os_thread_set_idle(os_thread_t *idle);
  * @return true 是空闲线程；false 不是空闲线程或指针为 NULL
  */
 bool os_thread_is_idle(const os_thread_t *thrd);
+
+/**
+ * @brief 回收已退出且标记为 detached 的线程资源（不可在中断中调用）
+ */
+void os_thread_reap_detached(void);
+
+/**
+ * @brief 线程退出前在自身线程上下文调用的弱钩子（供上层适配层如 POSIX TSD 析构使用）
+ */
+void os_thread_on_exit_hook(void);
 
 #    if EKCFG_OS_TLS == 1
 /**

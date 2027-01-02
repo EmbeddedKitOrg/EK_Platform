@@ -533,6 +533,50 @@
 #endif
 
 /* ========================================================================
+ * POSIX 兼容层 (posix)
+ * ======================================================================== */
+#ifndef EKCFG_POSIX
+#    define EKCFG_POSIX (0) /**< 是否启用 POSIX 兼容适配层 (0=关闭 1=启用) */
+#endif
+#if (EKCFG_POSIX != 0) && (EKCFG_POSIX != 1)
+#    error "EKCFG_POSIX must be 0 or 1"
+#endif
+#if EKCFG_POSIX == 1
+#    ifndef EKCFG_POSIX_PTHREAD
+#        define EKCFG_POSIX_PTHREAD (1) /**< 是否启用 POSIX 线程与同步原语 (<pthread.h> / <sched.h>) */
+#    endif
+#    if (EKCFG_POSIX_PTHREAD != 0) && (EKCFG_POSIX_PTHREAD != 1)
+#        error "EKCFG_POSIX_PTHREAD must be 0 or 1"
+#    endif
+#    if EKCFG_POSIX_PTHREAD == 1
+#        ifndef EKCFG_POSIX_PTHREAD_DEFAULT_STACK
+#            define EKCFG_POSIX_PTHREAD_DEFAULT_STACK (2048U) /**< pthread_create() 默认栈大小（字节） */
+#        endif
+#        if (EKCFG_POSIX_PTHREAD_DEFAULT_STACK) < (EKCFG_OS_THREAD_MIN_STACK)
+#            error "EKCFG_POSIX_PTHREAD_DEFAULT_STACK must be >= EKCFG_OS_THREAD_MIN_STACK"
+#        endif
+#        ifndef EKCFG_POSIX_PTHREAD_KEYS_MAX
+#            define EKCFG_POSIX_PTHREAD_KEYS_MAX (16U) /**< pthread_key_t 最大键数量 (<= 64) */
+#        endif
+#        if (EKCFG_POSIX_PTHREAD_KEYS_MAX) > 64U
+#            error "EKCFG_POSIX_PTHREAD_KEYS_MAX must be <= 64"
+#        endif
+#    endif
+#    ifndef EKCFG_POSIX_SEM
+#        define EKCFG_POSIX_SEM (1) /**< 是否启用 POSIX 信号量 (<semaphore.h>) */
+#    endif
+#    if (EKCFG_POSIX_SEM != 0) && (EKCFG_POSIX_SEM != 1)
+#        error "EKCFG_POSIX_SEM must be 0 or 1"
+#    endif
+#    ifndef EKCFG_POSIX_CLOCK
+#        define EKCFG_POSIX_CLOCK (1) /**< 是否启用 POSIX 时钟与休眠 (<time.h> / <unistd.h>) */
+#    endif
+#    if (EKCFG_POSIX_CLOCK != 0) && (EKCFG_POSIX_CLOCK != 1)
+#        error "EKCFG_POSIX_CLOCK must be 0 or 1"
+#    endif
+#endif
+
+/* ========================================================================
  * 跨模块依赖与互斥校验
  * ======================================================================== */
 
@@ -588,6 +632,16 @@
 
 #if !DEPEND_ON(EKCFG_BOOT, EKCFG_ARCH)
 #    error "EKCFG_BOOT requires EKCFG_ARCH=1"
+#endif
+
+#if !DEPEND_ON(EKCFG_POSIX, EKCFG_OS)
+#    error "EKCFG_POSIX requires EKCFG_OS=1"
+#endif
+#if !DEPEND_ON(EKCFG_POSIX, EKCFG_OS_TLS)
+#    error "EKCFG_POSIX requires EKCFG_OS_TLS=1"
+#endif
+#if !DEPEND_ON(EKCFG_POSIX, EKCFG_PICOLIBC)
+#    error "EKCFG_POSIX currently requires EKCFG_PICOLIBC=1"
 #endif
 
 #undef DEPEND_ON

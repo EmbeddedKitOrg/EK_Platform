@@ -86,6 +86,18 @@ set(EK_BOOT_SRCS
     ${CMAKE_CURRENT_SOURCE_DIR}/src/boot/boot.c
 )
 
+set(EK_POSIX_SRCS
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/posix/posix_clock.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/posix/posix_sched.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/posix/posix_pthread.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/posix/posix_mutex.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/posix/posix_cond.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/posix/posix_rwlock.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/posix/posix_barrier.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/posix/posix_key.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/posix/posix_sem.c
+)
+
 set(PORT_SRCS)
 if(PICOLIBC)
     list(APPEND PORT_SRCS
@@ -139,6 +151,7 @@ set(EK_SRCS
     ${EK_SHELL_SRCS}
     ${EK_OS_SRCS}
     ${EK_BOOT_SRCS}
+    ${EK_POSIX_SRCS}
 )
 
 set(EK_INCLUDE_DIRS
@@ -245,6 +258,45 @@ function(_ek_platform_create_lib target)
 
     if(PICOLIBC)
         ek_picolibc_apply(${target})
+    endif()
+
+    set(_ek_posix_enabled FALSE)
+    if(PICOLIBC AND NOT EK_PLATFORM_ARCH MATCHES "^(host|x86_64)$")
+        if(A_CONF AND EXISTS "${A_CONF}")
+            set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${A_CONF}")
+            file(STRINGS "${A_CONF}" _ek_posix_match
+                REGEX "^[ \t]*#[ \t]*define[ \t]+EKCFG_POSIX[ \t]+\\(?1U?\\)?([ \t]|$|/\\*|//)")
+            if(_ek_posix_match)
+                set(_ek_posix_enabled TRUE)
+            endif()
+        endif()
+        if(NOT _ek_posix_enabled AND A_DEFINES)
+            foreach(_def IN LISTS A_DEFINES)
+                if(_def MATCHES "^EKCFG_POSIX=1U?$")
+                    set(_ek_posix_enabled TRUE)
+                    break()
+                endif()
+            endforeach()
+        endif()
+    endif()
+    if(_ek_posix_enabled)
+        target_include_directories(${target} PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include/posix")
+        target_compile_definitions(${target} PUBLIC
+            _POSIX_THREADS=1
+            _POSIX_PRIORITY_SCHEDULING=1
+            _POSIX_MONOTONIC_CLOCK=200112L
+            _POSIX_CLOCK_SELECTION=200112L
+            _POSIX_TIMERS=1
+            _POSIX_TIMEOUTS=1
+            _POSIX_SEMAPHORES=1
+            _POSIX_BARRIERS=200112L
+            _POSIX_READER_WRITER_LOCKS=200112L
+            _POSIX_THREAD_ATTR_STACKSIZE=1
+            _POSIX_THREAD_ATTR_STACKADDR=1
+            _POSIX_THREAD_PRIORITY_SCHEDULING=1
+            _POSIX_THREAD_PRIO_INHERIT=1
+            _UNIX98_THREAD_MUTEX_ATTRIBUTES=1
+        )
     endif()
 endfunction()
 

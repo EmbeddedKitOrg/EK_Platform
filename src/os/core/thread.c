@@ -30,6 +30,11 @@ typedef struct
 
 static thread_slot_t s_all_threads[EKCFG_OS_THREADS_MAX];
 static os_thread_t *s_idle_thrd;
+static ek_list_node_t s_reap_list = EK_LIST_HEAD_INIT(s_reap_list);
+
+__EK_WEAK void os_thread_on_exit_hook(void)
+{
+}
 
 void thread_entry_wrapper(ek_os_thread_fn_t entry, void *arg)
 {
@@ -183,6 +188,8 @@ int ek_os_thread_create(const char *name, ek_os_thread_fn_t fn, void *arg, uint8
 
     if (!name || !fn || size < EKCFG_OS_THREAD_MIN_STACK) return -EINVAL;
 
+    os_thread_reap_detached();
+
     size_t tcb_align = alignof(os_thread_t);
     size_t tls_extra = 0U;
 #    if EKCFG_OS_TLS == 1
@@ -238,6 +245,8 @@ int ek_os_thread_create_static(
     {
         return -EINVAL;
     }
+
+    os_thread_reap_detached();
 
     uintptr_t stack_ptr = (uintptr_t)stack;
     if (size > UINTPTR_MAX - stack_ptr)
@@ -375,6 +384,7 @@ static inline void _reap_locked(os_thread_t *thrd, uint32_t flags, void **retval
     thrd->arch.tls = NULL;
 #    endif
 
+    ek_list_remove(&thrd->wait.node);
     os_thread_free_locked(thrd->tid);
     thrd->sched.state = EK_OS_THREAD_UNUSED;
     ek_os_kernel_spin_unlock(flags);
@@ -384,6 +394,122 @@ static inline void _reap_locked(os_thread_t *thrd, uint32_t flags, void **retval
 #    endif
     if (owned) ek_free(buf);
     if (retval) *retval = ret;
+}
+
+void os_thread_reap_detached(void)
+{
+    if (ek_arch_in_isr()) return;
+
+    for (;;)
+    {
+        uint32_t flags = ek_os_kernel_spin_lock();
+        os_thread_t *cur = os_sched_current_thread();
+        os_thread_t *victim = NULL;
+
+        ek_list_node_t *pos = NULL;
+        ek_list_foreach(pos, &s_reap_list)
+        {
+            os_thread_t *thrd = EK_CONTAINER_OF(pos, os_thread_t, wait.node);
+            if (thrd != cur)
+            {
+                victim = thrd;
+                break;
+            }
+        }
+
+        if (!victim)
+        {
+            ek_os_kernel_spin_unlock(flags);
+            return;
+        }
+
+        _reap_locked(victim, flags, NULL);
+    }
+}
+
+int ek_os_thread_detach(int tid)
+{
+    if (ek_arch_in_isr()) return -EPERM;
+
+    uint32_t flags = ek_os_kernel_spin_lock();
+    os_thread_t *thrd = os_thread_lookup_locked(tid);
+    if (!thrd || thrd->sched.state == EK_OS_THREAD_UNUSED)
+    {
+        ek_os_kernel_spin_unlock(flags);
+        return -ESRCH;
+    }
+    if (os_thread_is_idle(thrd))
+    {
+        ek_os_kernel_spin_unlock(flags);
+        return -EPERM;
+    }
+    if (thrd->sched.detached || !ek_list_is_empty(&thrd->join_wait))
+    {
+        ek_os_kernel_spin_unlock(flags);
+        return -EINVAL;
+    }
+
+    thrd->sched.detached = 1U;
+    if (thrd->sched.state == EK_OS_THREAD_DEAD)
+    {
+        if (thrd != os_sched_current_thread())
+        {
+            _reap_locked(thrd, flags, NULL);
+            return 0;
+        }
+        ek_list_insert_tail(&s_reap_list, &thrd->wait.node);
+    }
+
+    ek_os_kernel_spin_unlock(flags);
+    return 0;
+}
+
+int ek_os_thread_set_name(int tid, const char *name)
+{
+    if (!name) return -EINVAL;
+
+    uint32_t flags = ek_os_kernel_spin_lock();
+    os_thread_t *thrd = os_thread_lookup_locked(tid);
+    if (!thrd || thrd->sched.state == EK_OS_THREAD_UNUSED)
+    {
+        ek_os_kernel_spin_unlock(flags);
+        return -ESRCH;
+    }
+
+    size_t len = strlen(name);
+    if (len >= EKCFG_OS_THREAD_NAME_LEN)
+    {
+        len = EKCFG_OS_THREAD_NAME_LEN - 1U;
+    }
+    memcpy(thrd->name, name, len);
+    thrd->name[len] = '\0';
+
+    ek_os_kernel_spin_unlock(flags);
+    return 0;
+}
+
+int ek_os_thread_get_name(int tid, char *buf, size_t size)
+{
+    if (!buf || !size) return -EINVAL;
+
+    uint32_t flags = ek_os_kernel_spin_lock();
+    const os_thread_t *thrd = os_thread_lookup_locked(tid);
+    if (!thrd || thrd->sched.state == EK_OS_THREAD_UNUSED)
+    {
+        ek_os_kernel_spin_unlock(flags);
+        return -ESRCH;
+    }
+
+    size_t len = strlen(thrd->name);
+    if (len + 1U > size)
+    {
+        ek_os_kernel_spin_unlock(flags);
+        return -ERANGE;
+    }
+    memcpy(buf, thrd->name, len + 1U);
+
+    ek_os_kernel_spin_unlock(flags);
+    return 0;
 }
 
 int ek_os_thread_join(int tid, int64_t timeout, void **retval)
@@ -405,6 +531,11 @@ int ek_os_thread_join(int tid, int64_t timeout, void **retval)
     {
         ek_os_kernel_spin_unlock(flags);
         return -EPERM;
+    }
+    if (thrd->sched.detached)
+    {
+        ek_os_kernel_spin_unlock(flags);
+        return -EINVAL;
     }
 
     if (thrd->sched.state == EK_OS_THREAD_DEAD)
@@ -448,12 +579,21 @@ static void _thread_terminate_locked(os_thread_t *thrd, void *retval)
     ek_list_remove(&thrd->wait.node);
     os_sched_dead_locked(thrd, retval);
     os_waitq_wake_all_locked(&thrd->join_wait, 0);
+    if (thrd->sched.detached)
+    {
+        ek_list_insert_tail(&s_reap_list, &thrd->wait.node);
+    }
     os_sched_reschedule_locked();
     os_timeout_defer_end_locked();
 }
 
 __EK_NO_RETURN void ek_os_thread_exit(void *retval)
 {
+    if (!ek_arch_in_isr())
+    {
+        os_thread_on_exit_hook();
+    }
+
     uint32_t flags = ek_os_kernel_spin_lock();
     os_thread_t *cur = os_sched_current_thread();
 

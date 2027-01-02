@@ -1,0 +1,61 @@
+menu "POSIX Compatibility Layer"
+    depends on EKCFG_OS
+
+    config EKCFG_POSIX
+        bool "Enable POSIX compatibility layer (picolibc)"
+        default n
+        select EKCFG_OS_TLS
+        help
+            Enable a lightweight, zero-heap-sync POSIX adaptation layer on top
+            of ek_platform's built-in RTOS and picolibc (pthread, semaphore,
+            sched, clock/nanosleep).
+
+    if EKCFG_POSIX
+
+        config EKCFG_POSIX_PTHREAD
+            bool "Enable POSIX Threads (<pthread.h> & <sched.h>)"
+            default y
+            help
+                Provide pthread thread/attr, mutex, condvar, rwlock, barrier,
+                once, TSD keys, sched_yield/priority mapping, and common _np
+                extensions (pthread_setname_np/getname_np/tryjoin_np/timedjoin_np).
+
+        if EKCFG_POSIX_PTHREAD
+
+            config EKCFG_POSIX_PTHREAD_DEFAULT_STACK
+                int "Default pthread stack size (bytes)"
+                range 256 65536
+                default 2048
+                help
+                    Default stack size used by pthread_create() when attr is NULL
+                    or pthread_attr_setstacksize() was not called.
+
+            config EKCFG_POSIX_PTHREAD_KEYS_MAX
+                int "Maximum number of pthread_key_t TSD keys"
+                range 0 64
+                default 16
+                help
+                    Maximum number of thread-specific data keys supported by
+                    pthread_key_create(). Set to 0 to minimize RAM usage if
+                    TSD keys are unused.
+
+        endif # EKCFG_POSIX_PTHREAD
+
+        config EKCFG_POSIX_SEM
+            bool "Enable POSIX Semaphores (<semaphore.h>)"
+            default y
+            help
+                Provide unnamed POSIX semaphores (sem_init, sem_destroy,
+                sem_wait, sem_trywait, sem_timedwait, sem_post, sem_getvalue).
+
+        config EKCFG_POSIX_CLOCK
+            bool "Enable POSIX Clock & Sleep (<time.h> & <unistd.h>)"
+            default y
+            help
+                Provide clock_gettime, clock_settime, clock_getres,
+                clock_nanosleep, nanosleep, sleep, and usleep backed by
+                ek_os_kernel_time() and ek_os_thread_sleep().
+
+    endif # EKCFG_POSIX
+
+endmenu

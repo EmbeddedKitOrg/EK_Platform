@@ -245,6 +245,12 @@ target_link_libraries(${PROJECT_NAME} PRIVATE ek_platform gd32f4xx_driver)
 | `EKCFG_BOOT_ROLE` | `(0)` | 当前镜像链接与运行角色（CMake 下由 `EK_PLATFORM_BOOT_ROLE` 自动注入：`0`=Bootloader，启用 `ek_boot_run()` / `ek_boot_main()`；`1`=App/`SLOT0`） |
 | `EKCFG_BOOT_PROG_ALIGN` | `(4)` | Flash 最小编程对齐字节数（`1..32` 的 2 的幂） |
 | `EKCFG_BOOT_XFER_BUF_SIZE` | `(128)` | `ek_boot_run()` 校验/搬运临时缓冲区大小（字节，须 `>= EKCFG_BOOT_PROG_ALIGN` 且同时为 `EKCFG_BOOT_PROG_ALIGN` 与 `4` 的倍数） |
+| `EKCFG_POSIX` | `0` | 是否启用 POSIX 兼容适配层（依赖 `EKCFG_OS=1` 与 `picolibc`，自动暴露 `include/posix` 下的 `<pthread.h>` / `<semaphore.h>` 并启用 `<sched.h>` / `<time.h>` POSIX 声明） |
+| `EKCFG_POSIX_PTHREAD` | `1` | `EKCFG_POSIX=1` 时启用 POSIX 线程与同步原语（`pthread_*` / `sched_*` 及 `pthread_setname_np` 等常用扩展） |
+| `EKCFG_POSIX_PTHREAD_DEFAULT_STACK` | `(2048U)` | `pthread_create()` 默认线程栈大小（字节） |
+| `EKCFG_POSIX_PTHREAD_KEYS_MAX` | `(16U)` | `pthread_key_t` 最大线程特有数据键数量（`<= 64`） |
+| `EKCFG_POSIX_SEM` | `1` | `EKCFG_POSIX=1` 时启用 POSIX 无名信号量（`<semaphore.h>`） |
+| `EKCFG_POSIX_CLOCK` | `1` | `EKCFG_POSIX=1` 时启用 POSIX 时钟与休眠（`clock_*` / `nanosleep` / `sleep` / `usleep`） |
 
 ### 3. 板级内存布局 (`ek_board.h`)
 

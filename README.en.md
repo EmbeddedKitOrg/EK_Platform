@@ -245,6 +245,12 @@ Attach a `POST_BUILD` step to a `SLOT0`-linked application target that invokes `
 | `EKCFG_BOOT_ROLE` | `(0)` | Image link/runtime role (auto-injected from `EK_PLATFORM_BOOT_ROLE` in CMake: `0`=Bootloader, enables `ek_boot_run()` / `ek_boot_main()`; `1`=App/`SLOT0`) |
 | `EKCFG_BOOT_PROG_ALIGN` | `(4)` | Minimum Flash programming alignment in bytes (power of two in `1..32`) |
 | `EKCFG_BOOT_XFER_BUF_SIZE` | `(128)` | Scratch buffer size in bytes for `ek_boot_run()` verification/copy (must be `>= EKCFG_BOOT_PROG_ALIGN` and a multiple of both `EKCFG_BOOT_PROG_ALIGN` and `4`) |
+| `EKCFG_POSIX` | `0` | Enable POSIX compatibility layer (requires `EKCFG_OS=1` and `picolibc`; exposes `<pthread.h>` / `<semaphore.h>` from `include/posix` and activates `<sched.h>` / `<time.h>` POSIX declarations) |
+| `EKCFG_POSIX_PTHREAD` | `1` | Enable POSIX threads & sync primitives (`pthread_*` / `sched_*` plus `pthread_setname_np`/`getname_np`/`tryjoin_np`/`timedjoin_np`) when `EKCFG_POSIX=1` |
+| `EKCFG_POSIX_PTHREAD_DEFAULT_STACK` | `(2048U)` | Default stack size in bytes for `pthread_create()` |
+| `EKCFG_POSIX_PTHREAD_KEYS_MAX` | `(16U)` | Maximum number of `pthread_key_t` TSD keys (`<= 64`) |
+| `EKCFG_POSIX_SEM` | `1` | Enable unnamed POSIX semaphores (`<semaphore.h>`) when `EKCFG_POSIX=1` |
+| `EKCFG_POSIX_CLOCK` | `1` | Enable POSIX clocks and sleep (`clock_*` / `nanosleep` / `sleep` / `usleep`) when `EKCFG_POSIX=1` |
 
 ### 3. Board Memory Layout (`ek_board.h`)
 
